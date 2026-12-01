@@ -15,6 +15,7 @@ import { Route as ArquivoRouteImport } from './routes/arquivo'
 import { Route as BuscaRouteImport } from './routes/busca'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as SobreRouteImport } from './routes/sobre'
+import { Route as AutorSlugRouteImport } from './routes/autor.$slug'
 import { Route as NichoSlugRouteImport } from './routes/nicho.$slug'
 import { Route as PostSlugRouteImport } from './routes/post.$slug'
 import { Route as TagSlugRouteImport } from './routes/tag.$slug'
@@ -49,6 +50,11 @@ const SobreRoute = SobreRouteImport.update({
   path: '/sobre',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AutorSlugRoute = AutorSlugRouteImport.update({
+  id: '/autor/$slug',
+  path: '/autor/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NichoSlugRoute = NichoSlugRouteImport.update({
   id: '/nicho/$slug',
   path: '/nicho/$slug',
@@ -72,6 +78,7 @@ export interface FileRoutesByFullPath {
   '/busca': typeof BuscaRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
+  '/autor/$slug': typeof AutorSlugRoute
   '/nicho/$slug': typeof NichoSlugRoute
   '/post/$slug': typeof PostSlugRoute
   '/tag/$slug': typeof TagSlugRoute
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/busca': typeof BuscaRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
+  '/autor/$slug': typeof AutorSlugRoute
   '/nicho/$slug': typeof NichoSlugRoute
   '/post/$slug': typeof PostSlugRoute
   '/tag/$slug': typeof TagSlugRoute
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/busca': typeof BuscaRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
+  '/autor/$slug': typeof AutorSlugRoute
   '/nicho/$slug': typeof NichoSlugRoute
   '/post/$slug': typeof PostSlugRoute
   '/tag/$slug': typeof TagSlugRoute
@@ -108,6 +117,7 @@ export interface FileRouteTypes {
     | '/busca'
     | '/privacidade'
     | '/sobre'
+    | '/autor/$slug'
     | '/nicho/$slug'
     | '/post/$slug'
     | '/tag/$slug'
@@ -119,6 +129,7 @@ export interface FileRouteTypes {
     | '/busca'
     | '/privacidade'
     | '/sobre'
+    | '/autor/$slug'
     | '/nicho/$slug'
     | '/post/$slug'
     | '/tag/$slug'
@@ -130,6 +141,7 @@ export interface FileRouteTypes {
     | '/busca'
     | '/privacidade'
     | '/sobre'
+    | '/autor/$slug'
     | '/nicho/$slug'
     | '/post/$slug'
     | '/tag/$slug'
@@ -142,6 +154,7 @@ export interface RootRouteChildren {
   BuscaRoute: typeof BuscaRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   SobreRoute: typeof SobreRoute
+  AutorSlugRoute: typeof AutorSlugRoute
   NichoSlugRoute: typeof NichoSlugRoute
   PostSlugRoute: typeof PostSlugRoute
   TagSlugRoute: typeof TagSlugRoute
@@ -191,6 +204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SobreRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/autor/$slug': {
+      id: '/autor/$slug'
+      path: '/autor/$slug'
+      fullPath: '/autor/$slug'
+      preLoaderRoute: typeof AutorSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/nicho/$slug': {
       id: '/nicho/$slug'
       path: '/nicho/$slug'
@@ -222,6 +242,7 @@ const rootRouteChildren: RootRouteChildren = {
   BuscaRoute: BuscaRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   SobreRoute: SobreRoute,
+  AutorSlugRoute: AutorSlugRoute,
   NichoSlugRoute: NichoSlugRoute,
   PostSlugRoute: PostSlugRoute,
   TagSlugRoute: TagSlugRoute,

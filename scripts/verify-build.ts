@@ -6,6 +6,7 @@
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
+import { activeAuthorSlugs, missingAuthorPages } from "./author-pages.ts";
 
 const out = process.argv[2] || "dist/client";
 const sitePath = (process.env.SITE_BASE || "/").replace(/\/+$/, ""); // "/Blog" ou "" na raiz
@@ -53,6 +54,8 @@ if (existsSync(indexPath) && sitePath) {
 const SCHEMA_CHECKS: { table: string; cols: string; patch: string }[] = [
   { table: "posts", cols: "cover_url,cover_thumb_url,cover_alt", patch: "005-capas-com-ia.sql" },
   { table: "posts", cols: "cover_credit", patch: "006-fontes-de-referencia.sql" },
+  { table: "posts", cols: "author_id", patch: "008-autores.sql" },
+  { table: "authors", cols: "slug,name,kind,role_label,bio,avatar_url,links,disclosure", patch: "008-autores.sql" },
 ];
 if (url && key) {
   const { createClient } = await import("@supabase/supabase-js");
@@ -88,6 +91,10 @@ if (url && key && !errors.some((e) => e.includes("banco está desatualizado"))) 
       console.log("Exemplos de .html gerados:", files.filter((f) => f.endsWith(".html")).slice(0, 8).join(" | ") || "(nenhum)");
     }
     if (!slugs.length) warnings.push("nenhum post publicado ainda.");
+    const authorSlugs = await activeAuthorSlugs(db);
+    const missingAuthors = missingAuthorPages(authorSlugs, files);
+    console.log(`autores ativos: ${authorSlugs.length} | sem página: ${missingAuthors.length}`);
+    if (missingAuthors.length) errors.push(`${missingAuthors.length} autor(es) ativo(s) sem página gerada: ${missingAuthors.slice(0, 10).join(", ")}`);
   } catch (e) {
     errors.push(`não foi possível conferir os posts no Supabase: ${(e as Error).message}`);
   }

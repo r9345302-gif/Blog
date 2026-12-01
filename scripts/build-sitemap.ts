@@ -7,6 +7,7 @@
 import { writeFileSync, mkdirSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { indexableTagSlugs, latestByNiche } from "../src/lib/seo-rules.ts";
+import { activeAuthorSlugs } from "./author-pages.ts";
 
 const out = process.argv[2] || "dist/client";
 if (!existsSync(join(out, "index.html"))) {
@@ -26,6 +27,7 @@ let niches: Row[] = [];
 let posts: Row[] = [];
 let tags: Row[] = [];
 let latest = new Map<string, string>();
+let authors: string[] = [];
 
 if (url && key) {
   try {
@@ -47,6 +49,7 @@ if (url && key) {
     const keep = new Set(pt.error ? [] : indexableTagSlugs((t.data ?? []) as any, (pt.data ?? []) as any, posts.map((x) => x.id)));
     tags = (t.data ?? []).filter((x: Row) => keep.has(x.slug));
     latest = latestByNiche(posts);
+    authors = await activeAuthorSlugs(db);
   } catch (e) {
     console.warn("AVISO: falha ao consultar o banco para o sitemap:", (e as Error).message);
   }
@@ -66,6 +69,7 @@ const urls = [
   ...niches.map((n) => ({ loc: `/nicho/${n.slug}`, pri: "0.8", mod: latest.get(n.id) })),
   ...posts.map((p) => ({ loc: `/post/${p.slug}`, pri: "0.7", mod: p.updated_at })),
   ...tags.map((t) => ({ loc: `/tag/${t.slug}`, pri: "0.4" })),
+  ...authors.map((slug) => ({ loc: `/autor/${slug}`, pri: "0.4" })),
 ];
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

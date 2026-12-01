@@ -2,8 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Lightbulb, Plus, Sparkles, Split, PenLine, Pause, Play } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
-import type { Niche } from "@/lib/types";
+import type { Author, Niche } from "@/lib/types";
 import { brainstorm, expandIdea, slugify, writeAndPublish, runNiche, nextRun } from "@/lib/pipeline-core";
 import { buildCtx } from "./useGeminiCtx";
 import { Field, Panel, areaCls, btnCls, btnGhost, inputCls } from "./AdminApp";
@@ -86,13 +87,36 @@ function NicheDetail({ niche, onBack, onChange }: { niche: Niche; onBack: () => 
   const [form, setForm] = useState<Niche>(niche);
   const set = <K extends keyof Niche>(k: K, v: Niche[K]) => setForm({ ...form, [k]: v });
 
+  const [authorWeights, setAuthorWeights] = useState<Record<string, number> | null>(null);
+  const { data: authorData, isPending: authorsPending, error: authorsError } = useQuery({
+    queryKey: ["admin-niche-authors", niche.id],
+    queryFn: async () => {
+      const [a, links] = await Promise.all([db().from("authors").select("*").order("sort_order"), db().from("niche_authors").select("author_id,weight").eq("niche_id", niche.id)]);
+      if (a.error) throw a.error;
+      if (links.error) throw links.error;
+      return { authors: a.data as Author[], weights: Object.fromEntries((links.data ?? []).map((l) => [l.author_id, l.weight])) as Record<string, number> };
+    },
+  });
+  const weights = authorWeights ?? authorData?.weights ?? {};
   async function save() {
+    if (authorsPending || authorsError) { toast.error("Aguarde os perfis carregarem; se houver erro, confira o patch 008."); return; }
     // next_run_at e paused_reason pertencem ao robô: só vão no salvamento se VOCÊ mudou a data da próxima publicação.
     const { id, next_run_at, paused_reason, ...rest } = form;
     void paused_reason;
     const patch = { ...rest, slug: slugify(rest.slug || rest.name), ...(next_run_at !== niche.next_run_at ? { next_run_at } : {}) };
     const { error } = await db().from("niches").update(patch).eq("id", id);
     if (error) { toast.error(error.message); return; }
+    // Upsert first; never silently discard links when a request fails.
+    const selected = Object.entries(weights).map(([author_id, weight]) => ({ niche_id: id, author_id, weight }));
+    if (selected.length) {
+      const { error } = await db().from("niche_authors").upsert(selected, { onConflict: "niche_id,author_id" });
+      if (error) { toast.error(`Nicho salvo, mas os perfis não: ${error.message}`); return; }
+    }
+    const removed = Object.keys(authorData?.weights ?? {}).filter((a) => !(a in weights));
+    if (removed.length) {
+      const { error } = await db().from("niche_authors").delete().eq("niche_id", id).in("author_id", removed);
+      if (error) { toast.error(`Não foi possível remover o vínculo: ${error.message}`); return; }
+    }
     toast.success("Nicho salvo");
     onChange();
   }
@@ -179,6 +203,18 @@ function NicheDetail({ niche, onBack, onChange }: { niche: Niche; onBack: () => 
           <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} /> Nicho ativo (visível e com publicação automática)</label>
         </div>
         <button onClick={remove} className="mt-6 text-sm font-semibold text-destructive hover:underline">Excluir nicho</button>
+        <div className="mt-6 border-t pt-6">
+          <Field label="Modo de escolha"><select className={inputCls} value={form.author_mode ?? "fixo"} onChange={(e) => set("author_mode", e.target.value as "fixo" | "rodar")}><option value="fixo">Fixo (usar o autor do nicho, como hoje)</option><option value="rodar">Rodar entre os perfis</option></select></Field>
+          <h3 className="mt-4 text-sm font-bold">Perfis que podem assinar este nicho</h3>
+          {authorsPending && <p className="mt-2 text-sm">Carregando...</p>}
+          {authorsError && <p className="mt-2 text-sm text-destructive">{authorsError.message}</p>}
+          {authorData?.authors.map((a) => <div key={a.id} className="mt-3 flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={a.id in weights} onChange={(e) => { const next = { ...weights }; if (e.target.checked) next[a.id] = 1; else delete next[a.id]; setAuthorWeights(next); }} />{a.name}{!a.active && " (inativo)"}</label>
+            {a.id in weights && <label className="flex items-center gap-2 text-xs text-muted-foreground">Peso<input type="number" min={1} max={100} step={1} className={`${inputCls} max-w-20`} value={weights[a.id]} onChange={(e) => setAuthorWeights({ ...weights, [a.id]: Math.max(1, Math.min(100, Math.floor(Number(e.target.value)) || 1)) })} /></label>}
+          </div>)}
+          <p className="mt-3 text-xs text-muted-foreground">O rodízio ainda não está conectado ao robô; as assinaturas continuam usando o autor do nicho.</p>
+          <Button className="mt-4" onClick={save} disabled={authorsPending || !!authorsError}>Salvar perfis e projeto</Button>
+        </div>
       </Panel>
 
       <Runs nicheId={niche.id} />

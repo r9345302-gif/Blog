@@ -48,12 +48,27 @@ export interface Niche {
   sources?: string[];
   cite_sources?: boolean;
   image_source?: string;
+  author_mode?: "fixo" | "rodar";
 }
 
 export interface Tag {
   id: string;
   name: string;
   slug: string;
+}
+
+export interface Author {
+  id: string;
+  slug: string;
+  name: string;
+  kind: "pessoa" | "equipe_editorial" | "assistente_ia";
+  role_label: string;
+  bio: string;
+  avatar_url: string | null;
+  links: Record<string, string>;
+  disclosure: string;
+  active: boolean;
+  sort_order: number;
 }
 
 export interface Post {
@@ -65,6 +80,8 @@ export interface Post {
   content: string;
   meta_description: string;
   author_name: string;
+  author_id?: string | null;
+  author?: Pick<Author, "slug" | "name" | "kind" | "role_label" | "avatar_url"> | null;
   status: "draft" | "pending" | "published";
   featured: boolean;
   word_count: number;

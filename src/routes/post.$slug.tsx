@@ -2,7 +2,8 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { formatDate, postQuery, postsQuery, settingsQuery } from "@/lib/api";
+import { formatDate, postQuery, postsQuery, settingsQuery, authorQuery } from "@/lib/api";
+import { PostByline, AboutAuthor } from "@/components/blog/PostAuthor";
 import { Cover, NicheBadge } from "@/components/blog/Cover";
 import { SectionTitle, SideCard } from "@/components/blog/PostCards";
 import { Comments } from "@/components/blog/Comments";
@@ -18,11 +19,13 @@ export const Route = createFileRoute("/post/$slug")({
     if (!post) throw notFound();
     const site = await loadSite(queryClient);
     await queryClient.ensureQueryData(postsQuery({ nicheId: post.niche_id ?? undefined, limit: 6 }));
+    const authorProfile = post.author_id && post.author ? await queryClient.ensureQueryData(authorQuery(post.author.slug)) : null;
     return {
       slug: post.slug,
       title: post.title,
       description: post.meta_description || post.excerpt,
-      author: post.author_name,
+      author: authorProfile?.name ?? post.author_name,
+      authorProfile,
       published: post.published_at,
       modified: post.updated_at ?? post.published_at,
       image: post.cover_url || "",
@@ -59,7 +62,10 @@ export const Route = createFileRoute("/post/$slug")({
       "@type": "BlogPosting",
       headline: d.title,
       description: d.description,
-      author: { "@type": "Person", name: d.author },
+      author: {
+        "@type": d.authorProfile && d.authorProfile.kind !== "pessoa" ? "Organization" : "Person", name: d.author,
+        ...(d.authorProfile && origin ? { url: `${origin}/autor/${d.authorProfile.slug}` } : {}),
+      },
       datePublished: d.published,
       ...(updated ? { dateModified: d.modified } : {}),
       ...(image ? { image: [image] } : {}),
@@ -103,11 +109,12 @@ export const Route = createFileRoute("/post/$slug")({
 });
 
 function PostPage() {
+  const { authorProfile } = Route.useLoaderData();
   const { slug } = Route.useParams();
   const { data: post } = useSuspenseQuery(postQuery(slug));
-  const { data: related } = useSuspenseQuery(postsQuery({ nicheId: post!.niche_id ?? undefined, limit: 6 }));
+  const { data: related } = useSuspenseQuery(postsQuery({ nicheId: post?.niche_id ?? undefined, limit: 6 }));
   const { data: settings } = useSuspenseQuery(settingsQuery());
-  useTrackView(post!.id, `/post/${slug}`);
+  useTrackView(post?.id ?? "", `/post/${slug}`);
   if (!post) return null;
   const others = related.filter((p) => p.id !== post.id).slice(0, 5);
   const minutes = Math.max(1, Math.round((post.word_count || post.content.split(/\s+/).length) / 220));
@@ -127,7 +134,7 @@ function PostPage() {
           <h1 className="mt-3 text-4xl font-black leading-[1.1] tracking-tight md:text-5xl">{post.title}</h1>
           {post.excerpt && <p className="mt-4 font-serif text-xl text-muted-foreground">{post.excerpt}</p>}
           <div className="mt-5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-            <span className="font-semibold text-foreground">{post.author_name}</span>
+            <PostByline post={post} />
             <span>·</span>
             <time dateTime={post.published_at ?? undefined}>{formatDate(post.published_at)}</time>
             {wasUpdated(post.published_at, post.updated_at) && (
@@ -173,6 +180,7 @@ function PostPage() {
               ))}
             </div>
           )}
+          {authorProfile && <AboutAuthor author={authorProfile} />}
           {settings.ai_disclosure?.trim() && (
             <p className="mt-8 border-l-4 border-border pl-4 text-sm text-muted-foreground">{settings.ai_disclosure}</p>
           )}

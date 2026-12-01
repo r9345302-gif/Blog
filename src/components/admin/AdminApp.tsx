@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Activity, BarChart3, FileText, FolderKanban, MessageSquare, Settings, LogOut } from "lucide-react";
+import { Activity, BarChart3, FileText, FolderKanban, MessageSquare, Settings, LogOut, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { withBase } from "@/lib/utils";
 import { NichesTab } from "./NichesTab";
@@ -7,10 +7,12 @@ import { PostsTab } from "./PostsTab";
 import { CommentsTab } from "./CommentsTab";
 import { StatsTab } from "./StatsTab";
 import { SettingsTab } from "./SettingsTab";
+import { AuthorsTab } from "./AuthorsTab";
 import { HealthTab } from "./HealthTab";
 
 const tabs = [
   { id: "niches", label: "Nichos", icon: FolderKanban },
+  { id: "authors", label: "Autores", icon: Users },
   { id: "posts", label: "Posts", icon: FileText },
   { id: "comments", label: "Comentários", icon: MessageSquare },
   { id: "stats", label: "Estatísticas", icon: BarChart3 },
@@ -46,6 +48,7 @@ export function AdminApp({ email }: { email: string }) {
       </aside>
       <main className="min-w-0 flex-1 p-8">
         {tab === "niches" && <NichesTab />}
+        {tab === "authors" && <AuthorsTab />}
         {tab === "posts" && <PostsTab />}
         {tab === "comments" && <CommentsTab />}
         {tab === "stats" && <StatsTab />}

@@ -671,3 +671,20 @@ export async function runFromSources(c: Ctx) {
   for (const u of out.used) await c.db.from("source_items").update({ status: "used", post_id: r.id }).eq("id", u.id);
   return r;
 }
+
+/** Optional editorial-profile selection. NOT connected to publication in phase 2. */
+export function pickAuthor<T extends { id: string; weight?: number; active?: boolean }>(
+  candidates: T[], mode: "fixo" | "rodar", recentAuthorIds: (string | null)[], rng: () => number = Math.random,
+): T | null {
+  if (mode === "fixo") return null;
+  const eligible = candidates.filter((a) => a.active !== false && Number.isFinite(a.weight ?? 1) && (a.weight ?? 1) > 0);
+  const pool = eligible.length > 1 ? eligible.filter((a) => a.id !== recentAuthorIds[0]) : eligible;
+  if (!pool.length) return null;
+  const total = pool.reduce((sum, a) => sum + (a.weight ?? 1), 0);
+  let ticket = Math.min(1 - Number.EPSILON, Math.max(0, rng())) * total;
+  for (const a of pool) {
+    ticket -= a.weight ?? 1;
+    if (ticket < 0) return a;
+  }
+  return pool[pool.length - 1] ?? null;
+}

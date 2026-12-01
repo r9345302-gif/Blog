@@ -15,13 +15,15 @@ create table if not exists public.authors (
   sort_order int not null default 0,
   created_at timestamptz not null default now()
 );
-grant select on public.authors to anon, authenticated;
+revoke all on public.authors from anon;
+grant select (id,slug,name,kind,role_label,bio,avatar_url,links,disclosure,active,sort_order) on public.authors to anon;
+grant select on public.authors to authenticated;
 grant insert, update, delete on public.authors to authenticated;
 grant all on public.authors to service_role;
 alter table public.authors enable row level security;
 drop policy if exists "authors public read" on public.authors;
 create policy "authors public read" on public.authors for select to anon, authenticated
-  using (active or public.has_role(auth.uid(), 'admin'));
+  using (active);
 drop policy if exists "authors admin write" on public.authors;
 create policy "authors admin write" on public.authors for all to authenticated
   using (public.has_role(auth.uid(), 'admin')) with check (public.has_role(auth.uid(), 'admin'));

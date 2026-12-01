@@ -1,10 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { settingsQuery } from "@/lib/api";
+import { settingsQuery, authorsQuery } from "@/lib/api";
 import { loadSite, seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/sobre")({
-  loader: async ({ context: { queryClient } }) => ({ site: await loadSite(queryClient) }),
+  loader: async ({ context: { queryClient } }) => {
+    const [site] = await Promise.all([loadSite(queryClient), queryClient.ensureQueryData(authorsQuery())]);
+    return { site };
+  },
   head: ({ loaderData }) =>
     seoHead({
       site: loaderData?.site,
@@ -17,6 +20,7 @@ export const Route = createFileRoute("/sobre")({
 
 function About() {
   const { data } = useSuspenseQuery(settingsQuery());
+  const { data: authors } = useSuspenseQuery(authorsQuery());
   return (
     <div className="mx-auto max-w-2xl px-4 py-16">
       <h1 className="text-5xl font-black">Sobre nós</h1>
@@ -27,6 +31,13 @@ function About() {
           </p>
         ))}
       </div>
+      {authors.length > 0 && <section className="mt-12 border-t pt-8">
+        <h2 className="text-2xl font-black">Sobre os autores</h2>
+        <ul className="mt-4 space-y-4">{authors.map((a) => <li key={a.id}>
+          <Link to="/autor/$slug" params={{ slug: a.slug }} className="font-semibold hover:text-primary">{a.name}</Link>
+          <p className="text-sm text-muted-foreground">{a.role_label || (a.kind === "pessoa" ? "Pessoa" : a.kind === "assistente_ia" ? "Assistente de IA" : "Equipe editorial")}</p>
+        </li>)}</ul>
+      </section>}
       {data.editorial_policy?.trim() && (
         <section className="mt-12 border-t pt-8">
           <h2 className="text-2xl font-black">Como produzimos o conteúdo</h2>

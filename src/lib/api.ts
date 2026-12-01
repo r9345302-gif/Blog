@@ -1,10 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "./supabase";
 import { defaultSettings, sampleNiches, samplePosts } from "./sample-data";
-import type { Comment, Niche, Post, SiteSettings, Tag } from "./types";
+import type { Author, Comment, Niche, Post, SiteSettings, Tag } from "./types";
 
 const POST_COLS =
-  "id,niche_id,title,slug,excerpt,meta_description,author_name,status,featured,word_count,published_at,created_at,updated_at,cover_url,cover_thumb_url,cover_alt,cover_credit,niche:niches(id,name,slug,color),post_tags(tags(id,name,slug))";
+  "id,niche_id,title,slug,excerpt,meta_description,author_name,author_id,author:authors(slug,name,kind,role_label,avatar_url),status,featured,word_count,published_at,created_at,updated_at,cover_url,cover_thumb_url,cover_alt,cover_credit,niche:niches(id,name,slug,color),post_tags(tags(id,name,slug))";
 
 type RawPost = Omit<Post, "tags"> & { post_tags?: { tags: Tag | null }[]; content?: string };
 
@@ -51,11 +51,13 @@ interface PostFilter {
   offset?: number;
   nicheId?: string | undefined;
   tagSlug?: string;
+  authorId?: string;
   search?: string;
 }
 
 function samplePostsFiltered(f: PostFilter, limit: number, offset: number): Post[] {
   let list = samplePosts;
+  if (f.authorId) list = list.filter((p) => p.author_id === f.authorId);
   if (f.nicheId) list = list.filter((p) => p.niche_id === f.nicheId);
   if (f.tagSlug) list = list.filter((p) => p.tags?.some((t) => t.slug === f.tagSlug));
   if (f.search) {
@@ -77,6 +79,7 @@ export async function fetchPosts(f: PostFilter = {}): Promise<Post[]> {
     .eq("status", "published")
     .order("published_at", { ascending: false })
     .range(offset, offset + limit - 1);
+  if (f.authorId) q = q.eq("author_id", f.authorId);
   if (f.nicheId) q = q.eq("niche_id", f.nicheId);
   if (f.tagSlug) q = q.eq("post_tags.tags.slug", f.tagSlug);
   if (f.search) q = q.or(`title.ilike.%${f.search.replace(/[%,()]/g, " ")}%,excerpt.ilike.%${f.search.replace(/[%,()]/g, " ")}%`);
@@ -162,3 +165,23 @@ export function formatDate(iso: string | null, lang = "pt-BR") {
   if (!iso) return "";
   return new Date(iso).toLocaleDateString(lang, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 }
+
+export const AUTHOR_PUBLIC_COLS = "id,slug,name,kind,role_label,bio,avatar_url,links,disclosure,active,sort_order";
+export async function fetchAuthors(): Promise<Author[]> {
+  if (!supabase) return [];
+  const rows: Author[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase.from("authors").select(AUTHOR_PUBLIC_COLS).eq("active", true).order("sort_order").order("id").range(offset, offset + 499);
+    if (error) return onReadError<Author[]>("autores", error.message, []);
+    rows.push(...(data as Author[]));
+    if (data.length < 500) return rows;
+  }
+}
+export async function fetchAuthor(slug: string): Promise<Author | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.from("authors").select(AUTHOR_PUBLIC_COLS).eq("active", true).eq("slug", slug).maybeSingle();
+  if (error) return onReadError<Author | null>("autor", error.message, null);
+  return data as Author | null;
+}
+export const authorsQuery = () => queryOptions({ queryKey: ["authors"], queryFn: fetchAuthors });
+export const authorQuery = (slug: string) => queryOptions({ queryKey: ["author", slug], queryFn: () => fetchAuthor(slug) });

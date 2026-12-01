@@ -10,7 +10,7 @@ export function LoadMoreList({
 }: {
   initial: Post[];
   pageSize: number;
-  filter?: { nicheId?: string; tagSlug?: string };
+  filter?: { nicheId?: string; tagSlug?: string; authorId?: string };
 }) {
   const [posts, setPosts] = useState(initial);
   const [done, setDone] = useState(initial.length < pageSize);
