@@ -88,7 +88,7 @@ function NicheDetail({ niche, onBack, onChange }: { niche: Niche; onBack: () => 
   const set = <K extends keyof Niche>(k: K, v: Niche[K]) => setForm({ ...form, [k]: v });
 
   const [authorWeights, setAuthorWeights] = useState<Record<string, number> | null>(null);
-  const { data: authorData, isPending: authorsPending, error: authorsError } = useQuery({
+  const { data: authorData, isPending: authorsPending, error: authorsError, refetch: reloadAuthors } = useQuery({
     queryKey: ["admin-niche-authors", niche.id],
     queryFn: async () => {
       const [a, links] = await Promise.all([db().from("authors").select("*").order("sort_order"), db().from("niche_authors").select("author_id,weight").eq("niche_id", niche.id)]);
@@ -117,6 +117,8 @@ function NicheDetail({ niche, onBack, onChange }: { niche: Niche; onBack: () => 
       const { error } = await db().from("niche_authors").delete().eq("niche_id", id).in("author_id", removed);
       if (error) { toast.error(`Não foi possível remover o vínculo: ${error.message}`); return; }
     }
+    await reloadAuthors();
+    setAuthorWeights(null);
     toast.success("Nicho salvo");
     onChange();
   }

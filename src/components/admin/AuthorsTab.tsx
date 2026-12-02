@@ -53,7 +53,7 @@ export function AuthorsTab() {
     await refresh();
   }
   return <div className="space-y-6">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-black">Autores</h1><Button onClick={() => edit(empty())}><Plus />Novo perfil</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-black">Autores</h1><Button disabled={isPending || !!error} onClick={() => edit(empty())}><Plus />Novo perfil</Button></div>
     <p className="max-w-3xl text-sm text-muted-foreground">Use nomes reais ou perfis claramente identificados como equipe editorial/assistente de IA. Perfis que se passam por pessoas inexistentes podem ser tratados como spam pelo Google.</p>
     {isPending && <p>Carregando...</p>}{error && <p className="text-destructive">{error.message}</p>}
     {form ? <form className="space-y-4 border-y py-6" onSubmit={(e) => { e.preventDefault(); void save(); }}>

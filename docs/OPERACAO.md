@@ -1,5 +1,28 @@
 # Guia de operação
 
+## Autores e transparência (Fase 2)
+
+**Rode `supabase/patches/008-autores.sql` ANTES de publicar este código.** O patch é idempotente e o bloco DESFAZER fica no final. Se faltar essa atualização, a publicação deve falhar, sem substituir o site anterior.
+
+- Admin → **Autores**: cadastre pessoas reais, equipes editoriais ou assistentes de IA; preencha função, biografia, aviso de transparência, foto https e links. A ordem numérica controla a listagem. É possível editar, ativar/desativar e excluir.
+- Os links são um objeto JSON, por exemplo `{"Site":"https://exemplo.com"}`. Não declare revisão humana se ela não aconteceu.
+- Os perfis ativos aparecem em **Sobre nós → Sobre os autores**, com página própria em `/autor/slug`, artigos e informações de autoria para os buscadores. Entram no sitemap; a verificação antes da publicação exige suas páginas.
+- Posts que já tenham `author_id` vinculado mostram o nome com link, função, biografia e aviso do perfil. O aviso global sobre IA continua. Cadastrar um perfil **não altera nem vincula os artigos antigos automaticamente**: o vínculo opcional é `posts.author_id` no banco. Posts sem vínculo, ou com perfil inacessível, mantêm `author_name`, como antes.
+- No final das configurações de cada nicho estão os perfis permitidos e seus pesos. O modo padrão **fixo** mantém a assinatura do nicho. A escolha ponderada **rodar** está preparada e testada, mas **ainda NÃO é usada pelo robô ou pelos botões de publicação** nesta fase.
+- Excluir um perfil não exclui seus posts: o vínculo vira nulo. Desativar retira a página e devolve a assinatura antiga nos posts; o site estático reflete isso somente após nova publicação.
+- Salvar nichos continua preservando `next_run_at` e `paused_reason`, salvo mudança proposital da próxima publicação.
+
+### Arquivos e testes da Fase 2
+Patch/schema: `supabase/patches/008-autores.sql`, `supabase/schema.sql`.
+Site: `src/lib/types.ts`, `src/lib/api.ts`, `src/components/blog/PostAuthor.tsx`, `LoadMoreList.tsx`, rotas `autor.$slug.tsx`, `post.$slug.tsx`, `sobre.tsx` (árvore de rotas regenerada automaticamente).
+Painel: `AuthorsTab.tsx`, `AdminApp.tsx`, `NichesTab.tsx`.
+Robô e publicação: `src/lib/pipeline-core.ts` (somente função pura), `scripts/author-pages.ts`, `build-sitemap.ts`, `verify-build.ts`.
+Testes: `src/components/blog/PostAuthor.test.tsx`, `src/components/admin/AuthorsTab.test.tsx`, `scripts/tests/authors.check.ts`.
+Guia técnico: `AGENTS.md`; acompanhamento: `roadmap.md`.
+
+Rodar localmente: `bunx vitest run --maxWorkers=2` e `node --experimental-strip-types --test scripts/tests/*.check.ts`.
+Após aplicar o patch e publicar, teste cadastrar um perfil e vincular um post, abrir o link do autor e voltar ao artigo; depois desative o perfil e republique para conferir o retorno à assinatura anterior. A aplicação do patch e esse fluxo com o banco real não são substituídos pelos testes com banco falso.
+
 Para montar o sistema do zero, veja o [DEPLOY.md](../DEPLOY.md). Aqui está o dia a dia e o "o que fazer se…".
 
 ## Onde olhar primeiro
