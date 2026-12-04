@@ -1,6 +1,7 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { nichesQuery, postsQuery } from "@/lib/api";
+import { nichesQuery, nicheTagStatsQuery, postsQuery } from "@/lib/api";
+import type { Niche } from "@/lib/types";
 import { SectionTitle } from "@/components/blog/PostCards";
 import { LoadMoreList } from "@/components/blog/LoadMoreList";
 import { loadSite, seoHead } from "@/lib/seo";
@@ -10,7 +11,10 @@ export const Route = createFileRoute("/nicho/$slug")({
     const [niches, site] = await Promise.all([queryClient.ensureQueryData(nichesQuery()), loadSite(queryClient)]);
     const niche = niches.find((n) => n.slug === params.slug);
     if (!niche) throw notFound();
-    await queryClient.ensureQueryData(postsQuery({ nicheId: niche.id, limit: 12 }));
+    await Promise.all([
+      queryClient.ensureQueryData(postsQuery({ nicheId: niche.id, limit: 12 })),
+      queryClient.ensureQueryData(nicheTagStatsQuery(niche.id)),
+    ]);
     return { name: niche.name, description: niche.description, slug: params.slug, site };
   },
   head: ({ loaderData }) => {
@@ -28,13 +32,33 @@ export const Route = createFileRoute("/nicho/$slug")({
 function NichePage() {
   const { slug } = Route.useParams();
   const { data: niches } = useSuspenseQuery(nichesQuery());
-  const niche = niches.find((n) => n.slug === slug)!;
+  const niche = niches.find((n) => n.slug === slug);
+  if (!niche) return null;
+  return <NicheContent niche={niche} />;
+}
+
+function NicheContent({ niche }: { niche: Niche }) {
   const { data: posts } = useSuspenseQuery(postsQuery({ nicheId: niche.id, limit: 12 }));
+  const { data: popularTags } = useSuspenseQuery(nicheTagStatsQuery(niche.id));
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
       <p className="text-xs font-bold uppercase tracking-widest text-primary">Assunto</p>
       <h1 className="mt-2 text-5xl font-black tracking-tight">{niche.name}</h1>
       {niche.description && <p className="mt-3 max-w-2xl text-lg text-muted-foreground">{niche.description}</p>}
+      {popularTags.length > 0 && (
+        <section aria-labelledby="niche-tags-title" className="mt-7">
+          <h2 id="niche-tags-title" className="text-xs font-bold uppercase text-muted-foreground">Temas mais usados</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+            {popularTags.map(({ tag, postCount }) => (
+              <li key={tag.id}>
+                <Link to="/tag/$slug" params={{ slug: tag.slug }} className="text-sm font-semibold hover:text-primary">
+                  #{tag.name} <span className="font-normal text-muted-foreground">{postCount}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="mt-12">
         <SectionTitle>Artigos</SectionTitle>
         <LoadMoreList key={niche.id} initial={posts} pageSize={12} filter={{ nicheId: niche.id }} />

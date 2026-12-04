@@ -13,6 +13,8 @@
 - Hosting is GitHub Pages (static): pages must work from a prerendered build (`STATIC_EXPORT=1`); no createServerFn or server routes for app features — why: GitHub Pages has no server.
 - Data lives in the user's own Supabase, accessed from the browser with the publishable key; all access control is RLS in `supabase/schema.sql` — why: no backend runtime exists.
 - AI pipeline logic lives only in `src/lib/pipeline-core.ts` (import-free) and is shared by the admin panel and `scripts/generate.ts` run by GitHub Actions — why: one source of prompts for manual and automatic runs.
+- Related-post ranking and adjacent-article selection live in import-free `src/lib/related.ts` and are shared by static rendering and tests — why: readers should get the same navigation during prerender and in the browser.
+- Static-build link verification helpers live under `scripts/` with Node tests under `scripts/tests/` — why: filesystem checks must not enter the published browser bundle.
 - Without Supabase env vars the site falls back to `src/lib/sample-data.ts` — why: preview works before the database is connected. With Supabase configured, a read error must fail the build (never fall back to sample data) — why: a green deploy must never publish fake posts.
 
 ## Regras acrescentadas (fases 1 a 6) — leia antes de mexer

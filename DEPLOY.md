@@ -70,6 +70,9 @@ O `schema.sql` completo só serve para projetos novos. Num projeto antigo, rode 
 | `003b-fechar-acessos-diretos.sql` | Fecha as portas diretas (niches por colunas, comentários e avaliações só pelas funções) | **Depois** que o código novo foi publicado |
 | `004-seo-fuso-e-politica-editorial.sql` | Fuso horário, política editorial, tema sensível | Antes de subir o código |
 | `005-capas-com-ia.sql` | Capas de artigo geradas por IA e o balde de imagens | Antes de subir o código |
+| `006-fontes-de-referencia.sql` | Fontes por nicho, créditos de capa e itens de origem | Antes de subir o código |
+| `007-apagar-posts-com-nicho.sql` | Apaga os posts quando o nicho é apagado diretamente no banco | Antes de subir o código |
+| `008-autores.sql` | Perfis editoriais, vínculos e assinatura opcional dos posts | **Antes de publicar o código da Fase 2 ou posterior** |
 
 ## 6. Segurança
 

@@ -7,6 +7,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { activeAuthorSlugs, missingAuthorPages } from "./author-pages.ts";
+import { hasInternalOutgoingLink } from "./internal-link-check.ts";
 
 const out = process.argv[2] || "dist/client";
 const sitePath = (process.env.SITE_BASE || "/").replace(/\/+$/, ""); // "/Blog" ou "" na raiz
@@ -80,9 +81,14 @@ if (url && key && !errors.some((e) => e.includes("banco está desatualizado"))) 
     const slugs = (data ?? []).map((r: { slug: string }) => r.slug);
     const files = existsSync(out) ? listFiles(out).map((f) => "/" + relative(out, f).replace(/\\/g, "/")) : [];
     const found = new Set<string>();
+    const postPageFiles = new Map<string, string>();
     for (const f of files) {
       const m = f.match(/\/post\/([^/]+)\/index\.html$/) ?? f.match(/\/post\/([^/]+)\.html$/);
-      if (m) found.add(decodeURIComponent(String(m[1])));
+      if (m) {
+        const slug = decodeURIComponent(String(m[1]));
+        found.add(slug);
+        postPageFiles.set(slug, join(out, f.replace(/^\//, "")));
+      }
     }
     console.log(`posts publicados no banco: ${slugs.length} | páginas de post geradas: ${found.size}`);
     const missing = slugs.filter((s) => !found.has(s));
@@ -91,6 +97,13 @@ if (url && key && !errors.some((e) => e.includes("banco está desatualizado"))) 
       console.log("Exemplos de .html gerados:", files.filter((f) => f.endsWith(".html")).slice(0, 8).join(" | ") || "(nenhum)");
     }
     if (!slugs.length) warnings.push("nenhum post publicado ainda.");
+    const missingInternalLinks = slugs.filter((slug) => {
+      const page = postPageFiles.get(slug);
+      return page && !hasInternalOutgoingLink(readFileSync(page, "utf8"), process.env.SITE_BASE || "/");
+    });
+    if (missingInternalLinks.length) {
+      warnings.push(`${missingInternalLinks.length} post(s) publicado(s) sem links internos de saída no HTML: ${missingInternalLinks.slice(0, 10).join(", ")}${missingInternalLinks.length > 10 ? "…" : ""}`);
+    }
     const authorSlugs = await activeAuthorSlugs(db);
     const missingAuthors = missingAuthorPages(authorSlugs, files);
     console.log(`autores ativos: ${authorSlugs.length} | sem página: ${missingAuthors.length}`);

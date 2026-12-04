@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "./supabase";
 import { defaultSettings, sampleNiches, samplePosts } from "./sample-data";
 import type { Author, Comment, Niche, Post, SiteSettings, Tag } from "./types";
+import { adjacentPosts, topNicheTags, type NavigationKey, type PostNavigation, type RelatedPost } from "./related";
 
 const POST_COLS =
   "id,niche_id,title,slug,excerpt,meta_description,author_name,author_id,author:authors(slug,name,kind,role_label,avatar_url),status,featured,word_count,published_at,created_at,updated_at,cover_url,cover_thumb_url,cover_alt,cover_credit,niche:niches(id,name,slug,color),post_tags(tags(id,name,slug))";
@@ -145,6 +146,54 @@ export const postsQuery = (f: PostFilter = {}) =>
   queryOptions({ queryKey: ["posts", f], queryFn: () => fetchPosts(f), staleTime: 30_000 });
 export const postQuery = (slug: string) =>
   queryOptions({ queryKey: ["post", slug], queryFn: () => fetchPost(slug), staleTime: 30_000 });
+
+export async function fetchNicheTagStats(nicheId: string) {
+  if (!supabase) return topNicheTags(samplePosts.filter((post) => post.niche_id === nicheId));
+
+  const taggedPosts: { tags: Tag[] }[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("posts")
+      .select("post_tags(tags(id,name,slug))")
+      .eq("niche_id", nicheId)
+      .eq("status", "published")
+      .order("published_at", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) return onReadError("tags do nicho", error.message, []);
+    const rows = (data ?? []) as unknown as { post_tags?: { tags: Tag | null }[] | null }[];
+    taggedPosts.push(...rows.map((row) => ({ tags: (row.post_tags ?? []).map((item) => item.tags).filter((tag): tag is Tag => tag !== null) })));
+    if (rows.length < pageSize) return topNicheTags(taggedPosts);
+  }
+}
+
+export const nicheTagStatsQuery = (nicheId: string) =>
+  queryOptions({ queryKey: ["niche-tag-stats", nicheId], queryFn: () => fetchNicheTagStats(nicheId), staleTime: 60_000 });
+
+export async function fetchAdjacentPosts(current: NavigationKey): Promise<PostNavigation> {
+  if (!current.niche_id || !current.published_at) return { previous: null, next: null };
+  if (!supabase) return adjacentPosts(current, samplePosts);
+
+  const select = "id,niche_id,title,slug,excerpt,published_at";
+  const makeQuery = () => supabase.from("posts").select(select).eq("status", "published").eq("niche_id", current.niche_id);
+  const [older, newer] = await Promise.all([
+    makeQuery().lt("published_at", current.published_at).order("published_at", { ascending: false }).limit(1),
+    makeQuery().gt("published_at", current.published_at).order("published_at", { ascending: true }).limit(1),
+  ]);
+  const error = older.error ?? newer.error;
+  if (error) return onReadError<PostNavigation>("navegação entre artigos", error.message, { previous: null, next: null });
+  return {
+    previous: (older.data?.[0] as unknown as RelatedPost | undefined) ?? null,
+    next: (newer.data?.[0] as unknown as RelatedPost | undefined) ?? null,
+  };
+}
+
+export const postNavigationQuery = (current: NavigationKey) =>
+  queryOptions({
+    queryKey: ["post-navigation", current.id, current.niche_id, current.published_at],
+    queryFn: () => fetchAdjacentPosts(current),
+  });
+
 export const tagQuery = (slug: string) => queryOptions({ queryKey: ["tag", slug], queryFn: () => fetchTag(slug) });
 export const commentsQuery = (postId: string) =>
   queryOptions({ queryKey: ["comments", postId], queryFn: () => fetchComments(postId) });

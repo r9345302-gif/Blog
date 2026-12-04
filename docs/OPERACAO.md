@@ -140,3 +140,11 @@ Rode antes de enviar mudanças em `scripts/` ou em `src/lib/pipeline-core.ts`. A
 **Manual (só você pode fazer):**
 - Enviar `https://SEU-USUARIO.github.io/Blog/sitemap.xml` no Google Search Console (Sitemaps). Como o site fica em subpasta, o Google não acha o sitemap sozinho pelo robots.txt.
 - Pedir indexação de artigos importantes em "Inspeção de URL" no Search Console.
+
+## Links internos (Fase 3)
+
+- No fim de cada artigo, o site sugere até três artigos por tags em comum, nicho e data; não repete os artigos que já aparecem na lateral.
+- A navegação **Artigo anterior / Próximo artigo** segue a data de publicação e fica dentro do mesmo nicho.
+- A página de cada nicho reúne sua descrição e as tags mais usadas, com a quantidade de artigos em cada tag.
+- Links internos escritos no Markdown recebem a subpasta `/Blog/` e não levam `nofollow`; links externos continuam com `noopener noreferrer nofollow`.
+- Antes de publicar, o verificador avisa se algum artigo gerado não tem link interno de saída. Esse aviso não bloqueia a publicação; os erros de páginas ausentes ou caminhos sem `/Blog/` continuam bloqueando.
