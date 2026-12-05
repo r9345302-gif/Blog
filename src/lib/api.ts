@@ -174,8 +174,9 @@ export async function fetchAdjacentPosts(current: NavigationKey): Promise<PostNa
   if (!current.niche_id || !current.published_at) return { previous: null, next: null };
   if (!supabase) return adjacentPosts(current, samplePosts);
 
+  const db = supabase;
   const select = "id,niche_id,title,slug,excerpt,published_at";
-  const makeQuery = () => supabase.from("posts").select(select).eq("status", "published").eq("niche_id", current.niche_id);
+  const makeQuery = () => db.from("posts").select(select).eq("status", "published").eq("niche_id", current.niche_id);
   const [older, newer] = await Promise.all([
     makeQuery().lt("published_at", current.published_at).order("published_at", { ascending: false }).limit(1),
     makeQuery().gt("published_at", current.published_at).order("published_at", { ascending: true }).limit(1),
