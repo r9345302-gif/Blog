@@ -927,3 +927,9 @@ commit;
 -- drop table if exists public.niche_authors;
 -- drop table if exists public.authors;
 -- commit;
+
+
+-- ---- Patch 009: imagem principal da página de referência (capa dos artigos reescritos)
+begin;
+alter table public.source_items add column if not exists image_url text not null default '';
+commit;
