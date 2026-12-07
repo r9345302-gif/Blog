@@ -59,9 +59,18 @@ export class TransientError extends Error {}
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Esperas entre as tentativas (5 tentativas ao todo). Os testes zeram para rodar rápido. */
+let retryDelays = [15000, 30000, 45000, 45000];
+
+/** Só para os testes: encurta as esperas entre as tentativas. */
+export function setRetryDelays(delays: number[]) {
+  retryDelays = delays;
+}
+
 /**
- * Uma chamada ao Gemini. Falhas passageiras são repetidas até 3 vezes (com espera);
- * limite de uso (429) sobe como QuotaError; qualquer outro erro sobe direto.
+ * Uma chamada ao Gemini. Falhas passageiras são repetidas até 5 vezes (com espera crescente,
+ * ~2min no total): os picos de 503 do Gemini costumam passar em menos de 2 minutos.
+ * Limite de uso (429) sobe como QuotaError; qualquer outro erro sobe direto.
  */
 export async function callGemini<T>(g: Gemini, prompt: string, schema: object): Promise<T> {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(g.model)}:generateContent`;
@@ -73,8 +82,8 @@ export async function callGemini<T>(g: Gemini, prompt: string, schema: object): 
     try {
       return await callGeminiOnce<T>(g, endpoint, body);
     } catch (e) {
-      if (!(e instanceof TransientError) || attempt >= 3) throw e;
-      await sleep(attempt * 8000);
+      if (!(e instanceof TransientError) || attempt > retryDelays.length) throw e;
+      await sleep(retryDelays[attempt - 1]);
     }
   }
 }
