@@ -148,3 +148,27 @@ Rode antes de enviar mudanças em `scripts/` ou em `src/lib/pipeline-core.ts`. A
 - A página de cada nicho reúne sua descrição e as tags mais usadas, com a quantidade de artigos em cada tag.
 - Links internos escritos no Markdown recebem a subpasta `/Blog/` e não levam `nofollow`; links externos continuam com `noopener noreferrer nofollow`.
 - Antes de publicar, o verificador avisa se algum artigo gerado não tem link interno de saída. Esse aviso não bloqueia a publicação; os erros de páginas ausentes ou caminhos sem `/Blog/` continuam bloqueando.
+
+## Estrutura dos artigos (retenção e curiosidade)
+
+A estrutura padrão fica em **Configurações gerais → Estrutura padrão de todos os posts** e é copiada literalmente no pedido enviado ao Gemini. Cada nicho pode substituí-la. A estrutura atual foi montada a partir do que os blogs de referência usam para segurar o leitor:
+
+1. abertura com uma lacuna de curiosidade (sem entregar a resposta);
+2. "O essencial em 30 segundos" (lista com 3 a 5 fatos);
+3. seções em forma de pergunta, respondidas na primeira frase;
+4. um bloco de comparação (tabela ou antes/depois);
+5. uma citação com a frase mais forte;
+6. "O que ninguém te conta" (erro comum ou mito);
+7. passo a passo ou checklist;
+8. perguntas frequentes;
+9. fechamento que amarra o fio da abertura, linka um artigo interno e abre os comentários.
+
+Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cada 200–300 palavras e números apenas quando estiverem nas fontes.
+
+## Imagens das fontes (modo Fontes de referência)
+
+- Só páginas de artigo entram na fila: listas de categoria, tag, autor e busca servem apenas para descobrir links (antes, o menu de uma categoria podia ser "reescrito" como se fosse artigo).
+- Ao ler a página, o robô guarda a imagem principal (`og:image`) em `source_items.image_url`.
+- O artigo reescrito recebe essa imagem como capa: é baixada, reduzida (JPEG 1280 px + miniatura WebP 480 px) e publicada no Storage `post-images`, com o crédito `Imagem: dominio` abaixo da capa.
+- Sem imagem na fonte, o artigo segue para o banco gratuito (Pexels/Unsplash) ou para a IA, conforme a configuração do nicho.
+- Até 3 capas por rodada; depois de uma falha, o mesmo artigo não é tentado de novo por 24 h (aba Saúde do robô).
