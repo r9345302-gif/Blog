@@ -37,6 +37,31 @@ test("extractArticle: guarda a imagem principal (og:image) para virar capa", () 
   assert.equal(extractArticle(html).imageUrl, "https://b.com/foto.jpg");
 });
 
+test("extractArticle: capa prefere a imagem que cita o personagem do título", () => {
+  const html = `<html><head><meta property="og:title" content="Fato curioso sobre o casamento de Ino em Naruto">
+    <meta property="og:image" content="https://b.com/maxresdefault-1.jpg"></head>
+    <body><article><img src="https://b.com/ino-sai-740x415.jpg" width="740" alt="">
+    <p>Texto suficiente para o artigo ser considerado válido aqui.</p></article></body></html>`;
+  assert.equal(extractArticle(html, "https://b.com/post").imageUrl, "https://b.com/ino-sai-740x415.jpg");
+});
+
+test("extractArticle: miniatura de YouTube perde para a imagem do personagem no texto", () => {
+  const html = `<html><head><meta property="og:title" content="Casamento de Ino em Naruto">
+    <meta property="og:image" content="https://b.com/ino-sai-740x415.jpg"></head>
+    <body><article><img src="https://i.ytimg.com/vi/abc/maxresdefault.jpg" width="1280" alt="cosplay da Ino">
+    <img src="https://b.com/ino-sai-740x415.jpg" width="740" alt="">
+    <p>Texto suficiente para o artigo ser considerado válido aqui.</p></article></body></html>`;
+  assert.equal(extractArticle(html, "https://b.com/post").imageUrl, "https://b.com/ino-sai-740x415.jpg");
+});
+
+test("extractArticle: aceita imagem com caminho relativo e descarta logotipo", () => {
+  const html = `<html><head><meta property="og:title" content="Might Guy em Naruto"></head>
+    <body><article><img src="/wp-content/logo-critical-720.jpg" width="720" alt="logo">
+    <img src="/wp-content/might-guy.jpg" width="720" alt="Might Guy abre os portões">
+    <p>Texto suficiente para o artigo ser considerado válido aqui.</p></article></body></html>`;
+  assert.equal(extractArticle(html, "https://b.com/post").imageUrl, "https://b.com/wp-content/might-guy.jpg");
+});
+
 test("isArticlePage: aceita artigo e recusa listas de categoria/tag/busca", () => {
   const article = `<html><head><meta property="og:type" content="article"></head><body><article><h1>Post</h1><p>texto</p></article></body></html>`;
   assert.equal(isArticlePage(article, "https://b.com/slug-do-post"), true);
