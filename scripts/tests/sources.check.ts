@@ -5,8 +5,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { copiedPhrases, inventedNumbers, NothingNewError, runNiche } from "../../src/lib/pipeline-core.ts";
-import { extractArticle, isArticlePage, isFeed, parseFeed, robotsAllows, sameSiteLinks } from "../sources.ts";
+import { extractArticle, isArticlePage, isFeed, largestFromSrcset, parseFeed, robotsAllows, sameSiteLinks } from "../sources.ts";
 import { imageProvider } from "../covers.ts";
+import { originalVariants } from "../source-covers.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
 import { D, freshDb, iso, niche } from "./support/sim.ts";
@@ -52,6 +53,37 @@ test("extractArticle: miniatura de YouTube perde para a imagem do personagem no 
     <img src="https://b.com/ino-sai-740x415.jpg" width="740" alt="">
     <p>Texto suficiente para o artigo ser considerado válido aqui.</p></article></body></html>`;
   assert.equal(extractArticle(html, "https://b.com/post").imageUrl, "https://b.com/ino-sai-740x415.jpg");
+});
+
+test("extractArticle: capa prefere o personagem do começo do título ao conceito", () => {
+  const html = `<html><head><meta property="og:title" content="Sasuke com o Mangekyou Sharingan Eterno">
+    <meta property="og:image" content="https://b.com/mangekyou-sharingan-eterno-madara.jpg"></head>
+    <body><article>
+      <img src="https://b.com/mangekyou-sharingan-eterno-madara.jpg" width="696" alt="">
+      <img src="https://b.com/Sasuke-Wakens-His-Mangekyo-Sharingan.jpg" width="740" alt="">
+      <p>Texto suficiente para o artigo ser considerado válido aqui.</p></article></body></html>`;
+  assert.equal(extractArticle(html, "https://b.com/post").imageUrl, "https://b.com/Sasuke-Wakens-His-Mangekyo-Sharingan.jpg");
+});
+
+test("extractArticle: capa usa a maior imagem do srcset, não a miniatura do corpo", () => {
+  const html = `<html><head><meta property="og:title" content="Sasuke com o Mangekyou Sharingan Eterno"></head>
+    <body><article>
+      <img src="https://b.com/Sasuke-Wakens-740x400.jpg"
+        srcset="https://b.com/Sasuke-Wakens-740x400.jpg 740w, https://b.com/Sasuke-Wakens-910x491.jpg 910w, https://b.com/Sasuke-Wakens.jpg 1452w" width="740" alt="">
+      <p>Texto suficiente para o artigo ser considerado válido aqui.</p></article></body></html>`;
+  assert.equal(extractArticle(html, "https://b.com/post").imageUrl, "https://b.com/Sasuke-Wakens.jpg");
+});
+
+test("largestFromSrcset: escolhe a maior largura e aceita endereço relativo", () => {
+  assert.equal(largestFromSrcset("/a/foto-330x178.jpg 330w, /a/foto-910x491.jpg 910w, /a/foto.jpg 1452w"), "/a/foto.jpg");
+  assert.equal(largestFromSrcset("https://b.com/a.jpg 1x, https://b.com/a-2x.jpg 2x"), "https://b.com/a-2x.jpg");
+  assert.equal(largestFromSrcset(""), "");
+});
+
+test("originalVariants: tira o sufixo de tamanho que o WordPress põe na miniatura", () => {
+  assert.deepEqual(originalVariants("https://b.com/wp/2019/10/Sasuke-740x400.jpg"), ["https://b.com/wp/2019/10/Sasuke.jpg"]);
+  assert.deepEqual(originalVariants("https://b.com/foto.png?w=740"), []);
+  assert.deepEqual(originalVariants("https://b.com/foto.jpg"), []);
 });
 
 test("extractArticle: aceita imagem com caminho relativo e descarta logotipo", () => {
