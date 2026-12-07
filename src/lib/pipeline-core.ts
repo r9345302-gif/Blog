@@ -428,10 +428,15 @@ ${draft.content.slice(0, 3500)}`;
   let slug = slugify(seo.slug || seo.title) || slugify(draft.title);
   const clash = must<{ slug: string }[]>(await c.db.from("posts").select("slug").like("slug", `${slug}%`));
   if (clash.some((x) => x.slug === slug)) slug = `${slug}-${clash.length + 1}`;
-  // Portão de qualidade: texto bem abaixo do mínimo não vai ao ar sozinho — fica em revisão.
+  // Portão de qualidade: com a revisão LIGADA no nicho, tudo espera aprovação. Com a revisão
+  // DESLIGADA, texto curto, cópia e número fora da fonte viram aviso no log e o artigo vai ao ar;
+  // só um texto claramente incompleto (menos de 40% do mínimo) continua barrado, porque aí a
+  // geração falhou.
   const finalWords = words(content);
   const tooShort = finalWords < min * 0.8;
-  const needsReview = c.niche.require_review || !!c.niche.sensitive || tooShort || !!extra.reviewReason;
+  const incomplete = finalWords < min * 0.4;
+  const needsReview = c.niche.require_review || !!c.niche.sensitive || incomplete;
+  const avisos = [tooShort ? `texto curto (${finalWords} de ${min} palavras)` : "", extra.reviewReason ?? ""].filter(Boolean).join("; ");
   const status = needsReview ? "pending" : "published";
   const post = must<{ id: string }>(
     await c.db
@@ -468,7 +473,14 @@ ${draft.content.slice(0, 3500)}`;
   } catch (e) {
     await log(c, "tags", "error", `Post salvo, mas as tags falharam: ${e instanceof Error ? e.message : String(e)}`);
   }
-  await log(c, "publish", "ok", status === "published" ? `Publicado: /post/${slug}` : `Aguardando revisão: ${slug}${c.niche.sensitive ? " — tema sensível (revisão obrigatória)" : ""}${tooShort ? ` — texto curto (${finalWords} de ${min} palavras)` : ""}${extra.reviewReason ? ` — ${extra.reviewReason}` : ""}`);
+  await log(
+    c,
+    "publish",
+    "ok",
+    status === "published"
+      ? `Publicado: /post/${slug}${avisos ? ` | avisos: ${avisos}` : ""}`
+      : `Aguardando revisão: ${slug}${c.niche.sensitive ? " — tema sensível (revisão obrigatória)" : ""}${incomplete ? ` — texto incompleto (${finalWords} de ${min} palavras)` : ""}${avisos ? ` — ${avisos}` : ""}`,
+  );
   return { id: post.id, slug, status };
 }
 
