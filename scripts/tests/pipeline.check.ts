@@ -89,11 +89,23 @@ test("callGemini: tenta de novo quando o Gemini está sobrecarregado (503) e aca
   });
 });
 
-test("callGemini: desiste depois de 5 tentativas com erro passageiro", async () => {
+test("callGemini: desiste depois de 5 tentativas em cada modelo, quando todos seguem em 503", async () => {
   await withFetch([() => apiReply(503, "overloaded")], async (calls) => {
     await assert.rejects(() => callGemini(gem, "oi", {}), TransientError);
-    assert.equal(calls(), 10, "5 tentativas no modelo principal + 5 no modelo reserva");
+    assert.equal(calls(), 15, "5 tentativas no principal + 5 em cada um dos 2 modelos reservas");
   });
+});
+
+test("callGemini: modelo que saiu do ar (404) passa para o modelo reserva", async () => {
+  const visto: string[] = [];
+  await withFetch(
+    [(url?: string) => { visto.push(String(url)); return (url ?? "").includes("flash-lite") ? apiReply(200, okBody({ ok: true })) : apiReply(404, "no longer available"); }],
+    async () => {
+      assert.deepEqual(await callGemini(gem, "oi", {}), { ok: true });
+    },
+  );
+  assert.equal(visto.filter((u) => u.includes("flash-lite")).length, 1);
+  assert.equal(visto.length, 2, "não repete o 404: troca de modelo na hora");
 });
 
 test("callGemini: quando o modelo principal segue em 503, usa o modelo reserva", async () => {
@@ -106,7 +118,6 @@ test("callGemini: quando o modelo principal segue em 503, usa o modelo reserva",
   );
   assert.equal(visto.filter((u) => u.includes("flash-lite")).length, 1);
 });
-
 test("callGemini: limite de uso (429) vira QuotaError na hora, sem repetir", async () => {
   await withFetch([() => apiReply(429, "quota")], async (calls) => {
     await assert.rejects(() => callGemini(gem, "oi", {}), QuotaError);
