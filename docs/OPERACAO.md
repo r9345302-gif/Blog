@@ -54,7 +54,7 @@ A mudança entra no ar em até uns 20 minutos (a próxima rodada do robô pede a
 ### Erros do Gemini
 - **429 / limite de uso:** o robô tenta aquele nicho de novo em 1 hora. Se a cota do dia acabou, só volta quando ela renovar.
 - **403 ou "API key not valid":** a chave está errada ou foi revogada. Troque a chave (próximo item).
-- **503 / sobrecarga:** passageiro; o robô repete sozinho.
+- **503 / sobrecarga:** passageiro; o robô repete até 5 vezes no mesmo modelo (cerca de 2 minutos) e, se o pico continuar, escreve com o modelo reserva (`gemini-3.5-flash-lite` e, depois, `gemini-flash-lite-latest`). Só falha a rodada se todos estiverem fora.
 
 ### Quero trocar a chave do Gemini
 1. Crie uma chave nova no Google AI Studio.
@@ -168,7 +168,8 @@ Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cad
 ## Imagens das fontes (modo Fontes de referência)
 
 - Só páginas de artigo entram na fila: listas de categoria, tag, autor e busca servem apenas para descobrir links (antes, o menu de uma categoria podia ser "reescrito" como se fosse artigo).
-- Ao ler a página, o robô guarda a imagem principal (`og:image`) em `source_items.image_url`.
+- Ao ler a página, o robô escolhe a imagem pela nota de cada `img` + `og:image`: ganha a que tem o nome do assunto no arquivo ou no `alt`, e vale mais ainda quando o nome aparece nas 3 primeiras palavras do título (quem o artigo cita, ex.: "Sasuke…"). Miniatura de YouTube (maxresdefault) e logotipo perdem pontos. Com isso a capa mostra o personagem, não um conceito ou um cosplay.
+- A capa vem sempre da **fonte principal** (`source_urls[0]`), nunca de uma fonte secundária: é o texto que definiu o título e o personagem.
 - O artigo reescrito recebe essa imagem como capa: é baixada, reduzida (JPEG 1280 px + miniatura WebP 480 px) e publicada no Storage `post-images`, com o crédito `Imagem: dominio` abaixo da capa.
 - Sem imagem na fonte, o artigo segue para o banco gratuito (Pexels/Unsplash) ou para a IA, conforme a configuração do nicho.
 - Até 3 capas por rodada; depois de uma falha, o mesmo artigo não é tentado de novo por 24 h (aba Saúde do robô).
