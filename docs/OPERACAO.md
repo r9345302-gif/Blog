@@ -170,7 +170,9 @@ Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cad
 - Só páginas de artigo entram na fila: listas de categoria, tag, autor e busca servem apenas para descobrir links (antes, o menu de uma categoria podia ser "reescrito" como se fosse artigo).
 - Ao ler a página, o robô escolhe a imagem pela nota de cada `img` + `og:image`: ganha a que tem o nome do assunto no arquivo ou no `alt`, e vale mais ainda quando o nome aparece nas 3 primeiras palavras do título (quem o artigo cita, ex.: "Sasuke…"). Miniatura de YouTube (maxresdefault) e logotipo perdem pontos. Com isso a capa mostra o personagem, não um conceito ou um cosplay.
 - A capa vem sempre da **fonte principal** (`source_urls[0]`), nunca de uma fonte secundária: é o texto que definiu o título e o personagem.
-- O artigo reescrito recebe essa imagem como capa: é baixada, reduzida (JPEG 1280 px + miniatura WebP 480 px) e publicada no Storage `post-images`, com o crédito `Imagem: dominio` abaixo da capa.
+- O artigo reescrito recebe essa imagem como capa: é baixada na **maior versão disponível** (o robô tenta o arquivo original sem o sufixo de tamanho, tipo `foto-740x400.jpg` → `foto.jpg`), gravada em JPEG de até 1600 px (+ miniatura WebP 480 px) e publicada no Storage `post-images`, com o crédito `Imagem: dominio` abaixo da capa.
+- Quando a fonte só tem imagem pequena (menos de 1280 px), a capa é ampliada com Lanczos e uma nitidez leve: o topo do artigo é largo e a miniatura esticada ficava borrada.
+- Capas antigas de fonte feitas em resolução baixa são refeitas uma vez, automaticamente, e o passo fica registrado como "capa em alta resolução".
 - Sem imagem na fonte, o artigo segue para o banco gratuito (Pexels/Unsplash) ou para a IA, conforme a configuração do nicho.
 - Até 3 capas por rodada; depois de uma falha, o mesmo artigo não é tentado de novo por 24 h (aba Saúde do robô).
 - O `robots.txt` é lido com curinga de verdade: `Disallow: /category/*/page/` bloqueia só a paginação, não a categoria usada como fonte.
