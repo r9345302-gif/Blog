@@ -108,6 +108,8 @@ export function extractArticle(html: string, pageUrl = ""): { title: string; tex
   // A capa precisa mostrar quem o artigo cita. Entre as imagens da página, ganha a que tem o
   // nome do assunto no arquivo ou na descrição (ex.: "ino-sai.jpg" num artigo sobre a Ino).
   const topic = new Set(normalizedWords(title).filter((w) => w.length >= 3 && !STOP.has(w)));
+  // Quem é o assunto costuma vir no começo do título ("Sasuke com o Mangekyou...") — vale mais que o conceito.
+  const lead = new Set(normalizedWords(title).slice(0, 3).filter((w) => w.length >= 3 && !STOP.has(w)));
   const candidates: { url: string; score: number }[] = [];
   const ogImage = decode(meta(html, "og:image") ?? meta(html, "twitter:image") ?? "");
   if (ogImage) candidates.push({ url: ogImage, score: 1 });
@@ -121,6 +123,7 @@ export function extractArticle(html: string, pageUrl = ""): { title: string; tex
     const words = new Set([...normalizedWords(file), ...normalizedWords(alt)]);
     let score = 0;
     if ([...words].some((w) => topic.has(w))) score += 3;
+    if ([...words].some((w) => lead.has(w))) score += 2;
     if (width >= 600) score += 1;
     // Miniatura de YouTube (maxresdefault…) costuma ser cosplay/vídeo, não o personagem do anime.
     if (/(maxresdefault|hqdefault|mqdefault|sddefault|ytimg|youtube)/i.test(file)) score -= 2;
