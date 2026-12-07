@@ -94,6 +94,12 @@ test("checagem de cópia: acha trechos de 6 palavras iguais ao original", () => 
   assert.ok(copiedPhrases("Veja: o novo celular tem bateria de longa duração!", [orig]).length >= 1);
 });
 
+test("checagem de cópia: nomes próprios e fatos com nome não contam como cópia", () => {
+  const orig = "Might Guy abre o oitavo portão e usa o Elefante do Anoitecer contra Madara Uchiha no episódio 419.";
+  assert.deepEqual(copiedPhrases("Naquele instante, Might Guy abre o oitavo portão diante de todos.", [orig]), []);
+  assert.ok(copiedPhrases("No original: Might Guy abre o oitavo portão e usa o Elefante do Anoitecer.", [orig]).length >= 1);
+});
+
 test("números inventados: aponta valores que não estão nas fontes (ignora 0 a 10)", () => {
   const orig = "Custa R$ 1.299 e foi lançado em 2019.";
   assert.deepEqual(inventedNumbers("Por R$ 1299, desde 2019, com 3 cores.", [orig]), []);
