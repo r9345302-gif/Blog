@@ -6,13 +6,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  blocksToMarkdown, callGemini, isFlatMarkdown, nextRun, QuotaError, reformatFlatContent, runNiche, slugify, TransientError, validTimeZone,
+  blocksToMarkdown, callGemini, isFlatMarkdown, nextRun, QuotaError, reformatFlatContent, runNiche, setRetryDelays, slugify, TransientError, validTimeZone,
 } from "../../src/lib/pipeline-core.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
 import { D, freshDb, iso, niche } from "./support/sim.ts";
 
 const g = globalThis as any;
+// As esperas entre tentativas do Gemini não interessam aos testes: zera para rodar rápido.
+setRetryDelays([0, 0, 0, 0]);
 
 // ---------------------------------------------------------------- funções puras
 test("slugify: sem acentos, minúsculo, com hífens e no máximo 80 caracteres", () => {
@@ -89,10 +91,10 @@ test("callGemini: tenta de novo quando o Gemini está sobrecarregado (503) e aca
   });
 });
 
-test("callGemini: desiste depois de 3 tentativas com erro passageiro", async () => {
+test("callGemini: desiste depois de 5 tentativas com erro passageiro", async () => {
   await withFetch([() => apiReply(503, "overloaded")], async (calls) => {
     await assert.rejects(() => callGemini(gem, "oi", {}), TransientError);
-    assert.equal(calls(), 3);
+    assert.equal(calls(), 5);
   });
 });
 
