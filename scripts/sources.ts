@@ -77,8 +77,23 @@ export function isArticlePage(html: string, url: string): boolean {
   return articles === 1 && h1 === 1;
 }
 
+/** Palavras que não ajudam a identificar o assunto (para casar imagem com título). */
+const STOP = new Set([
+  "para", "como", "mais", "sobre", "entre", "depois", "antes", "pelo", "pela", "este", "esta", "isso",
+  "aqui", "ainda", "quando", "onde", "qual", "quais", "seria", "foram", "pode", "todos", "todas",
+  "the", "and", "with", "from", "that", "this", "your", "news", "noticias", "artigo", "post",
+]);
+
+const normalizedWords = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
 /** Texto principal, título, descrição e endereço da imagem de uma página de artigo. */
-export function extractArticle(html: string): { title: string; text: string; imageAlt: string; imageUrl: string } {
+export function extractArticle(html: string, pageUrl = ""): { title: string; text: string; imageAlt: string; imageUrl: string } {
   const title = decode(meta(html, "og:title") ?? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
   let body = html.replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|iframe)\b[\s\S]*?<\/\1>/gi, " ");
   body = /<article\b[\s\S]*?<\/article>/i.exec(body)?.[0] ?? /<main\b[\s\S]*?<\/main>/i.exec(body)?.[0] ?? body;
@@ -89,9 +104,52 @@ export function extractArticle(html: string): { title: string; text: string; ima
   }
   let imageAlt = decode(meta(html, "og:image:alt") ?? "");
   if (!imageAlt) imageAlt = decode(/<img\b[^>]*alt=["']([^"']{10,})["']/i.exec(body)?.[1] ?? "");
-  let imageUrl = decode(meta(html, "og:image") ?? meta(html, "twitter:image") ?? "");
-  if (!imageUrl) imageUrl = decode(/<img\b[^>]*src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/i.exec(body)?.[1] ?? "");
+
+  // A capa precisa mostrar quem o artigo cita. Entre as imagens da página, ganha a que tem o
+  // nome do assunto no arquivo ou na descrição (ex.: "ino-sai.jpg" num artigo sobre a Ino).
+  const topic = new Set(normalizedWords(title).filter((w) => w.length >= 3 && !STOP.has(w)));
+  const candidates: { url: string; score: number }[] = [];
+  const ogImage = decode(meta(html, "og:image") ?? meta(html, "twitter:image") ?? "");
+  if (ogImage) candidates.push({ url: ogImage, score: 1 });
+  for (const m of body.matchAll(/<img\b([^>]*)>/gi)) {
+    const attrs = m[1];
+    const src = (/src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)/i.exec(attrs) ?? [])[1];
+    if (!src) continue;
+    const alt = (/alt=["']([^"']*)/i.exec(attrs) ?? [])[1] ?? "";
+    const width = Number((/width=["']?(\d+)/i.exec(attrs) ?? [])[1] ?? 0);
+    const file = decode(decodeURIComponentSafe(src).split("/").pop() ?? "");
+    const words = new Set([...normalizedWords(file), ...normalizedWords(alt)]);
+    let score = 0;
+    if ([...words].some((w) => topic.has(w))) score += 3;
+    if (width >= 600) score += 1;
+    // Miniatura de YouTube (maxresdefault…) costuma ser cosplay/vídeo, não o personagem do anime.
+    if (/(maxresdefault|hqdefault|mqdefault|sddefault|ytimg|youtube)/i.test(file)) score -= 2;
+    if (/(logo|avatar|gravatar|sprite|icon|autor|author)/i.test(file)) score -= 5;
+    candidates.push({ url: absolute(decode(src), pageUrl), score });
+  }
+  const best = candidates.filter((c) => /^https?:\/\//i.test(c.url)).sort((a, b) => b.score - a.score)[0];
+  const imageUrl = best?.url ?? absolute(ogImage, pageUrl);
   return { title, text: parts.join("\n\n"), imageAlt, imageUrl };
+}
+
+/** Resolve endereço relativo contra a página (quando o site usa caminho curto na imagem). */
+function absolute(url: string, pageUrl: string): string {
+  if (!url) return "";
+  if (/^https?:\/\//i.test(url)) return url;
+  if (!pageUrl) return "";
+  try {
+    return new URL(url, pageUrl).toString();
+  } catch {
+    return "";
+  }
+}
+
+function decodeURIComponentSafe(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
 }
 
 /** Links do mesmo site que parecem artigos (ignora tags, categorias, login, arquivos...). */
@@ -206,7 +264,7 @@ export async function fetchSourcesFor(c: Ctx): Promise<SourceItem[]> {
       }
       if (isFeed(r.body)) await enqueue(db, c.niche.id, parseFeed(r.body).slice(0, 20));
       else {
-        const art = extractArticle(r.body);
+        const art = extractArticle(r.body, src);
         // A própria página só entra se for um artigo de verdade. Listas/categorias servem só para descobrir links.
         const self = isArticlePage(r.body, src) && art.text.split(/\s+/).length >= MIN_WORDS ? [src] : [];
         await enqueue(db, c.niche.id, [...self, ...sameSiteLinks(r.body, src, 20)]);
@@ -228,7 +286,7 @@ export async function fetchSourcesFor(c: Ctx): Promise<SourceItem[]> {
       }
       const r = await get(q.url);
       if (!r.ok) throw new Error(`respondeu ${r.status}`);
-      const art = extractArticle(r.body);
+      const art = extractArticle(r.body, q.url);
       if (!isArticlePage(r.body, q.url)) {
         await db.from("source_items").update({ status: "skipped", title: art.title.slice(0, 300), error: "não é uma página de artigo (lista, categoria ou busca)" }).eq("id", q.id);
         continue;

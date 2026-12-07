@@ -92,13 +92,20 @@ export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
       .gte("created_at", since24h);
     if ((failed ?? 0) > 0) continue;
 
-    // A imagem foi guardada quando a fonte foi lida (source_items.image_url).
+    // A capa vem da FONTE PRINCIPAL: source_urls[0] é o texto que define o título e o personagem.
+    // Antes a escolha era aleatória entre as fontes do post, e a capa podia mostrar outro personagem.
     let imageUrl: string | null = null;
-    const byPost = await o.db.from("source_items").select("image_url").eq("post_id", p.id).not("image_url", "is", null).limit(1);
-    if (!byPost.error && byPost.data?.[0]?.image_url) imageUrl = byPost.data[0].image_url;
+    const byUrl = await o.db.from("source_items").select("url,image_url").in("url", urls).not("image_url", "is", null).limit(10);
+    if (!byUrl.error && Array.isArray(byUrl.data)) {
+      const rows = byUrl.data as { url: string; image_url: string }[];
+      imageUrl = rows.find((r) => r.url === urls[0])?.image_url ?? rows[0]?.image_url ?? null;
+    }
     if (!imageUrl) {
-      const byUrl = await o.db.from("source_items").select("image_url").in("url", urls).not("image_url", "is", null).limit(1);
-      if (!byUrl.error && byUrl.data?.[0]?.image_url) imageUrl = byUrl.data[0].image_url;
+      const byPost = await o.db.from("source_items").select("url,image_url").eq("post_id", p.id).not("image_url", "is", null).limit(10);
+      if (!byPost.error && Array.isArray(byPost.data)) {
+        const rows = byPost.data as { url: string; image_url: string }[];
+        imageUrl = rows.find((r) => r.url === urls[0])?.image_url ?? rows[0]?.image_url ?? null;
+      }
     }
     if (!imageUrl) continue;
 
