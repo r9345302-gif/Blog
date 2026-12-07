@@ -61,13 +61,14 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /** Esperas entre as tentativas em um mesmo modelo (5 tentativas ao todo, ~2min). */
 const retryDelays = [15000, 30000, 45000, 45000];
-/** Modelo reserva: quando o principal fica em 503 (sobrecarga), tenta este antes de desistir. */
-const FALLBACK_MODELS = ["gemini-2.5-flash-lite"];
+/** Modelos reservas: quando o principal fica em 503 (sobrecarga), tenta estes antes de desistir. */
+const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
 
 /**
  * Uma chamada ao Gemini. Falhas passageiras são repetidas até 5 vezes no mesmo modelo (espera crescente,
- * ~2min). Se o modelo principal continuar em sobrecarga (503), tenta o modelo reserva, para o robô não
- * falhar o dia inteiro por causa de um pico. Limite de uso (429) sobe como QuotaError; outros erros sobem direto.
+ * ~2min). Se o modelo principal continuar em sobrecarga (503) ou tiver saído do ar (404), passa para o
+ * próximo modelo reserva, para o robô não perder a publicação por causa de um pico.
+ * Limite de uso (429) sobe como QuotaError; outros erros sobem direto.
  */
 export async function callGemini<T>(g: Gemini, prompt: string, schema: object): Promise<T> {
   const body = JSON.stringify({
@@ -87,8 +88,10 @@ export async function callGemini<T>(g: Gemini, prompt: string, schema: object): 
         await sleep(retryDelays[attempt - 1]);
       }
     }
-    // Só troca de modelo quando é sobrecarga (503): erro de chave, 429 etc. sobem na hora.
-    if (!(last instanceof TransientError) || !/503|UNAVAILABLE/.test(last.message)) throw last;
+    // Só troca de modelo em sobrecarga (503) ou modelo inexistente (404): erro de chave, 429 etc. sobem na hora.
+    const msg = last instanceof Error ? last.message : "";
+    const trocavel = (last instanceof TransientError && /503|UNAVAILABLE/.test(msg)) || /404|NOT_FOUND/.test(msg);
+    if (!trocavel) throw last;
   }
   throw last;
 }
