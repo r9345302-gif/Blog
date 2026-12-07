@@ -664,15 +664,20 @@ export async function runFromSources(c: Ctx) {
   const tooSimilar = (x: { copied: string[]; content: string }) => {
     const copiedWords = x.copied.join(" ").split(/\s+/).filter(Boolean).length;
     const total = x.content.split(/\s+/).filter(Boolean).length;
-    return x.copied.length > 8 || copiedWords / Math.max(1, total) > 0.06;
+    return copiedWords / Math.max(1, total) > 0.06;
   };
+  const tooShort = (x: { content: string }) => wordCount(x.content) < c.niche.min_words * 0.8;
+  const ready = (x: { copied: string[]; content: string }) => !tooSimilar(x) && !tooShort(x);
+  // Entre versões imperfeitas, fica a que não copia; depois a mais completa.
+  const score = (x: { copied: string[]; content: string }) => (tooSimilar(x) ? 0 : 1_000_000) + wordCount(x.content);
   let out = await ask();
-  for (let attempt = 2; attempt <= 3 && tooSimilar(out); attempt++) {
-    const next = await ask(
-      `\n\nATENÇÃO: a versão anterior copiou ${out.copied.length} trechos do original (${out.copied.slice(0, 6).map((x) => `"${x}"`).join("; ")}). Reescreva do zero, com outras frases e outra ordem — sem repetir essas expressões.`,
-    );
-    if (next.copied.length < out.copied.length) out = next;
-    if (!tooSimilar(out)) break;
+  for (let attempt = 2; attempt <= 3 && !ready(out); attempt++) {
+    const notes: string[] = [];
+    if (tooSimilar(out)) notes.push(`a versão anterior copiou ${out.copied.length} trechos do original (${out.copied.slice(0, 6).map((x) => `"${x}"`).join("; ")}); reescreva do zero, com outras frases e outra ordem`);
+    if (tooShort(out)) notes.push(`o texto ficou com ${wordCount(out.content)} palavras e o mínimo é ${c.niche.min_words}: aprofunde cada seção com análise, contexto, comparações e perguntas frequentes`);
+    const next = await ask(`\n\nATENÇÃO: ${notes.join(". ")}.`);
+    if (score(next) > score(out)) out = next;
+    if (ready(out)) break;
   }
   const reasons: string[] = [];
   if (tooSimilar(out)) reasons.push(`${out.copied.length} trechos iguais ao original`);
