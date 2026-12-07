@@ -54,11 +54,38 @@ test("sameSiteLinks: só links do mesmo site que parecem artigos", () => {
   assert.deepEqual(sameSiteLinks(html, "https://b.com/"), ["https://b.com/2024/meu-artigo"]);
 });
 
+test("sameSiteLinks: ignora o menu e coloca primeiro os links do tema da fonte", () => {
+  const html = `
+    <nav><a href="/detonados/outro-jogo-detonado-e-guias/">menu</a></nav>
+    <main>
+      <a href="/anime/naruto-episodio-1/">Naruto 1</a>
+      <a href="/anime/sasuke-e-naruto-final/">Naruto final</a>
+      <a href="/games/um-jogo-qualquer/">outro</a>
+    </main>`;
+  const links = sameSiteLinks(html, "https://criticalhits.com.br/category/anime/naruto/", 5);
+  assert.equal(links.length, 3);
+  assert.equal(links.some((l) => l.includes("detonado")), false);
+  // O tema ("naruto") vem antes do assunto geral do site.
+  assert.equal(links[2], "https://criticalhits.com.br/games/um-jogo-qualquer/");
+});
+
 test("robots.txt: respeita Disallow e Allow para todos os robôs", () => {
   const r = "User-agent: *\nDisallow: /privado\nAllow: /privado/ok\n\nUser-agent: Outro\nDisallow: /";
   assert.equal(robotsAllows(r, "/blog/x"), true);
   assert.equal(robotsAllows(r, "/privado/a"), false);
   assert.equal(robotsAllows(r, "/privado/ok/b"), true);
+});
+
+test("robots.txt: '*' e '$' valem como curinga (categoria liberada, paginação bloqueada)", () => {
+  const r = "User-agent: *\nDisallow: /category/*/page/\nDisallow: /tag/*/page/\nDisallow: /*?s=\nDisallow: /page/";
+  // A fonte cadastrada é um arquivo de categoria: precisa ser liberada.
+  assert.equal(robotsAllows(r, "/category/anime/naruto/"), true);
+  // Já a paginação desse mesmo arquivo continua bloqueada.
+  assert.equal(robotsAllows(r, "/category/anime/naruto/page/2/"), false);
+  assert.equal(robotsAllows(r, "/tag/naruto/page/3/"), false);
+  assert.equal(robotsAllows(r, "/blog/qualquer?utm_source=x"), true);
+  assert.equal(robotsAllows(r, "/blog/busca?s=naruto"), false);
+  assert.equal(robotsAllows(r, "/page/2"), false);
 });
 
 test("checagem de cópia: acha trechos de 6 palavras iguais ao original", () => {
