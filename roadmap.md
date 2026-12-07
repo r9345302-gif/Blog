@@ -19,6 +19,7 @@
 - [x] Reescrita com até 3 tentativas e sobreposição medida; nomes próprios não contam como cópia.
 - [x] Capa mostra o personagem do artigo: nota por imagem (nome no arquivo/alt e nas 3 primeiras palavras do título valem mais; miniatura de YouTube e logotipo perdem), e a imagem vem sempre da fonte principal (`source_urls[0]`).
 - [x] Artigo e título presos ao TEXTO [1]: uma fonte só por post, sem misturar personagens de páginas diferentes.
+- [x] Links só da área e do tema da fonte: categoria de anime não puxa mais guia de jogo (`/games/`, `/dicas/`) nem contato/sobre.
 - [x] Capa em alta resolução: o robô pega a maior imagem do `srcset` e tenta o original do arquivo (sem o `-740x400`), grava em até 1600 px e amplia com Lanczos quando a fonte é pequena; capas antigas são refeitas uma vez.
 - [x] Gemini: 5 tentativas no mesmo modelo e modelo reserva (`gemini-3.5-flash-lite`) quando o 503 persiste; o pico deixou de derrubar a rodada.
 - [ ] Agendamento: o GitHub entrega o cron de 15 min a cada ~6–8 h; avaliar disparo externo (cron-job.org + PAT) se precisar de pontualidade.
