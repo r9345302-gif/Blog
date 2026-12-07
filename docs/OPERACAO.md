@@ -172,3 +172,6 @@ Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cad
 - O artigo reescrito recebe essa imagem como capa: é baixada, reduzida (JPEG 1280 px + miniatura WebP 480 px) e publicada no Storage `post-images`, com o crédito `Imagem: dominio` abaixo da capa.
 - Sem imagem na fonte, o artigo segue para o banco gratuito (Pexels/Unsplash) ou para a IA, conforme a configuração do nicho.
 - Até 3 capas por rodada; depois de uma falha, o mesmo artigo não é tentado de novo por 24 h (aba Saúde do robô).
+- O `robots.txt` é lido com curinga de verdade: `Disallow: /category/*/page/` bloqueia só a paginação, não a categoria usada como fonte.
+- Os links de cada fonte saem do corpo da página (não do menu) e os do tema da fonte vêm primeiro.
+- A reescrita é tentada até 3 vezes e fica a versão com menor sobreposição ao original; nomes próprios e fatos com nome não contam como cópia. Acima de 6% de sobreposição (ou texto abaixo de 80% do mínimo), o artigo vai para revisão.
