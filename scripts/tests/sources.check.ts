@@ -228,19 +228,27 @@ test("modo fontes: sem citar fontes quando desligado", async () => {
   } finally { w.restore(); }
 });
 
-test("modo fontes: texto copiado vai para revisão, mesmo com publicação automática", async () => {
+test("modo fontes: texto copiado publica com aviso quando a revisão está desligada", async () => {
   const w = await world({ min_words: 600 }, { "*": "copia" });
   try {
-    assert.equal((await runNiche(w.ctx)).status, "pending");
+    assert.equal((await runNiche(w.ctx)).status, "published");
     assert.ok(w.st.db.pipeline_runs.some((x: any) => /trechos iguais ao original/.test(x.message)));
+    assert.ok(w.st.db.pipeline_runs.some((x: any) => /Publicado: .*avisos:/.test(x.message)));
   } finally { w.restore(); }
 });
 
-test("modo fontes: número que não está na fonte vai para revisão", async () => {
+test("modo fontes: número que não está na fonte publica com aviso quando a revisão está desligada", async () => {
   const w = await world({ min_words: 600 }, { "*": "inventa" });
   try {
-    assert.equal((await runNiche(w.ctx)).status, "pending");
+    assert.equal((await runNiche(w.ctx)).status, "published");
     assert.ok(w.st.db.pipeline_runs.some((x: any) => /números que não estão nas fontes: 4999/.test(x.message)));
+  } finally { w.restore(); }
+});
+
+test("modo fontes: cópia e número fora da fonte esperam revisão quando o nicho pede revisão", async () => {
+  const w = await world({ min_words: 600, require_review: true }, { "*": "inventa" });
+  try {
+    assert.equal((await runNiche(w.ctx)).status, "pending");
   } finally { w.restore(); }
 });
 

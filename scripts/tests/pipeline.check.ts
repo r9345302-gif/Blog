@@ -192,8 +192,16 @@ test("links internos: o inventado é removido (fica só o texto) e o válido con
   });
 });
 
-test("portão de qualidade: texto curto vai para revisão", async () => {
+test("portão de qualidade: texto curto publica com aviso quando a revisão está desligada", async () => {
   await inWorld({ gem: { "*": "curto" } }, async ({ st, ctx }) => {
+    assert.equal((await runNiche(ctx)).status, "published");
+    assert.equal(st.db.posts[0].status, "published");
+    assert.ok(st.db.pipeline_runs.some((x: any) => /avisos: texto curto/.test(x.message)), "o aviso fica registrado");
+  });
+});
+
+test("portão de qualidade: texto incompleto (menos de 40% do mínimo) espera revisão mesmo com a revisão desligada", async () => {
+  await inWorld({ niche: { min_words: 3000 }, gem: { "*": "curto" } }, async ({ st, ctx }) => {
     assert.equal((await runNiche(ctx)).status, "pending");
     assert.equal(st.db.posts[0].status, "pending");
   });
