@@ -6,15 +6,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  blocksToMarkdown, callGemini, isFlatMarkdown, nextRun, QuotaError, reformatFlatContent, runNiche, setRetryDelays, slugify, TransientError, validTimeZone,
+  blocksToMarkdown, callGemini, isFlatMarkdown, nextRun, QuotaError, reformatFlatContent, runNiche, slugify, TransientError, validTimeZone,
 } from "../../src/lib/pipeline-core.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
 import { D, freshDb, iso, niche } from "./support/sim.ts";
 
 const g = globalThis as any;
-// As esperas entre tentativas do Gemini não interessam aos testes: zera para rodar rápido.
-setRetryDelays([0, 0, 0, 0]);
 
 // ---------------------------------------------------------------- funções puras
 test("slugify: sem acentos, minúsculo, com hífens e no máximo 80 caracteres", () => {
@@ -63,11 +61,11 @@ test("isFlatMarkdown: só artigo longo e sem quebras de linha conta como achatad
 const apiReply = (status: number, body: unknown) => ({ status, ok: status < 300, text: async () => (typeof body === "string" ? body : JSON.stringify(body)) });
 const okBody = (obj: unknown) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] }, finishReason: "STOP" }] });
 
-async function withFetch<T>(replies: Array<() => unknown>, fn: (calls: () => number) => Promise<T>): Promise<T> {
+async function withFetch<T>(replies: Array<(url?: string) => unknown>, fn: (calls: () => number) => Promise<T>): Promise<T> {
   const realFetch = g.fetch;
   const realTimeout = g.setTimeout;
   let n = 0;
-  g.fetch = async () => (replies[Math.min(n++, replies.length - 1)] as () => unknown)();
+  g.fetch = async (url?: string) => (replies[Math.min(n++, replies.length - 1)] as (url?: string) => unknown)(url);
   g.setTimeout = (cb: () => void) => { queueMicrotask(cb); return 0; }; // sem esperar de verdade entre as tentativas
   try {
     return await fn(() => n);
@@ -94,8 +92,19 @@ test("callGemini: tenta de novo quando o Gemini está sobrecarregado (503) e aca
 test("callGemini: desiste depois de 5 tentativas com erro passageiro", async () => {
   await withFetch([() => apiReply(503, "overloaded")], async (calls) => {
     await assert.rejects(() => callGemini(gem, "oi", {}), TransientError);
-    assert.equal(calls(), 5);
+    assert.equal(calls(), 10, "5 tentativas no modelo principal + 5 no modelo reserva");
   });
+});
+
+test("callGemini: quando o modelo principal segue em 503, usa o modelo reserva", async () => {
+  const visto: string[] = [];
+  await withFetch(
+    [(url?: string) => { visto.push(String(url)); return (url ?? "").includes("flash-lite") ? apiReply(200, okBody({ ok: true })) : apiReply(503, "overloaded"); }],
+    async () => {
+      assert.deepEqual(await callGemini(gem, "oi", {}), { ok: true });
+    },
+  );
+  assert.equal(visto.filter((u) => u.includes("flash-lite")).length, 1);
 });
 
 test("callGemini: limite de uso (429) vira QuotaError na hora, sem repetir", async () => {
