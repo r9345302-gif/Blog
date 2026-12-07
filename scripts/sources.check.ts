@@ -5,8 +5,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { copiedPhrases, inventedNumbers, NothingNewError, runNiche } from "../../src/lib/pipeline-core.ts";
-import { extractArticle, isArticlePage, isFeed, parseFeed, robotsAllows, sameSiteLinks } from "../sources.ts";
+import { extractArticle, isArticlePage, isFeed, largestFromSrcset, parseFeed, robotsAllows, sameSiteLinks } from "../sources.ts";
 import { imageProvider } from "../covers.ts";
+import { originalVariants } from "../source-covers.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
 import { D, freshDb, iso, niche } from "./support/sim.ts";
@@ -64,6 +65,27 @@ test("extractArticle: capa prefere o personagem do começo do título ao conceit
   assert.equal(extractArticle(html, "https://b.com/post").imageUrl, "https://b.com/Sasuke-Wakens-His-Mangekyo-Sharingan.jpg");
 });
 
+test("extractArticle: capa usa a maior imagem do srcset, não a miniatura do corpo", () => {
+  const html = `<html><head><meta property="og:title" content="Sasuke com o Mangekyou Sharingan Eterno"></head>
+    <body><article>
+      <img src="https://b.com/Sasuke-Wakens-740x400.jpg"
+        srcset="https://b.com/Sasuke-Wakens-740x400.jpg 740w, https://b.com/Sasuke-Wakens-910x491.jpg 910w, https://b.com/Sasuke-Wakens.jpg 1452w" width="740" alt="">
+      <p>Texto suficiente para o artigo ser considerado válido aqui.</p></article></body></html>`;
+  assert.equal(extractArticle(html, "https://b.com/post").imageUrl, "https://b.com/Sasuke-Wakens.jpg");
+});
+
+test("largestFromSrcset: escolhe a maior largura e aceita endereço relativo", () => {
+  assert.equal(largestFromSrcset("/a/foto-330x178.jpg 330w, /a/foto-910x491.jpg 910w, /a/foto.jpg 1452w"), "/a/foto.jpg");
+  assert.equal(largestFromSrcset("https://b.com/a.jpg 1x, https://b.com/a-2x.jpg 2x"), "https://b.com/a-2x.jpg");
+  assert.equal(largestFromSrcset(""), "");
+});
+
+test("originalVariants: tira o sufixo de tamanho que o WordPress põe na miniatura", () => {
+  assert.deepEqual(originalVariants("https://b.com/wp/2019/10/Sasuke-740x400.jpg"), ["https://b.com/wp/2019/10/Sasuke.jpg"]);
+  assert.deepEqual(originalVariants("https://b.com/foto.png?w=740"), []);
+  assert.deepEqual(originalVariants("https://b.com/foto.jpg"), []);
+});
+
 test("extractArticle: aceita imagem com caminho relativo e descarta logotipo", () => {
   const html = `<html><head><meta property="og:title" content="Might Guy em Naruto"></head>
     <body><article><img src="/wp-content/logo-critical-720.jpg" width="720" alt="logo">
@@ -89,19 +111,30 @@ test("sameSiteLinks: só links do mesmo site que parecem artigos", () => {
   assert.deepEqual(sameSiteLinks(html, "https://b.com/"), ["https://b.com/2024/meu-artigo"]);
 });
 
-test("sameSiteLinks: ignora o menu e coloca primeiro os links do tema da fonte", () => {
+test("sameSiteLinks: ignora o menu e mantém só a área da fonte (anime, não games)", () => {
   const html = `
     <nav><a href="/detonados/outro-jogo-detonado-e-guias/">menu</a></nav>
     <main>
       <a href="/anime/naruto-episodio-1/">Naruto 1</a>
       <a href="/anime/sasuke-e-naruto-final/">Naruto final</a>
       <a href="/games/um-jogo-qualquer/">outro</a>
+      <a href="/contato/">contato</a>
     </main>`;
   const links = sameSiteLinks(html, "https://criticalhits.com.br/category/anime/naruto/", 5);
-  assert.equal(links.length, 3);
-  assert.equal(links.some((l) => l.includes("detonado")), false);
-  // O tema ("naruto") vem antes do assunto geral do site.
-  assert.equal(links[2], "https://criticalhits.com.br/games/um-jogo-qualquer/");
+  assert.deepEqual(links, ["https://criticalhits.com.br/anime/naruto-episodio-1/", "https://criticalhits.com.br/anime/sasuke-e-naruto-final/"]);
+});
+
+test("sameSiteLinks: com links suficientes do tema, deixa de fora o resto da editoria", () => {
+  const naruto = ["a", "b", "c", "d", "e"].map((x) => `<a href="/anime/naruto-tema-${x}/">${x}</a>`).join("");
+  const html = `<article>${naruto}<a href="/anime/akame-ga-kill/vampire-survivors-guia/">jogo</a></article>`;
+  const links = sameSiteLinks(html, "https://criticalhits.com.br/category/anime/naruto/", 20);
+  assert.equal(links.length, 5);
+  assert.equal(links.every((l) => l.includes("naruto-tema")), true);
+});
+
+test("sameSiteLinks: endereço por data não limita a área", () => {
+  const html = `<article><a href="/2023/outro-artigo">a</a><a href="/2024/meu-artigo">b</a></article>`;
+  assert.deepEqual(sameSiteLinks(html, "https://b.com/2024/meu-artigo"), ["https://b.com/2023/outro-artigo"]);
 });
 
 test("robots.txt: respeita Disallow e Allow para todos os robôs", () => {

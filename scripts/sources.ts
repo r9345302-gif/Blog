@@ -183,7 +183,20 @@ function decodeURIComponentSafe(s: string): string {
   }
 }
 
-/** Links do mesmo site que parecem artigos (ignora tags, categorias, login, arquivos...). */
+/** Trechos de endereço que são estrutura do site, não assunto (WordPress e afins). */
+const STRUCTURAL = new Set([
+  "category", "categoria", "tag", "tags", "author", "autor", "page", "feed", "search", "busca",
+  "wp-admin", "wp-login", "wp-content", "wp-json", "login", "amp",
+]);
+/** Páginas que nunca são artigo: contato, sobre, política, loja... */
+const JUNK_PAGE = /^\/(contato|contact|sobre|about|quem-somos|privacidade|privacy|termos|terms|anuncie|anunciar|publicidade|politica|newsletter|expediente|equipe|rss|loja|minha-conta|entrar)(\/|$)/i;
+
+/** Área editorial do endereço: /anime/x → "anime"; /category/anime/naruto/ → "anime"; /2024/post → "2024". */
+function areaOf(pathname: string): string {
+  return pathname.split("/").filter(Boolean).map((p) => p.toLowerCase()).find((p) => !STRUCTURAL.has(p)) ?? "";
+}
+
+/** Links do mesmo site e da MESMA área editorial que parecem artigos (ignora tags, categorias, login, arquivos...). */
 export function sameSiteLinks(html: string, pageUrl: string, max = 10): string[] {
   const base = new URL(pageUrl);
   // Só o corpo da página: o menu de uma categoria levava a "Monster Hunter", "Avowed"... e não ao tema da fonte.
@@ -191,6 +204,10 @@ export function sameSiteLinks(html: string, pageUrl: string, max = 10): string[]
   const scope = /<article\b[\s\S]*?<\/article>/i.exec(clean)?.[0] ?? /<main\b[\s\S]*?<\/main>/i.exec(clean)?.[0] ?? clean;
   // Tema da fonte (ex.: "naruto" em /category/anime/naruto/): os links desse tema vêm primeiro.
   const topic = base.pathname.split("/").filter(Boolean).pop()?.toLowerCase() ?? "";
+  // Área da página (ex.: "anime"): fora dela é outro assunto (games, detonados). Endereço por data
+  // (/2024/post) não conta como área, senão um artigo de 2023 seria descartado.
+  const raw = areaOf(base.pathname);
+  const area = raw && !/^\d{4}$/.test(raw) ? raw : "";
   const out: { url: string; topic: number }[] = [];
   const seen = new Set<string>();
   for (const m of scope.matchAll(/<a\b[^>]*href=["']([^"'#]+)["']/gi)) {
@@ -205,13 +222,19 @@ export function sameSiteLinks(html: string, pageUrl: string, max = 10): string[]
     const path = u.pathname.replace(/\/+$/, "");
     if (path.length < 8 || path === base.pathname.replace(/\/+$/, "")) continue;
     if (/\/(tag|tags|category|categoria|author|autor|page|wp-admin|wp-login|login|feed|search|busca)(\/|$)/i.test(path)) continue;
+    if (JUNK_PAGE.test(path)) continue;
+    if (area && areaOf(path) !== area) continue;
     if (/\.(jpg|jpeg|png|gif|webp|pdf|zip|mp4|mp3|xml|css|js)$/i.test(path)) continue;
     const url = u.toString();
     if (seen.has(url)) continue;
     seen.add(url);
     out.push({ url, topic: topic.length >= 4 && path.toLowerCase().includes(topic) ? 1 : 0 });
   }
-  return out
+  // Se o tema da fonte rende links suficientes, os de fora do tema não entram: um guia de jogo
+  // dentro de /anime/ (ou outro assunto da mesma editoria) não vira artigo do nicho.
+  const doTema = out.filter((x) => x.topic === 1);
+  const pool = doTema.length >= Math.min(5, max) ? doTema : out;
+  return pool
     .sort((a, b) => b.topic - a.topic)
     .slice(0, max)
     .map((x) => x.url);
