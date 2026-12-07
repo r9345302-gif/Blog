@@ -600,7 +600,7 @@ export function sourcePrompt(c: Ctx, items: SourceItem[], structure: string, fee
   return `${context(c)}
 
 Você é jornalista de SEO e redator profissional sênior. Receberá de 1 a ${items.length} textos de referência coletados da web.
-Primeiro escolha quais tratam do MESMO assunto (pelo menos o texto [1]) e informe os números deles em "used_sources".
+Primeiro escolha quais tratam do MESMO assunto do TEXTO [1] (que é sempre obrigatório) e informe os números deles em "used_sources". O TEXTO [1] é o principal: o título, o personagem e a imagem de capa vêm dele. Se um texto mudar de assunto (outro personagem, outra história, outra obra), deixe-o de fora.
 Depois escreva um artigo NOVO, 100% original, em ${c.settings.language}, com no mínimo ${c.niche.min_words} palavras, assinado por ${c.niche.author_name}.
 
 Estrutura obrigatória:
@@ -611,7 +611,7 @@ Diretrizes estritas:
 2. Proibido inventar dados. Números, estatísticas, preços, datas e nomes próprios DEVEM ser mantidos exatamente iguais aos do texto original. Altere apenas a estrutura textual ao redor deles. Não acrescente números, estudos ou citações que não estejam nos textos.
 3. Se os textos discordarem, apresente as duas versões; nunca resolva a diferença inventando.
 4. Mude completamente a estrutura dos parágrafos, o tom de voz, a introdução e a conclusão. Reescreva de memória: leia os textos, feche-os e escreva com suas próprias palavras, como se explicasse o assunto a um amigo. Nenhuma sequência de 4 palavras seguidas pode ser igual ao original. Não reaproveite frases de transição, comparações nem o ritmo das frases originais. Se o material for curto, aprofunde com análise, contexto e explicações do próprio tema — nunca encha o texto repetindo o original.
-5. Crie um título novo e chamativo, diferente dos originais.
+5. Crie um título novo e chamativo, diferente dos originais. O título (e o H1 do site) precisa nomear o personagem ou o tema central do TEXTO [1], para que a capa mostre exatamente quem o artigo discute.
 6. O artigo é uma lista de BLOCOS em "blocks" ("h2", "h3", "p" em "text", "ul"/"ol" em "items", "quote" em "text"); sem o título (H1); só Markdown em linha; sem quebras de linha dentro de um bloco.
 7. "excerpt": 1 a 2 frases (até 200 caracteres).
 8. "photo_keyword": 1 a 3 palavras em INGLÊS para buscar uma foto genérica do tema.
