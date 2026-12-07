@@ -111,19 +111,30 @@ test("sameSiteLinks: só links do mesmo site que parecem artigos", () => {
   assert.deepEqual(sameSiteLinks(html, "https://b.com/"), ["https://b.com/2024/meu-artigo"]);
 });
 
-test("sameSiteLinks: ignora o menu e coloca primeiro os links do tema da fonte", () => {
+test("sameSiteLinks: ignora o menu e mantém só a área da fonte (anime, não games)", () => {
   const html = `
     <nav><a href="/detonados/outro-jogo-detonado-e-guias/">menu</a></nav>
     <main>
       <a href="/anime/naruto-episodio-1/">Naruto 1</a>
       <a href="/anime/sasuke-e-naruto-final/">Naruto final</a>
       <a href="/games/um-jogo-qualquer/">outro</a>
+      <a href="/contato/">contato</a>
     </main>`;
   const links = sameSiteLinks(html, "https://criticalhits.com.br/category/anime/naruto/", 5);
-  assert.equal(links.length, 3);
-  assert.equal(links.some((l) => l.includes("detonado")), false);
-  // O tema ("naruto") vem antes do assunto geral do site.
-  assert.equal(links[2], "https://criticalhits.com.br/games/um-jogo-qualquer/");
+  assert.deepEqual(links, ["https://criticalhits.com.br/anime/naruto-episodio-1/", "https://criticalhits.com.br/anime/sasuke-e-naruto-final/"]);
+});
+
+test("sameSiteLinks: com links suficientes do tema, deixa de fora o resto da editoria", () => {
+  const naruto = ["a", "b", "c", "d", "e"].map((x) => `<a href="/anime/naruto-tema-${x}/">${x}</a>`).join("");
+  const html = `<article>${naruto}<a href="/anime/akame-ga-kill/vampire-survivors-guia/">jogo</a></article>`;
+  const links = sameSiteLinks(html, "https://criticalhits.com.br/category/anime/naruto/", 20);
+  assert.equal(links.length, 5);
+  assert.equal(links.every((l) => l.includes("naruto-tema")), true);
+});
+
+test("sameSiteLinks: endereço por data não limita a área", () => {
+  const html = `<article><a href="/2023/outro-artigo">a</a><a href="/2024/meu-artigo">b</a></article>`;
+  assert.deepEqual(sameSiteLinks(html, "https://b.com/2024/meu-artigo"), ["https://b.com/2023/outro-artigo"]);
 });
 
 test("robots.txt: respeita Disallow e Allow para todos os robôs", () => {
