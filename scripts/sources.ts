@@ -97,8 +97,14 @@ export function extractArticle(html: string): { title: string; text: string; ima
 /** Links do mesmo site que parecem artigos (ignora tags, categorias, login, arquivos...). */
 export function sameSiteLinks(html: string, pageUrl: string, max = 10): string[] {
   const base = new URL(pageUrl);
-  const out = new Set<string>();
-  for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["']/gi)) {
+  // Só o corpo da página: o menu de uma categoria levava a "Monster Hunter", "Avowed"... e não ao tema da fonte.
+  const clean = html.replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|iframe)\b[\s\S]*?<\/\1>/gi, " ");
+  const scope = /<article\b[\s\S]*?<\/article>/i.exec(clean)?.[0] ?? /<main\b[\s\S]*?<\/main>/i.exec(clean)?.[0] ?? clean;
+  // Tema da fonte (ex.: "naruto" em /category/anime/naruto/): os links desse tema vêm primeiro.
+  const topic = base.pathname.split("/").filter(Boolean).pop()?.toLowerCase() ?? "";
+  const out: { url: string; topic: number }[] = [];
+  const seen = new Set<string>();
+  for (const m of scope.matchAll(/<a\b[^>]*href=["']([^"'#]+)["']/gi)) {
     let u: URL;
     try {
       u = new URL(decode(m[1]), base);
@@ -111,13 +117,32 @@ export function sameSiteLinks(html: string, pageUrl: string, max = 10): string[]
     if (path.length < 8 || path === base.pathname.replace(/\/+$/, "")) continue;
     if (/\/(tag|tags|category|categoria|author|autor|page|wp-admin|wp-login|login|feed|search|busca)(\/|$)/i.test(path)) continue;
     if (/\.(jpg|jpeg|png|gif|webp|pdf|zip|mp4|mp3|xml|css|js)$/i.test(path)) continue;
-    out.add(u.toString());
-    if (out.size >= max) break;
+    const url = u.toString();
+    if (seen.has(url)) continue;
+    seen.add(url);
+    out.push({ url, topic: topic.length >= 4 && path.toLowerCase().includes(topic) ? 1 : 0 });
   }
-  return [...out];
+  return out
+    .sort((a, b) => b.topic - a.topic)
+    .slice(0, max)
+    .map((x) => x.url);
 }
 
-/** Regras do robots.txt para "*" (simplificado: Disallow/Allow por prefixo, o mais longo vence). */
+/**
+ * Converte um padrão do robots.txt em expressão regular.
+ * O robots.txt usa "*" como "qualquer coisa" e "$" como "termina aqui" — sem isso,
+ * uma regra de paginação de categoria bloqueava a categoria inteira.
+ */
+function robotsPattern(p: string): RegExp {
+  const anchored = p.endsWith("$");
+  const body = (anchored ? p.slice(0, -1) : p)
+    .split("*")
+    .map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+    .join("[\\s\\S]*");
+  return new RegExp(`^${body}${anchored ? "$" : ""}`);
+}
+
+/** Regras do robots.txt para "*" (o padrão mais longo vence; empate vale Allow). */
 export function robotsAllows(robots: string, path: string): boolean {
   let active = false;
   const rules: { allow: boolean; p: string }[] = [];
@@ -129,7 +154,8 @@ export function robotsAllows(robots: string, path: string): boolean {
     else if (active && /^disallow$/i.test(k) && v) rules.push({ allow: false, p: v });
     else if (active && /^allow$/i.test(k) && v) rules.push({ allow: true, p: v });
   }
-  const hit = rules.filter((r) => path.startsWith(r.p.replace(/\*.*$/, ""))).sort((a, b) => b.p.length - a.p.length)[0];
+  const hits = rules.filter((r) => robotsPattern(r.p).test(path));
+  const hit = hits.sort((a, b) => b.p.length - a.p.length || Number(b.allow) - Number(a.allow))[0];
   return hit ? hit.allow : true;
 }
 
