@@ -4,8 +4,12 @@
  *
  * Por que existe: o leitor quer ver no artigo a mesma imagem que viu no site de origem. Em vez de
  * apontar para o arquivo do outro blog (hotlink, que quebra e não é nosso), a imagem é baixada,
- * reduzida (JPEG 1280 px + miniatura WebP 480 px) e enviada para o Storage público "post-images".
+ * reduzida (JPEG até 1600 px + miniatura WebP 480 px) e enviada para o Storage público "post-images".
  * O crédito com o domínio de origem aparece abaixo da capa.
+ *
+ * Resolução: o corpo das páginas costuma trazer a miniatura (-740x400); aqui o robô tenta o arquivo
+ * original (sem o sufixo de tamanho) e fica com a maior versão que baixar. Fonte pequena é ampliada
+ * com Lanczos + leve nitidez, porque o topo do artigo é largo e a imagem esticada ficava borrada.
  *
  * Limite de uso: até 3 capas por rodada e nunca insiste no mesmo artigo depois de uma falha nas
  * últimas 24 h (usa a tabela pipeline_runs, passo "photo"). Sem imagem na fonte, o artigo segue
@@ -16,6 +20,8 @@ type DB = any;
 const BUCKET = "post-images";
 const UA = "PautaBot/1.0 (+capa do artigo a partir da fonte citada; respeita robots.txt)";
 const MAX_BYTES = 8_000_000;
+const MAX_COVER_WIDTH = 1600;
+const MIN_COVER_WIDTH = 1280;
 
 interface Img {
   data: Buffer;
@@ -23,12 +29,21 @@ interface Img {
   ext: string;
 }
 
-/** Reduz a imagem: capa em JPEG 1280 px e miniatura em WebP 480 px. Sem o "sharp", usa o original. */
+/**
+ * Prepara a capa: JPEG até 1600 px (a imagem grande do topo do artigo) e miniatura WebP 480 px.
+ * Quando a fonte só tem imagem pequena, amplia com Lanczos e aplica nitidez leve — melhor que
+ * deixar o navegador esticar a miniatura no topo. Sem o "sharp", envia o original.
+ */
 async function optimize(src: Buffer, mime: string): Promise<{ full: Img; thumb: Img | null }> {
   try {
     const sharp = (await import("sharp")).default;
-    const full = await sharp(src).resize({ width: 1280, withoutEnlargement: true }).jpeg({ quality: 82, progressive: true, mozjpeg: true }).toBuffer();
-    const thumb = await sharp(src).resize({ width: 480, withoutEnlargement: true }).webp({ quality: 72 }).toBuffer();
+    const meta = await sharp(src).metadata();
+    const width = meta.width ?? 0;
+    const cover = sharp(src).rotate();
+    if (width > 0 && width < MIN_COVER_WIDTH) cover.resize({ width: MIN_COVER_WIDTH, kernel: "lanczos3" }).sharpen({ sigma: 0.7 });
+    else cover.resize({ width: Math.min(width || MAX_COVER_WIDTH, MAX_COVER_WIDTH), withoutEnlargement: true });
+    const full = await cover.jpeg({ quality: 86, progressive: true, mozjpeg: true }).toBuffer();
+    const thumb = await sharp(src).rotate().resize({ width: 480, kernel: "lanczos3" }).webp({ quality: 80 }).toBuffer();
     return { full: { data: full, type: "image/jpeg", ext: "jpg" }, thumb: { data: thumb, type: "image/webp", ext: "webp" } };
   } catch (e) {
     console.warn(`  (sharp indisponível; enviando a imagem original: ${e instanceof Error ? e.message : e})`);
@@ -58,6 +73,44 @@ async function download(url: string): Promise<{ data: Buffer; mime: string } | n
   }
 }
 
+/**
+ * O original do arquivo, sem o sufixo de tamanho que o WordPress põe na miniatura
+ * ("foto-740x400.jpg" → "foto.jpg"). É o primeiro lugar onde procurar mais resolução.
+ */
+export function originalVariants(url: string): string[] {
+  const m = /^(.+?)-\d+x\d+(\.(?:jpe?g|png|webp))(?:([?#].*))?$/i.exec(url);
+  if (!m) return [];
+  const variant = `${m[1]}${m[2]}${m[3] ?? ""}`;
+  return variant === url ? [] : [variant];
+}
+
+/** Largura em pixels; 0 quando o "sharp" não está disponível (aí compara pelo peso do arquivo). */
+async function pixelWidth(data: Buffer): Promise<number> {
+  try {
+    const sharp = (await import("sharp")).default;
+    const meta = await sharp(data).metadata();
+    return meta.width ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Baixa a imagem e, se houver versão original maior, troca por ela: a capa sai na melhor resolução possível. */
+async function bestDownload(url: string): Promise<{ url: string; data: Buffer; mime: string; width: number } | null> {
+  const first = await download(url);
+  if (!first) return null;
+  let best = { url, ...first, width: await pixelWidth(first.data) };
+  for (const alt of originalVariants(url)) {
+    const cand = await download(alt);
+    if (!cand) continue;
+    const width = await pixelWidth(cand.data);
+    // Sem "sharp" não dá para medir: fica a que tem mais bytes (quase sempre a de mais resolução).
+    const size = (x: { width: number; data: Buffer }) => x.width || x.data.byteLength;
+    if (size({ width, data: cand.data }) > size(best)) best = { url: alt, ...cand, width };
+  }
+  return best;
+}
+
 export interface SourceCoverOptions {
   db: DB;
   maxPerRun: number;
@@ -66,22 +119,46 @@ export interface SourceCoverOptions {
 
 /** Coloca a imagem da fonte nos artigos reescritos que ainda estão sem capa. Devolve quantas fez. */
 export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
-  const { data: posts } = await o.db
+  const select = "id,niche_id,title,slug,source_urls,cover_url,niche:niches(image_source)";
+  const { data: semCapa } = await o.db
     .from("posts")
-    .select("id,niche_id,title,slug,source_urls,niche:niches(image_source)")
+    .select(select)
     .in("status", ["published", "pending"])
     .eq("cover_url", "")
     .order("created_at", { ascending: false })
     .limit(40);
 
+  // Capas antigas feitas em resolução baixa (antes da troca para o original + 1600 px) são refeitas
+  // uma única vez: o arquivo no Storage é substituído e o passo fica registrado como "alta resolução".
+  const { data: antigas } = await o.db
+    .from("posts")
+    .select(select)
+    .in("status", ["published", "pending"])
+    .like("cover_credit", "Imagem:%")
+    .order("created_at", { ascending: false })
+    .limit(40);
+  const { data: jaFeitas } = await o.db
+    .from("pipeline_runs")
+    .select("message")
+    .eq("step", "photo")
+    .eq("status", "ok")
+    .like("message", "%capa em alta resolução%")
+    .order("created_at", { ascending: false })
+    .limit(500);
+  const resolvidas = new Set(
+    (jaFeitas ?? []).map((r: { message?: string }) => /post ([0-9a-f-]{36})/i.exec(String(r.message ?? ""))?.[1]).filter(Boolean),
+  );
+  const fila = [...(semCapa ?? []), ...(antigas ?? []).filter((p: { id: string }) => !resolvidas.has(p.id))];
+
   const since24h = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
   let done = 0;
-  for (const p of posts ?? []) {
+  for (const p of fila) {
     if (done >= o.maxPerRun || !o.hasTime()) break;
     const urls: string[] = (Array.isArray(p.source_urls) ? p.source_urls : []).filter((u: unknown) => typeof u === "string" && /^https?:\/\//i.test(u));
     if (!urls.length) continue;
     const n = Array.isArray(p.niche) ? p.niche[0] : p.niche;
     if (n?.image_source === "none") continue;
+    const trocando = Boolean(p.cover_url);
     // Falhou nas últimas 24 h? Não insiste (evita repetir o mesmo erro a cada 15 min).
     const { count: failed } = await o.db
       .from("pipeline_runs")
@@ -110,7 +187,7 @@ export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
     if (!imageUrl) continue;
 
     try {
-      const img = await download(imageUrl);
+      const img = await bestDownload(imageUrl);
       if (!img) throw new Error(`imagem da fonte não pôde ser baixada (${new URL(imageUrl).hostname})`);
       const { full, thumb } = await optimize(img.data, img.mime);
       const coverUrl = await upload(o.db, `sources/${p.slug}.${full.ext}`, full);
@@ -120,8 +197,9 @@ export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
         .from("posts")
         .update({ cover_url: coverUrl, cover_thumb_url: thumbUrl, cover_alt: String(p.title).slice(0, 200), cover_credit: `Imagem: ${host}`.slice(0, 200) })
         .eq("id", p.id);
-      await o.db.from("pipeline_runs").insert({ niche_id: p.niche_id, step: "photo", status: "ok", message: `post ${p.id}: capa da fonte ${host}`, source: "robot" });
-      console.log(`  🖼️ capa da fonte: ${p.title}`);
+      const label = trocando ? `capa em alta resolução (${img.width || "?"} px) de ${host}` : `capa da fonte ${host}`;
+      await o.db.from("pipeline_runs").insert({ niche_id: p.niche_id, step: "photo", status: "ok", message: `post ${p.id}: ${label}`, source: "robot" });
+      console.log(`  🖼️ ${label}: ${p.title}`);
       done++;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);

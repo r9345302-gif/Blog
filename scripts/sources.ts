@@ -115,24 +115,52 @@ export function extractArticle(html: string, pageUrl = ""): { title: string; tex
   if (ogImage) candidates.push({ url: ogImage, score: 1 });
   for (const m of body.matchAll(/<img\b([^>]*)>/gi)) {
     const attrs = m[1];
-    const src = (/src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)/i.exec(attrs) ?? [])[1];
+    const src = (/src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)/i.exec(attrs) ?? [])[1] ?? (/data-src=["']([^"']+)/i.exec(attrs) ?? [])[1];
     if (!src) continue;
+    // O WordPress (e quase todo blog) lista no srcset a versão original do arquivo, bem maior que a
+    // miniatura do corpo (-740x400). Fica a maior: capa pequena fica borrada no topo do artigo.
+    const srcset = (/srcset=["']([^"']+)["']/i.exec(attrs) ?? [])[1] ?? (/data-srcset=["']([^"']+)["']/i.exec(attrs) ?? [])[1] ?? "";
+    const url = absolute(decode(largestFromSrcset(srcset) || src), pageUrl);
     const alt = (/alt=["']([^"']*)/i.exec(attrs) ?? [])[1] ?? "";
     const width = Number((/width=["']?(\d+)/i.exec(attrs) ?? [])[1] ?? 0);
-    const file = decode(decodeURIComponentSafe(src).split("/").pop() ?? "");
+    const file = decode(decodeURIComponentSafe(url).split("/").pop() ?? "");
     const words = new Set([...normalizedWords(file), ...normalizedWords(alt)]);
     let score = 0;
     if ([...words].some((w) => topic.has(w))) score += 3;
     if ([...words].some((w) => lead.has(w))) score += 2;
     if (width >= 600) score += 1;
+    if (width >= 1000) score += 1;
+    // Arquivo sem sufixo de tamanho é o original (o "-740x400" é miniatura).
+    if (!/-\d+x\d+\.(?:jpe?g|png|webp)(?:$|[?#])/i.test(url)) score += 1;
     // Miniatura de YouTube (maxresdefault…) costuma ser cosplay/vídeo, não o personagem do anime.
-    if (/(maxresdefault|hqdefault|mqdefault|sddefault|ytimg|youtube)/i.test(file)) score -= 2;
+    if (/(maxresdefault|hqdefault|mqdefault|sddefault|ytimg|youtube)/i.test(file)) score -= 3;
     if (/(logo|avatar|gravatar|sprite|icon|autor|author)/i.test(file)) score -= 5;
-    candidates.push({ url: absolute(decode(src), pageUrl), score });
+    candidates.push({ url, score });
   }
   const best = candidates.filter((c) => /^https?:\/\//i.test(c.url)).sort((a, b) => b.score - a.score)[0];
   const imageUrl = best?.url ?? absolute(ogImage, pageUrl);
   return { title, text: parts.join("\n\n"), imageAlt, imageUrl };
+}
+
+/**
+ * A maior imagem de um srcset ("foto.jpg 740w, foto.jpg 1452w"): prefere a de mais pixels.
+ * Sem descritor de largura, usa o "x" (telas retina) e, no empate, a última.
+ */
+export function largestFromSrcset(srcset: string): string {
+  const entries = srcset
+    .split(",")
+    .map((e) => e.trim())
+    .filter(Boolean)
+    .map((e) => {
+      const [url = "", desc = ""] = e.split(/\s+/);
+      const w = Number((/(\d+)w/i.exec(desc) ?? [])[1] ?? 0);
+      const x = Number((/([\d.]+)x/i.exec(desc) ?? [])[1] ?? 0);
+      return { url, size: w || Math.round(x * 1000) };
+    })
+    .filter((e) => /^https?:\/\//i.test(e.url) || e.url.startsWith("/"));
+  if (!entries.length) return "";
+  // sort estável: em empate (sem descritor) a última do atributo vence, como o navegador faz.
+  return entries.map((e, i) => ({ ...e, i })).sort((a, b) => b.size - a.size || b.i - a.i)[0].url;
 }
 
 /** Resolve endereço relativo contra a página (quando o site usa caminho curto na imagem). */
