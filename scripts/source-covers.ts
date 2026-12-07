@@ -190,8 +190,11 @@ export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
       const img = await bestDownload(imageUrl);
       if (!img) throw new Error(`imagem da fonte não pôde ser baixada (${new URL(imageUrl).hostname})`);
       const { full, thumb } = await optimize(img.data, img.mime);
-      const coverUrl = await upload(o.db, `sources/${p.slug}.${full.ext}`, full);
-      const thumbUrl = thumb ? await upload(o.db, `sources/${p.slug}-thumb.${thumb.ext}`, thumb) : "";
+      // Troca de resolução vai para um caminho novo (-hi): o mesmo endereço continua cacheado
+      // por um ano no navegador/CDN, e o leitor veria a imagem antiga.
+      const suffix = trocando ? "-hi" : "";
+      const coverUrl = await upload(o.db, `sources/${p.slug}${suffix}.${full.ext}`, full);
+      const thumbUrl = thumb ? await upload(o.db, `sources/${p.slug}${suffix}-thumb.${thumb.ext}`, thumb) : "";
       const host = new URL(imageUrl).hostname.replace(/^www\./, "");
       await o.db
         .from("posts")

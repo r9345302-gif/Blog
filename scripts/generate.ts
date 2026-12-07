@@ -174,7 +174,7 @@ async function main() {
       const textModel = secret?.gemini_model || "gemini-2.5-flash";
       // Primeiro a imagem da própria fonte (grátis e fiel ao artigo original); depois banco/IA.
       if (Date.now() - startedAt < budgetMs) {
-        const sourceCovers = await addSourceCovers({ db, maxPerRun: 3, hasTime: () => Date.now() - startedAt < budgetMs });
+        const sourceCovers = await addSourceCovers({ db, maxPerRun: 5, hasTime: () => Date.now() - startedAt < budgetMs });
         if (sourceCovers) summary += ` ${sourceCovers} capa(s) da fonte.`;
       }
       if (Date.now() - startedAt < budgetMs) {
