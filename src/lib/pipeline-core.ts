@@ -554,18 +554,34 @@ const normWords = (s: string) =>
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
 
-/** Trechos de `n` palavras seguidas do texto novo que são idênticos a algum texto original. */
+/** Palavras com a grafia original (para saber o que é nome próprio e o que é frase comum). */
+const casedWords = (s: string) =>
+  s
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .split(/[^A-Za-zÀ-ÖØ-öø-ÿ0-9]+/)
+    .filter(Boolean);
+
+/**
+ * Trechos de `n` palavras seguidas do texto novo que são idênticos a algum texto original.
+ * Nomes próprios não contam: "Might Guy abre o oitavo portão" é o nome do personagem e o fato,
+ * não cópia. Só marcamos o trecho quando quase todas as palavras são comuns no original.
+ */
 export function copiedPhrases(written: string, originals: string[], n = 6): string[] {
-  const grams = new Set<string>();
+  const grams = new Map<string, number>(); // trecho → quantas palavras eram comuns (minúsculas) no original
   for (const o of originals) {
     const w = normWords(o);
-    for (let i = 0; i + n <= w.length; i++) grams.add(w.slice(i, i + n).join(" "));
+    const c = casedWords(o);
+    for (let i = 0; i + n <= w.length; i++) {
+      const g = w.slice(i, i + n).join(" ");
+      const common = c.slice(i, i + n).filter((x) => x === x.toLowerCase()).length;
+      if (common > (grams.get(g) ?? 0)) grams.set(g, common);
+    }
   }
   const w = normWords(written);
   const out: string[] = [];
   for (let i = 0; i + n <= w.length; i++) {
     const g = w.slice(i, i + n).join(" ");
-    if (grams.has(g)) {
+    if ((grams.get(g) ?? 0) >= n - 1) {
       out.push(g);
       i += n - 1;
     }
@@ -650,7 +666,8 @@ export async function runFromSources(c: Ctx) {
   }
   const reasons: string[] = [];
   if (out.copied.length > 2) reasons.push(`${out.copied.length} trechos iguais ao original`);
-  const invented = inventedNumbers(out.content, out.used.map((u) => u.text));
+  // A estrutura da casa também é referência: "30 segundos" no subtítulo não é dado inventado.
+  const invented = inventedNumbers(out.content, [...out.used.map((u) => u.text), structure]);
   if (invented.length) reasons.push(`números que não estão nas fontes: ${invented.slice(0, 5).join(", ")}`);
   let content = out.content;
   if (c.niche.cite_sources !== false) {
