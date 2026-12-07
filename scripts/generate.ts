@@ -20,6 +20,7 @@ import { createClient } from "@supabase/supabase-js";
 import { appendFileSync } from "node:fs";
 import { makeCovers } from "./covers.ts";
 import { fetchSourcesFor } from "./sources.ts";
+import { addSourceCovers } from "./source-covers.ts";
 import { addStockPhotos } from "./stock-photos.ts";
 import { isFlatMarkdown, nextRun, NothingNewError, QuotaError, reformatFlatContent, runNiche, type PipelineNiche } from "../src/lib/pipeline-core.ts";
 
@@ -171,6 +172,11 @@ async function main() {
     const housekeeping = async () => {
       // Tarefas de manutenção (depois dos posts): capas com IA e reestruturação de artigos antigos.
       const textModel = secret?.gemini_model || "gemini-2.5-flash";
+      // Primeiro a imagem da própria fonte (grátis e fiel ao artigo original); depois banco/IA.
+      if (Date.now() - startedAt < budgetMs) {
+        const sourceCovers = await addSourceCovers({ db, maxPerRun: 3, hasTime: () => Date.now() - startedAt < budgetMs });
+        if (sourceCovers) summary += ` ${sourceCovers} capa(s) da fonte.`;
+      }
       if (Date.now() - startedAt < budgetMs) {
         const covers = await makeCovers({
           db,

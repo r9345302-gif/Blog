@@ -54,8 +54,31 @@ const meta = (html: string, prop: string) =>
   new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*content=["']([^"']*)["']`, "i").exec(html)?.[1] ??
   new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${prop}["']`, "i").exec(html)?.[1];
 
-/** Texto principal, título e descrição da imagem de uma página de artigo. */
-export function extractArticle(html: string): { title: string; text: string; imageAlt: string } {
+/**
+ * Esta página é um artigo (e não uma lista de categoria/tag/busca)?
+ * Sem isso o robô "reescrevia" menus de categoria, que têm muitas palavras soltas.
+ */
+export function isArticlePage(html: string, url: string): boolean {
+  let path = "";
+  try {
+    path = new URL(url).pathname.replace(/\/+$/, "");
+  } catch {
+    return false;
+  }
+  if (/^\/(page\/\d+|search|busca|tag|tags|author|autor|arquivo|archive)\b/i.test(path)) return false;
+  if (/\/(category|categoria|tag|tags|author|autor|arquivo|archive)\//i.test(path)) return false;
+  const type = decode(meta(html, "og:type") ?? "").toLowerCase();
+  if (type === "article") return true;
+  if (type && type !== "website") return false;
+  if (meta(html, "article:published_time") || /"@type"\s*:\s*"?(NewsArticle|BlogPosting|Article)"?/i.test(html)) return true;
+  // Sem marcação: um único <article> e um único <h1> é o formato comum de post de blog.
+  const articles = (html.match(/<article\b/gi) ?? []).length;
+  const h1 = (html.match(/<h1\b/gi) ?? []).length;
+  return articles === 1 && h1 === 1;
+}
+
+/** Texto principal, título, descrição e endereço da imagem de uma página de artigo. */
+export function extractArticle(html: string): { title: string; text: string; imageAlt: string; imageUrl: string } {
   const title = decode(meta(html, "og:title") ?? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
   let body = html.replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|iframe)\b[\s\S]*?<\/\1>/gi, " ");
   body = /<article\b[\s\S]*?<\/article>/i.exec(body)?.[0] ?? /<main\b[\s\S]*?<\/main>/i.exec(body)?.[0] ?? body;
@@ -66,7 +89,9 @@ export function extractArticle(html: string): { title: string; text: string; ima
   }
   let imageAlt = decode(meta(html, "og:image:alt") ?? "");
   if (!imageAlt) imageAlt = decode(/<img\b[^>]*alt=["']([^"']{10,})["']/i.exec(body)?.[1] ?? "");
-  return { title, text: parts.join("\n\n"), imageAlt };
+  let imageUrl = decode(meta(html, "og:image") ?? meta(html, "twitter:image") ?? "");
+  if (!imageUrl) imageUrl = decode(/<img\b[^>]*src=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/i.exec(body)?.[1] ?? "");
+  return { title, text: parts.join("\n\n"), imageAlt, imageUrl };
 }
 
 /** Links do mesmo site que parecem artigos (ignora tags, categorias, login, arquivos...). */
@@ -156,8 +181,9 @@ export async function fetchSourcesFor(c: Ctx): Promise<SourceItem[]> {
       if (isFeed(r.body)) await enqueue(db, c.niche.id, parseFeed(r.body).slice(0, 20));
       else {
         const art = extractArticle(r.body);
-        // A própria página é um artigo? Entra. E os links dela também (página inicial de blog, listas...).
-        await enqueue(db, c.niche.id, [...(art.text.split(/\s+/).length >= MIN_WORDS ? [src] : []), ...sameSiteLinks(r.body, src, 20)]);
+        // A própria página só entra se for um artigo de verdade. Listas/categorias servem só para descobrir links.
+        const self = isArticlePage(r.body, src) && art.text.split(/\s+/).length >= MIN_WORDS ? [src] : [];
+        await enqueue(db, c.niche.id, [...self, ...sameSiteLinks(r.body, src, 20)]);
       }
     } catch (e) {
       console.log(`  fonte inacessível: ${src} (${e instanceof Error ? e.message : e})`);
@@ -177,11 +203,20 @@ export async function fetchSourcesFor(c: Ctx): Promise<SourceItem[]> {
       const r = await get(q.url);
       if (!r.ok) throw new Error(`respondeu ${r.status}`);
       const art = extractArticle(r.body);
+      if (!isArticlePage(r.body, q.url)) {
+        await db.from("source_items").update({ status: "skipped", title: art.title.slice(0, 300), error: "não é uma página de artigo (lista, categoria ou busca)" }).eq("id", q.id);
+        continue;
+      }
       if (art.text.split(/\s+/).length < MIN_WORDS) {
         await db.from("source_items").update({ status: "skipped", title: art.title.slice(0, 300), error: "pouco texto (página de lista, paywall ou montada por JavaScript)" }).eq("id", q.id);
         continue;
       }
-      await db.from("source_items").update({ title: art.title.slice(0, 300) }).eq("id", q.id);
+      // Guarda também a imagem principal: ela vira a capa do artigo reescrito (com crédito).
+      const row: { title: string; image_url?: string } = { title: art.title.slice(0, 300) };
+      if (art.imageUrl) row.image_url = art.imageUrl.slice(0, 1000);
+      const { error: saveErr } = await db.from("source_items").update(row).eq("id", q.id);
+      // Banco ainda sem o patch 009 (coluna image_url): não perde a leitura por isso.
+      if (saveErr && row.image_url) await db.from("source_items").update({ title: row.title }).eq("id", q.id);
       // 3. Temas relacionados dentro do próprio blog
       await enqueue(db, c.niche.id, sameSiteLinks(r.body, q.url, 10));
       out.push({ id: q.id, url: q.url, title: art.title, text: art.text, image_alt: art.imageAlt || undefined });
