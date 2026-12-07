@@ -13,8 +13,11 @@
 - [x] Fontes: só páginas de artigo entram na fila; listas de categoria, tag e busca servem apenas para descobrir links.
 - [x] Capa do artigo reescrito vem da imagem principal da fonte (baixada, reduzida e publicada no Storage, com crédito do domínio).
 - [x] Estrutura padrão dos posts reescrita para retenção e curiosidade (lacuna de curiosidade, resumo em 30 segundos, H2 em pergunta, comparação, citação, mito, checklist, FAQ e fechamento com link interno).
-- [x] Publicar um artigo novo a partir da fonte e conferir capa, crédito e estrutura (`/post/segredos-konoha-sakumo-hatake`, 07/12/2026).
+- [x] Publicar artigos novos a partir da fonte e conferir capa, crédito e estrutura (`/post/deidara-membro-mais-subestimado-da-akatsuki`, `/post/deus-voador-do-trovao-minato` e `/post/sasuke-mse-vs-nagato-edo-tensei`, 07/12/2026).
 - [x] robots.txt com curinga: `/category/*/page/` deixou de bloquear a categoria inteira (era o motivo de o robô nunca ler a fonte).
 - [x] Descoberta de links só no corpo da página (o menu levava a assuntos fora do tema da fonte).
 - [x] Reescrita com até 3 tentativas e sobreposição medida; nomes próprios não contam como cópia.
+- [x] Capa mostra o personagem do artigo: nota por imagem (nome no arquivo/alt e nas 3 primeiras palavras do título valem mais; miniatura de YouTube e logotipo perdem), e a imagem vem sempre da fonte principal (`source_urls[0]`).
+- [x] Artigo e título presos ao TEXTO [1]: uma fonte só por post, sem misturar personagens de páginas diferentes.
+- [x] Gemini: 5 tentativas no mesmo modelo e modelo reserva (`gemini-3.5-flash-lite`) quando o 503 persiste; o pico deixou de derrubar a rodada.
 - [ ] Agendamento: o GitHub entrega o cron de 15 min a cada ~6–8 h; avaliar disparo externo (cron-job.org + PAT) se precisar de pontualidade.
