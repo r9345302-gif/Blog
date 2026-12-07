@@ -610,7 +610,7 @@ Diretrizes estritas:
 1. Mantenha os fatos técnicos, dados reais e conceitos centrais dos textos escolhidos.
 2. Proibido inventar dados. Números, estatísticas, preços, datas e nomes próprios DEVEM ser mantidos exatamente iguais aos do texto original. Altere apenas a estrutura textual ao redor deles. Não acrescente números, estudos ou citações que não estejam nos textos.
 3. Se os textos discordarem, apresente as duas versões; nunca resolva a diferença inventando.
-4. Mude completamente a estrutura dos parágrafos, o tom de voz, a introdução e a conclusão. Não copie frases: nenhuma sequência de 6 palavras seguidas pode ser igual ao original.
+4. Mude completamente a estrutura dos parágrafos, o tom de voz, a introdução e a conclusão. Reescreva de memória: leia os textos, feche-os e escreva com suas próprias palavras, como se explicasse o assunto a um amigo. Nenhuma sequência de 4 palavras seguidas pode ser igual ao original. Não reaproveite frases de transição, comparações nem o ritmo das frases originais. Se o material for curto, aprofunde com análise, contexto e explicações do próprio tema — nunca encha o texto repetindo o original.
 5. Crie um título novo e chamativo, diferente dos originais.
 6. O artigo é uma lista de BLOCOS em "blocks" ("h2", "h3", "p" em "text", "ul"/"ol" em "items", "quote" em "text"); sem o título (H1); só Markdown em linha; sem quebras de linha dentro de um bloco.
 7. "excerpt": 1 a 2 frases (até 200 caracteres).
@@ -658,14 +658,24 @@ export async function runFromSources(c: Ctx) {
     const used = (idx.length ? idx : [0]).map((i) => items[i]).filter((x): x is SourceItem => !!x);
     return { r, content, used, copied: copiedPhrases(content, used.map((u) => u.text)) };
   };
+  // Até 3 tentativas: o modelo varia muito de uma chamada para outra. Fica a versão que menos
+  // se parece com o original. Nomes próprios e fatos com nome não contam como cópia; quando a
+  // sobreposição ainda é grande, o artigo vai para revisão.
+  const tooSimilar = (x: { copied: string[]; content: string }) => {
+    const copiedWords = x.copied.join(" ").split(/\s+/).filter(Boolean).length;
+    const total = x.content.split(/\s+/).filter(Boolean).length;
+    return x.copied.length > 8 || copiedWords / Math.max(1, total) > 0.06;
+  };
   let out = await ask();
-  if (out.copied.length > 2) {
-    out = await ask(
-      `\n\nATENÇÃO: a versão anterior copiou trechos do original (${out.copied.slice(0, 6).map((x) => `"${x}"`).join("; ")}). Reescreva com frases totalmente diferentes.`,
+  for (let attempt = 2; attempt <= 3 && tooSimilar(out); attempt++) {
+    const next = await ask(
+      `\n\nATENÇÃO: a versão anterior copiou ${out.copied.length} trechos do original (${out.copied.slice(0, 6).map((x) => `"${x}"`).join("; ")}). Reescreva do zero, com outras frases e outra ordem — sem repetir essas expressões.`,
     );
+    if (next.copied.length < out.copied.length) out = next;
+    if (!tooSimilar(out)) break;
   }
   const reasons: string[] = [];
-  if (out.copied.length > 2) reasons.push(`${out.copied.length} trechos iguais ao original`);
+  if (tooSimilar(out)) reasons.push(`${out.copied.length} trechos iguais ao original`);
   // A estrutura da casa também é referência: "30 segundos" no subtítulo não é dado inventado.
   const invented = inventedNumbers(out.content, [...out.used.map((u) => u.text), structure]);
   if (invented.length) reasons.push(`números que não estão nas fontes: ${invented.slice(0, 5).join(", ")}`);
