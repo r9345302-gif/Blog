@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { copiedPhrases, inventedNumbers, NothingNewError, runNiche } from "../../src/lib/pipeline-core.ts";
-import { extractArticle, isFeed, parseFeed, robotsAllows, sameSiteLinks } from "../sources.ts";
+import { extractArticle, isArticlePage, isFeed, parseFeed, robotsAllows, sameSiteLinks } from "../sources.ts";
 import { imageProvider } from "../covers.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
@@ -30,6 +30,23 @@ test("extractArticle: texto do <article>, sem menu/rodapé, com título e descri
   assert.equal(a.title, "Título X");
   assert.equal(a.imageAlt, "Um notebook na mesa");
   assert.equal(a.text, "## Primeira seção\n\nEste é um parágrafo com bastante texto real aqui.");
+});
+
+test("extractArticle: guarda a imagem principal (og:image) para virar capa", () => {
+  const html = `<html><head><meta property="og:image" content="https://b.com/foto.jpg"><meta property="og:type" content="article"></head><body><article><h1>T</h1><p>Texto suficiente para o artigo ser considerado válido aqui.</p></article></body></html>`;
+  assert.equal(extractArticle(html).imageUrl, "https://b.com/foto.jpg");
+});
+
+test("isArticlePage: aceita artigo e recusa listas de categoria/tag/busca", () => {
+  const article = `<html><head><meta property="og:type" content="article"></head><body><article><h1>Post</h1><p>texto</p></article></body></html>`;
+  assert.equal(isArticlePage(article, "https://b.com/slug-do-post"), true);
+  assert.equal(isArticlePage(article, "https://b.com/category/anime/naruto/"), false);
+  assert.equal(isArticlePage(article, "https://b.com/tag/naruto"), false);
+  assert.equal(isArticlePage(article, "https://b.com/search?q=naruto"), false);
+  const list = `<html><head><meta property="og:type" content="website"></head><body><article>a</article><article>b</article><h1>Arquivos</h1></body></html>`;
+  assert.equal(isArticlePage(list, "https://b.com/arquivos"), false);
+  const noMarkup = `<html><body><article><h1>Post</h1><p>texto</p></article></body></html>`;
+  assert.equal(isArticlePage(noMarkup, "https://b.com/2024/meu-post"), true);
 });
 
 test("sameSiteLinks: só links do mesmo site que parecem artigos", () => {
