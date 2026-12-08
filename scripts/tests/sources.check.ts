@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { copiedPhrases, inventedNumbers, NothingNewError, runNiche } from "../../src/lib/pipeline-core.ts";
 import { extractArticle, isArticlePage, isFeed, largestFromSrcset, parseFeed, robotsAllows, sameSiteLinks } from "../sources.ts";
 import { imageProvider } from "../covers.ts";
-import { originalVariants } from "../source-covers.ts";
+import { originalVariants, COVER_TAG, miniCoverPath } from "../source-covers.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
 import { D, freshDb, iso, niche } from "./support/sim.ts";
@@ -84,6 +84,12 @@ test("originalVariants: tira o sufixo de tamanho que o WordPress põe na miniatu
   assert.deepEqual(originalVariants("https://b.com/wp/2019/10/Sasuke-740x400.jpg"), ["https://b.com/wp/2019/10/Sasuke.jpg"]);
   assert.deepEqual(originalVariants("https://b.com/foto.png?w=740"), []);
   assert.deepEqual(originalVariants("https://b.com/foto.jpg"), []);
+});
+
+test("miniaturas: a pequena tem o mesmo nome da normal, com -mini, e a tag acompanha", () => {
+  assert.equal(miniCoverPath("sources/meu-post-hd2-thumb.webp"), "sources/meu-post-hd2-mini.webp");
+  assert.equal(miniCoverPath("sources/outra-hd2-thumb.webp?x=1"), "sources/outra-hd2-thumb.webp?x=1", "sem o fim esperado, não mexe");
+  assert.match(`sources/meu-post-${COVER_TAG}-thumb.webp`, /-hd\d+-thumb\.webp$/, "a tag entra no nome do arquivo");
 });
 
 test("extractArticle: aceita imagem com caminho relativo e descarta logotipo", () => {

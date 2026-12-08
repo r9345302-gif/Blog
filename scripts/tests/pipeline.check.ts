@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  blocksToMarkdown, callGemini, depthIssues, isFlatMarkdown, nextRun, QuotaError, reformatFlatContent, runNiche, slugify, TransientError, validTimeZone,
+  blocksToMarkdown, callGemini, depthIssues, isFlatMarkdown, mixedTitle, nextRun, QuotaError, reformatFlatContent, runNiche, slugify, TransientError, validTimeZone,
 } from "../../src/lib/pipeline-core.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
@@ -292,4 +292,14 @@ test("reestruturação de artigo achatado: devolve Markdown com quebras; se perd
   await inWorld({ gem: { "*": "perde" } }, async () => {
     await assert.rejects(() => reformatFlatContent(gem, flat), /perdeu texto/);
   });
+});
+
+test("mixedTitle: título com dois assuntos é detectado; comparação e nome duplo não", () => {
+  assert.equal(mixedTitle("Ordem dos Filmes de Naruto Shippuden e Segredos do Sharingan"), true);
+  assert.equal(mixedTitle("Deidara e a Akatsuki: quem é o membro mais subestimado?"), false, "comparação/um assunto");
+  assert.equal(mixedTitle("Naruto e Sasuke: diferenças de poder"), false, "comparação explícita");
+  assert.equal(mixedTitle("Naruto Shippuden: guia de episódios canônicos"), false, "um assunto");
+  assert.equal(mixedTitle("O Deus Voador do Trovão e o Sharingan"), false, "lados curtos demais para serem dois temas");
+  assert.equal(mixedTitle("Itachi: o preço do Mangekyo Sharingan"), false);
+  assert.equal(mixedTitle(""), false);
 });
