@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  blocksToMarkdown, callGemini, depthIssues, isFlatMarkdown, mixedTitle, nextRun, QuotaError, reformatFlatContent, runNiche, slugify, TransientError, validTimeZone,
+  blocksToMarkdown, callGemini, depthIssues, imageTextIssue, isFlatMarkdown, mixedTitle, nextRun, QuotaError, reformatFlatContent, runNiche, slugify, titleYear, TransientError, validTimeZone,
 } from "../../src/lib/pipeline-core.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
@@ -302,4 +302,24 @@ test("mixedTitle: título com dois assuntos é detectado; comparação e nome du
   assert.equal(mixedTitle("O Deus Voador do Trovão e o Sharingan"), false, "lados curtos demais para serem dois temas");
   assert.equal(mixedTitle("Itachi: o preço do Mangekyo Sharingan"), false);
   assert.equal(mixedTitle(""), false);
+});
+
+test("imageTextIssue: recusa texto, ano errado e moeda estrangeira; aprova foto limpa", () => {
+  assert.equal(imageTextIssue("Scrabble tiles spelling 'Enero 2025' on a yellow background", "", 2026), "ano 2025");
+  assert.equal(imageTextIssue("A person writing on a document at a tidy desk", "financial planning", 2026), "texto/letra na imagem");
+  assert.equal(imageTextIssue("Poster with a quote on the wall", "living room", 2026), "texto/letra na imagem");
+  assert.equal(imageTextIssue("Spacious modern studio apartment with open kitchen", "studio apartment interior", 2026), "");
+  assert.equal(imageTextIssue("", "", 2026), "");
+  assert.equal(imageTextIssue("Folded banknotes on a table", "money", 2026), "moeda estrangeira");
+  assert.equal(imageTextIssue("Notebook and pen 2026", "planning", 2026), "texto/letra na imagem", "ano certo não salva o texto");
+});
+
+test("titleYear: título e slug sempre no ano corrente, sem faixas de anos antigos", () => {
+  assert.equal(titleYear("Guia de finanças 2025", 2026), "Guia de finanças 2026");
+  assert.equal(titleYear("Melhores apps de 2023 e 2024", 2026), "Melhores apps de 2026 e 2026");
+  assert.equal(titleYear("Balanço 2024-2025", 2026), "Balanço 2026");
+  assert.equal(titleYear("Balanço 2024/2025", 2026), "Balanço 2026");
+  assert.equal(titleYear("Planejamento 2026", 2026), "Planejamento 2026", "o ano certo fica");
+  assert.equal(titleYear("Sem ano no título", 2026), "Sem ano no título");
+  assert.equal(titleYear("", 2026), "");
 });
