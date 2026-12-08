@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { copiedPhrases, inventedNumbers, NothingNewError, runNiche } from "../../src/lib/pipeline-core.ts";
-import { extractArticle, isArticlePage, isFeed, largestFromSrcset, parseFeed, robotsAllows, sameSiteLinks } from "../sources.ts";
+import { extractArticle, isArticlePage, isFeed, largestFromSrcset, orderSourceQueue, parseFeed, robotsAllows, sameSiteLinks } from "../sources.ts";
 import { imageProvider } from "../covers.ts";
 import { originalVariants, COVER_TAG, miniCoverPath } from "../source-covers.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
@@ -21,6 +21,25 @@ test("feed RSS e Atom: pega os endereços dos itens", () => {
   const atom = `<feed><entry><link rel="alternate" href="https://b.com/c"/></entry></feed>`;
   assert.deepEqual(parseFeed(atom), ["https://b.com/c"]);
   assert.equal(isFeed("<!doctype html><html></html>"), false);
+});
+
+test("fila de fontes: a ordem do painel manda e fonte removida fica por último", () => {
+  const items = [
+    { url: "https://velho.com/a", created_at: "2026-01-01" },
+    { url: "https://b.com/1", created_at: "2026-01-02" },
+    { url: "https://a.com/2", created_at: "2026-01-03" },
+    { url: "https://a.com/1", created_at: "2026-01-04" },
+  ];
+  const out = orderSourceQueue(items, ["https://a.com/rss/", "https://b.com/rss/"]);
+  assert.deepEqual(out.map((x) => x.url), ["https://a.com/2", "https://a.com/1", "https://b.com/1", "https://velho.com/a"]);
+});
+
+test("fila de fontes: endereço inválido não quebra a ordenação", () => {
+  const out = orderSourceQueue(
+    [{ url: "nao-e-url", created_at: "2025-01-01" }, { url: "https://a.com/x", created_at: "2026-01-01" }],
+    ["https://a.com/feed/"],
+  );
+  assert.deepEqual(out.map((x) => x.url), ["https://a.com/x", "nao-e-url"]);
 });
 
 test("extractArticle: texto do <article>, sem menu/rodapé, com título e descrição da imagem", () => {
