@@ -192,3 +192,9 @@ Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cad
 As fontes (Archivo e Newsreader) ficam no próprio repositório, em `src/assets/fonts`, com `@font-face` em `src/fonts.css`. O `head` só pré-carrega os dois recortes `latin`; o Google Fonts saiu do caminho crítico e o bloqueio de renderização caiu de ~730 ms para ~160 ms.
 
 A chave do PageSpeed Insights (opcional) fica em **Configurações gerais → Desempenho (PageSpeed Insights)**, guardada em `secret_settings.pagespeed_api_key`, com botão **Testar** que roda uma medição na página inicial.
+
+## Imagens no corpo do artigo
+
+Depois da capa, o robô volta à página da fonte e escolhe até duas imagens do corpo (fora a que virou capa, fora logo, ícone, avatar e gif). Elas viram WebP de até 1200 px, com crédito em itálico, e entram entre as seções: antes do terceiro e do sexto H2. O artigo também ganha um bloco de dois cartões com as capas de artigos irmãos depois da quarta seção.
+
+Cada artigo recebe as imagens uma única vez (marcador em `pipeline_runs`, passo `inline`); falha não é repetida nas 24 h seguintes. A marca `inline1` no caminho do Storage permite refazer as imagens com um endereço novo quando a qualidade mudar.
