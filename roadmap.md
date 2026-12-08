@@ -35,4 +35,6 @@
 - [x] 254 tags órfãs removidas (282 → 28); sobrou só o que está ligado a posts publicados.
 - [x] Links internos no corpo dos 6 artigos antigos: um parágrafo antes das perguntas frequentes com 3 links descritivos para artigos irmãos.
 - [ ] Capa em WebP no desktop: no celular o navegador já escolhe a miniatura WebP de 960 px (~39 KB); a versão grande que sobra é o JPEG de 2048 px usado em telas grandes.
+- [x] Imagens no meio do artigo: o robô volta à fonte, pega até 2 imagens do corpo (fora a capa) em WebP de 1200 px com crédito, e o artigo ganha um bloco de 2 cartões com imagens depois da quarta seção. Cada artigo passou de 1 para 4 imagens (capa + fonte + 2 cartões).
+- [x] Miniaturas borradas: o arquivo no Storage já era 960 px, mas o navegador de quem já tinha visitado guardava a versão antiga de 419 px por 1 ano (cache imutável). O endereço da miniatura passou a carregar `?v=2`, o que força a versão atual.
 - [ ] Cron externo para pontualidade de 15 min (depende de token do usuário).
