@@ -66,6 +66,21 @@ async function toWebp(src: Buffer): Promise<Img> {
   }
 }
 
+/** Baixa a imagem e, se houver o arquivo original maior, troca por ele (a fonte costuma servir -740x400). */
+async function bestDownload(url: string): Promise<{ data: Buffer; mime: string; width: number } | null> {
+  const first = await download(url);
+  if (!first) return null;
+  let best = { ...first, width: await pixelWidth(first.data) };
+  for (const alt of originalVariants(url)) {
+    const cand = await download(alt);
+    if (!cand) continue;
+    const width = await pixelWidth(cand.data);
+    const size = (x: { width: number; data: Buffer }) => x.width || x.data.byteLength;
+    if (size({ width, data: cand.data }) > size(best)) best = { width, data: cand.data, mime: cand.mime };
+  }
+  return best;
+}
+
 async function upload(db: DB, path: string, img: Img): Promise<string> {
   const { error } = await db.storage.from(BUCKET).upload(path, img.data, { contentType: img.type, upsert: true, cacheControl: "31536000" });
   if (error) throw new Error(`Falha ao enviar a imagem para o Storage: ${error.message}`);
@@ -179,9 +194,9 @@ export async function addInlineImages(o: InlineOptions): Promise<number> {
       const escolhidas: { url: string; alt: string; host: string }[] = [];
       for (const cand of bodyImageCandidates(html, pageUrl, capa)) {
         if (escolhidas.length >= 2) break;
-        const img = await download(cand.url) ?? (originalVariants(cand.url)[0] ? await download(originalVariants(cand.url)[0]!) : null);
+        const img = await bestDownload(cand.url);
         if (!img) continue;
-        if ((await pixelWidth(img.data)) < MIN_WIDTH) continue;
+        if (img.width < MIN_WIDTH) continue;
         const webp = await toWebp(img.data);
         const path = `sources/${p.slug}-${TAG}-${escolhidas.length + 1}.${webp.ext}`;
         const url = await upload(o.db, path, webp);
