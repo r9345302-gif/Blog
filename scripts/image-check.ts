@@ -18,12 +18,13 @@ const SCHEMA = {
   required: ["ok", "motivo"],
 };
 
-/** Modelos com entrada de imagem; o segundo entra se o primeiro não existir na chave. */
-const VISION_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
+/** Modelos com entrada de imagem: o modelo configurado no site vem primeiro; os reservas cobrem troca de versão. */
+const VISION_FALLBACKS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-lite-latest"];
 
-export function makePhotoChecker(opts: { apiKey: string; language?: string; currentYear?: number }) {
+export function makePhotoChecker(opts: { apiKey: string; language?: string; model?: string; currentYear?: number }) {
   const language = opts.language || "pt-BR";
   const year = opts.currentYear ?? new Date().getFullYear();
+  const models = [...new Set([opts.model, ...VISION_FALLBACKS].filter(Boolean) as string[])];
   const prompt = `Você revisa fotos de banco de imagens para um blog escrito em ${language}. Analise a imagem e responda só o JSON.
 Uma foto só é aprovada (ok=true) se NÃO houver NENHUM texto legível: nada de letras, palavras, números, datas, calendários, placas, cartazes, outdoors, documentos, recibos, notas, jornais, revistas, livros, menus, rótulos, adesivos, grafite, logotipos, marcas d'água ou telas com texto — nem ao fundo, mesmo pequeno ou desfocado.
 Como a capa deve ser visual, texto em qualquer idioma reprova (inclusive português).
@@ -57,7 +58,7 @@ Se a imagem estiver limpa, responda {"ok":true,"motivo":"limpa"}. Caso contrári
       generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, temperature: 0 },
     });
 
-    for (const model of VISION_MODELS) {
+    for (const model of models) {
       let r: Response;
       try {
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {

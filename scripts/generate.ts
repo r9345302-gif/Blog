@@ -171,11 +171,11 @@ async function main() {
       return;
     }
     const { data: settings } = await db.from("site_settings").select("*").eq("id", 1).single();
+    const textModel = secret?.gemini_model || "gemini-2.5-flash";
     // Revisor de visão: capa e foto do corpo não podem ter texto, marca nem ano diferente do atual.
-    const checkPhoto = makePhotoChecker({ apiKey, language: settings?.language || "pt-BR" });
+    const checkPhoto = makePhotoChecker({ apiKey, language: settings?.language || "pt-BR", model: textModel });
     const housekeeping = async () => {
       // Tarefas de manutenção (depois dos posts): capas com IA e reestruturação de artigos antigos.
-      const textModel = secret?.gemini_model || "gemini-2.5-flash";
       // Primeiro a imagem da própria fonte (grátis e fiel ao artigo original); depois banco/IA.
       if (Date.now() - startedAt < budgetMs) {
         const sourceCovers = await addSourceCovers({ db, maxPerRun: 8, hasTime: () => Date.now() - startedAt < budgetMs });
