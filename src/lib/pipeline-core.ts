@@ -57,6 +57,8 @@ export interface Ctx {
   fetchSources?: (c: Ctx) => Promise<SourceItem[]>;
   /** Chave do Pexels (só o robô tem): usada para a foto que ilustra um ponto do artigo. */
   pexels?: string | null;
+  /** Revisor de imagem (só o robô tem): confirma que a foto não tem texto, marca nem ano errado. */
+  checkPhoto?: (url: string) => Promise<{ ok: boolean; motivo?: string }>;
 }
 
 export class QuotaError extends Error {}
@@ -243,6 +245,8 @@ interface Draft {
   content: string;
   /** Blocos originais: só para trocar a imagem do corpo pela foto do banco antes de salvar. */
   blocks?: Block[];
+  /** Busca da foto de capa, em inglês. */
+  photoKeyword?: string;
 }
 
 /** Bloco de artigo devolvido pelo Gemini. O texto vem em BLOCOS (e não numa string só) porque o Gemini, no modo JSON,
@@ -264,6 +268,8 @@ interface RawDraft {
   title: string;
   excerpt: string;
   blocks?: Block[];
+  /** Busca da foto de capa, em inglês (modo pauta própria). */
+  photo_keyword?: string;
 }
 
 const blocksSchema = {
@@ -383,12 +389,50 @@ export function blocksToMarkdown(blocks: Block[]): string {
 }
 
 /**
+ * Sinais de que a foto tem texto (placa, documento, calendário, letra) ou um ano errado.
+ * A checagem local é barata e roda no navegador e no robô; no robô, a imagem ainda passa
+ * por um revisor de visão antes de virar capa ou foto do corpo.
+ */
+const IMAGE_TEXT_HINTS =
+  /\b(scrabble|alphabet|letter|letters|word|words|spelling|typography|calligraphy|handwriting|text|sign|signage|billboard|poster|banner|placard|calendar|newspaper|magazine|book|books|booklet|notebook|menu|label|labels|labeled|sticker|stickers|graffiti|receipt|receipts|invoice|document|documents|contract|headline|logo|logos|watermark|branding|brand name|brand logo|trademark|screen with text|website)\b/i;
+
+const FOREIGN_MONEY = /\b(dollar|dollars|usd|euro|euros|eur|pound|pounds|sterling|yen|banknote|banknotes)\b/i;
+
+/** Motivo para recusar a foto, ou "" quando ela está limpa. O ano sai do relógio (hoje, 2026). */
+export function imageTextIssue(alt: string, keyword: string, currentYear = new Date().getFullYear()): string {
+  const text = `${alt ?? ""} ${keyword ?? ""}`.trim();
+  if (!text) return "";
+  const ano = text.match(/\b(19\d{2}|20\d{2})\b/);
+  if (ano && Number(ano[1]) !== currentYear) return `ano ${ano[1]}`;
+  if (IMAGE_TEXT_HINTS.test(text)) return "texto/letra na imagem";
+  if (FOREIGN_MONEY.test(text)) return "moeda estrangeira";
+  return "";
+}
+
+/** Título (e slug) sempre no ano corrente: nada de 2023/2024/2025 em artigo de 2026. */
+export function titleYear(text: string, currentYear = new Date().getFullYear()): string {
+  const y = String(currentYear);
+  return String(text ?? "")
+    .replace(/\b(19\d{2}|20\d{2})\b/g, y)
+    .replace(new RegExp(`\\b${y}\\s*[-–/]\\s*${y}\\b`, "g"), y);
+}
+
+/** Regras de ano e imagem comuns aos dois modos (o ano vem do relógio, não fica fixo no código). */
+function yearAndImageRules(): string {
+  const year = new Date().getFullYear();
+  return `Ano e imagens:
+- Estamos em ${year}. Nunca cite um ano passado no título, no resumo, nas tags ou no texto; se precisar de ano, use ${year}.
+- Fotos de capa e do corpo: nenhuma palavra, letra, número, placa, cartaz, calendário, documento legível, logotipo ou marca d'água; nenhum ano diferente de ${year}; nada de moeda estrangeira. Prefira ambientes, objetos e pessoas sem texto.`;
+}
+
+/**
  * Foto que ilustra um ponto do artigo: o modelo escolhe ONDE (bloco "image") e o que buscar.
  * Aqui a busca vira endereço do Pexels e o crédito entra na legenda. Sem chave ou sem resultado,
  * o bloco sai do texto em vez de virar imagem quebrada. Uma foto por artigo, no máximo.
  */
 async function resolveBodyImages(c: Ctx, blocks: Block[]): Promise<Block[]> {
   const out: Block[] = [];
+  const currentYear = new Date().getFullYear();
   let fotos = 0;
   for (const b of blocks) {
     if (b.type !== "image") {
@@ -399,17 +443,30 @@ async function resolveBodyImages(c: Ctx, blocks: Block[]): Promise<Block[]> {
     if (fotos >= 1 || !c.pexels || !q) continue;
     try {
       const res = await fetch(
-        `https://api.pexels.com/v1/search?per_page=3&orientation=landscape&query=${encodeURIComponent(q)}`,
+        `https://api.pexels.com/v1/search?per_page=5&orientation=landscape&query=${encodeURIComponent(q)}`,
         { headers: { Authorization: c.pexels }, signal: AbortSignal.timeout(15_000) },
       );
       if (!res.ok) throw new Error(`Pexels respondeu ${res.status}`);
-      const json = (await res.json()) as { photos?: { src?: { large?: string; large2x?: string }; alt?: string; photographer?: string }[] };
-      const p = json.photos?.[0];
-      const url = p?.src?.large ?? p?.src?.large2x;
-      if (!p || !url) continue;
-      const credito = `Foto: ${p.photographer ?? "Pexels"} / Pexels`;
+      const json = (await res.json()) as {
+        photos?: { src?: { large?: string; large2x?: string }; alt?: string; photographer?: string }[];
+      };
+      let escolhida: { url: string; alt: string; photographer?: string } | null = null;
+      for (const p of (json.photos ?? []).slice(0, 4)) {
+        const url = p?.src?.large ?? p?.src?.large2x;
+        if (!url) continue;
+        if (imageTextIssue(p.alt ?? "", q, currentYear)) continue;
+        // O revisor de visão (só no robô) confirma texto, marca d'água e ano na própria imagem.
+        if (c.checkPhoto) {
+          const check = await c.checkPhoto(url);
+          if (!check.ok) continue;
+        }
+        escolhida = { url, alt: p.alt ?? "", photographer: p.photographer };
+        break;
+      }
+      if (!escolhida) continue;
+      const credito = `Foto: ${escolhida.photographer ?? "Pexels"} / Pexels`;
       const legenda = [b.caption?.trim(), credito].filter(Boolean).join(" — ");
-      out.push({ ...b, url, alt: b.alt?.trim() || p.alt || q, caption: legenda });
+      out.push({ ...b, url: escolhida.url, alt: b.alt?.trim() || escolhida.alt || q, caption: legenda });
       fotos++;
     } catch {
       // Banco fora do ar ou busca vazia: o artigo segue sem a foto.
@@ -500,6 +557,8 @@ ${structure}
 
 ${NARRATIVE_RULES}
 
+${yearAndImageRules()}
+
 Regras:
 - No mínimo ${min} palavras somando todos os blocos (conte com cuidado; é melhor passar do que ficar abaixo).
 - O artigo é uma lista de BLOCOS no campo "blocks", na ordem de leitura. Cada bloco tem "type": "h2" (seção), "h3" (subseção), "p" (parágrafo, em "text"), "ul" ou "ol" (lista, em "items"), "quote" (callout, em "text") ou "image" (foto do corpo, com "keyword" em inglês, "alt" e "caption"). NÃO inclua o título (H1) nos blocos.
@@ -510,18 +569,19 @@ Regras:
 - Inclua de 3 a 5 links internos distribuídos ao longo do texto (não só no fim), no formato [texto](/post/slug), usando SOMENTE os artigos da lista abaixo; a âncora deve descrever o destino, nunca "clique aqui".
 - No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}).
 - "excerpt": 1 a 2 frases instigantes (até 200 caracteres).
+- "photo_keyword": 1 a 3 palavras em INGLÊS para buscar a foto de capa que combine com o tema, SEM texto, letras, placas, cartazes, calendários, documentos legíveis, telas com texto ou moeda estrangeira; prefira ambientes, objetos e pessoas sem palavras.
 
 Artigos existentes (para links internos):
 ${recent.map((r) => `- ${r.title} → /post/${r.slug}`).join("\n") || "(nenhum)"}`;
   const draftSchema = {
     type: "object",
-    properties: { title: { type: "string" }, excerpt: { type: "string" }, blocks: blocksSchema },
+    properties: { title: { type: "string" }, excerpt: { type: "string" }, blocks: blocksSchema, photo_keyword: { type: "string" } },
     required: ["title", "excerpt", "blocks"],
   };
   const toDraft = (r: RawDraft): Draft => {
     const content = blocksToMarkdown(r.blocks ?? []);
     if (!content) throw new TransientError("O Gemini não devolveu o texto do artigo.");
-    return { title: r.title, excerpt: r.excerpt, content, blocks: r.blocks ?? [] };
+    return { title: r.title, excerpt: r.excerpt, content, blocks: r.blocks ?? [], photoKeyword: r.photo_keyword ?? "" };
   };
   const words = wordCount;
   let draft = toDraft(await callGemini<RawDraft>(c.gemini, writePrompt, draftSchema));
@@ -538,7 +598,7 @@ ${recent.map((r) => `- ${r.title} → /post/${r.slug}`).join("\n") || "(nenhum)"
   if (draft.blocks?.some((b) => b.type === "image")) {
     draft.content = await renderBlocks(c, draft.blocks);
   }
-  return finishPost(c, draft, { subtopicId: sub.id });
+  return finishPost(c, draft, { subtopicId: sub.id, photoKeyword: draft.photoKeyword });
 }
 
 interface PostExtra {
@@ -553,6 +613,7 @@ interface PostExtra {
 async function finishPost(c: Ctx, draft: Draft, extra: PostExtra) {
   const words = wordCount;
   const min = c.niche.min_words;
+  const year = new Date().getFullYear();
   // Step 5 — SEO (só os metadados; o texto não é reescrito)
   const seoPrompt = `Você é especialista em SEO para blogs (${c.settings.language}, região ${c.settings.region}).
 Crie os metadados do artigo abaixo, SEM reescrever o texto:
@@ -560,6 +621,7 @@ Crie os metadados do artigo abaixo, SEM reescrever o texto:
 - "meta_description": 140 a 160 caracteres, com a palavra-chave e um convite ao clique.
 - "slug": curto, minúsculo, com hífens, sem acentos.
 - "tags": 3 a 6 tags curtas (1 a 3 palavras cada).
+- Ano: estamos em ${year}; nunca use ano passado no título nem na meta descrição. Se precisar de ano, use ${year}.
 
 TÍTULO ATUAL: ${draft.title}
 RESUMO: ${draft.excerpt}
@@ -586,7 +648,8 @@ ${draft.content.slice(0, 3500)}`;
   await log(c, "seo", "ok", `slug: ${seo.slug} | tags: ${seo.tags.join(", ")}${removed ? ` | links internos inválidos removidos: ${removed}` : ""}`);
 
   // Step 6 — save / publish
-  let slug = slugify(seo.slug || seo.title) || slugify(draft.title);
+  const safeTitle = titleYear(seo.title || draft.title, year);
+  let slug = slugify(titleYear(seo.slug || seo.title || draft.title, year)) || slugify(safeTitle);
   const clash = must<{ slug: string }[]>(await c.db.from("posts").select("slug").like("slug", `${slug}%`));
   if (clash.some((x) => x.slug === slug)) slug = `${slug}-${clash.length + 1}`;
   // Portão de qualidade: com a revisão LIGADA no nicho, tudo espera aprovação. Com a revisão
@@ -601,8 +664,7 @@ ${draft.content.slice(0, 3500)}`;
   const avisos = [
     tooShort ? `texto curto (${finalWords} de ${min} palavras)` : "",
     extra.reviewReason ?? "",
-    // Título que junta dois temas é sempre aviso, venha do modo que vier.
-    ...(mixedTitle(seo.title || draft.title) ? ["título com dois assuntos"] : []),
+    ...(mixedTitle(safeTitle) ? ["título com dois assuntos"] : []),
     ...depthIssues(content).map((x) => `estrutura: ${x}`),
   ].filter(Boolean).join("; ");
   const status = needsReview ? "pending" : "published";
@@ -612,7 +674,7 @@ ${draft.content.slice(0, 3500)}`;
       .insert({
         niche_id: c.niche.id,
         subtopic_id: extra.subtopicId ?? null,
-        title: seo.title || draft.title,
+        title: safeTitle,
         slug,
         excerpt: draft.excerpt,
         content,
@@ -813,6 +875,8 @@ ${structure}
 
 ${NARRATIVE_RULES}
 
+${yearAndImageRules()}
+
 Diretrizes estritas:
 1. Mantenha os fatos técnicos, dados reais e conceitos centrais dos textos escolhidos.
 2. Proibido inventar dados. Números, estatísticas, preços, datas e nomes próprios DEVEM ser mantidos exatamente iguais aos do texto original. Altere apenas a estrutura textual ao redor deles. Não acrescente números, estudos ou citações que não estejam nos textos.
@@ -823,7 +887,7 @@ Diretrizes estritas:
 5b. Gancho entre seções: se, dentro do assunto, o texto mudar de foco (do filme para o poder, do personagem para o arco), a primeira frase da seção nova precisa explicar por que aquilo se liga ao que veio antes ("é justamente por isso que...", "nesse ponto entra...", "volte um passo e..."). Se não houver como ligar, corte a seção: duas metades sem ponte são dois artigos colados.
 6. O artigo é uma lista de BLOCOS em "blocks" ("h2", "h3", "p" em "text", "ul"/"ol" em "items", "quote" em "text", "table" em "rows" com a primeira linha de cabeçalho e "image" com "keyword" em inglês, "alt" e "caption"); sem o título (H1); só Markdown em linha; sem quebras de linha dentro de um bloco.
 7. "excerpt": 1 a 2 frases (até 200 caracteres).
-8. "photo_keyword": 1 a 3 palavras em INGLÊS para buscar uma foto genérica do tema.
+8. "photo_keyword": 1 a 3 palavras em INGLÊS para buscar a foto de capa que combine com o tema, SEM texto, letras, placas, cartazes, calendários, documentos legíveis, telas com texto ou moeda estrangeira; prefira ambientes, objetos e pessoas sem palavras.
 9. "cover_description": descrição em INGLÊS (até 60 palavras) de uma capa NOVA inspirada no tema${items.some((i) => i.image_alt) ? " e na descrição da imagem original" : ""}; sem texto, logotipos, marcas ou pessoas reais.
 10. "related_topics": até 5 temas relacionados citados nos textos, para artigos futuros.
 11. Use de 6 a 8 seções h2 no total (a estrutura acima já soma as fixas). Cada subtítulo deve parecer uma pergunta ou afirmação específica que alguém pesquisaria (ex.: "Em qual episódio...", "Quem é mais forte...", "Vale a pena assistir..."). Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
