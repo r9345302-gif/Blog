@@ -21,6 +21,7 @@ import { appendFileSync } from "node:fs";
 import { makeCovers } from "./covers.ts";
 import { fetchSourcesFor } from "./sources.ts";
 import { addSourceCovers } from "./source-covers.ts";
+import { addInlineImages } from "./inline-images.ts";
 import { addStockPhotos } from "./stock-photos.ts";
 import { isFlatMarkdown, nextRun, NothingNewError, QuotaError, reformatFlatContent, runNiche, type PipelineNiche } from "../src/lib/pipeline-core.ts";
 
@@ -176,6 +177,12 @@ async function main() {
       if (Date.now() - startedAt < budgetMs) {
         const sourceCovers = await addSourceCovers({ db, maxPerRun: 5, hasTime: () => Date.now() - startedAt < budgetMs });
         if (sourceCovers) summary += ` ${sourceCovers} capa(s) da fonte.`;
+      }
+      // Imagens no meio do texto: mais tempo de leitura na página. Vem depois das capas porque
+      // aproveita a página da fonte já conhecida e nunca repete a foto que virou capa.
+      if (Date.now() - startedAt < budgetMs) {
+        const inline = await addInlineImages({ db, maxPerRun: 5, hasTime: () => Date.now() - startedAt < budgetMs });
+        if (inline) summary += ` ${inline} artigo(s) com imagens no corpo.`;
       }
       if (Date.now() - startedAt < budgetMs) {
         const covers = await makeCovers({
