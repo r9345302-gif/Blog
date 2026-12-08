@@ -8,7 +8,7 @@
 - Os links são um objeto JSON, por exemplo `{"Site":"https://exemplo.com"}`. Não declare revisão humana se ela não aconteceu.
 - Os perfis ativos aparecem em **Sobre nós → Sobre os autores**, com página própria em `/autor/slug`, artigos e informações de autoria para os buscadores. Entram no sitemap; a verificação antes da publicação exige suas páginas.
 - Posts que já tenham `author_id` vinculado mostram o nome com link, função, biografia e aviso do perfil. O aviso global sobre IA continua. Cadastrar um perfil **não altera nem vincula os artigos antigos automaticamente**: o vínculo opcional é `posts.author_id` no banco. Posts sem vínculo, ou com perfil inacessível, mantêm `author_name`, como antes.
-- No final das configurações de cada nicho estão os perfis permitidos e seus pesos. O modo padrão **fixo** mantém a assinatura do nicho. A escolha ponderada **rodar** está preparada e testada, mas **ainda NÃO é usada pelo robô ou pelos botões de publicação** nesta fase.
+- No final das configurações de cada nicho estão os perfis permitidos e seus pesos. O modo padrão **fixo** mantém a assinatura do nicho. No modo **rodar**, o robô sorteia um perfil ativo a cada publicação, respeitando os pesos e evitando repetir o autor do último post do nicho; se não houver perfil ativo, volta à assinatura do nicho.
 - Excluir um perfil não exclui seus posts: o vínculo vira nulo. Desativar retira a página e devolve a assinatura antiga nos posts; o site estático reflete isso somente após nova publicação.
 - Salvar nichos continua preservando `next_run_at` e `paused_reason`, salvo mudança proposital da próxima publicação.
 
@@ -112,6 +112,7 @@ Rode antes de enviar mudanças em `scripts/` ou em `src/lib/pipeline-core.ts`. A
 ## Fontes de referência (reescrever artigos de outros blogs)
 - No nicho, ligue **"Usar fontes de referência"** e cole as fontes, uma por linha (feed RSS ou endereço do blog/página). Desligando, o nicho volta ao modo normal (ideias em 6 etapas).
 - A cada rodada o robô lê até 3 páginas novas, o Gemini escolhe as do mesmo assunto e escreve um artigo novo mantendo números, preços, datas e nomes. Cada página é usada uma única vez. Os links internos das páginas lidas entram na fila (temas relacionados do próprio blog).
+- As fontes podem estar em português, inglês ou outro idioma: o robô lê no original e escreve o artigo no idioma configurado em **Configurações gerais → Idioma**, traduzindo o texto e mantendo no original apenas nomes próprios, títulos de obras e termos consagrados.
 - Vai para revisão quando o nicho está com **"Revisar antes de publicar"** ligado ou quando o assunto é marcado como sensível.
 - Com a revisão desligada, trechos de 6 palavras iguais ao original e números que não aparecem nas fontes **não seguram o artigo**: ficam registrados como aviso no log de publicação (`Publicado: … | avisos: …`). Só um texto claramente incompleto (menos de 40% do mínimo de palavras) espera revisão, porque aí a geração falhou.
 - Sites que bloqueiam robôs, exigem assinatura ou montam a página só com JavaScript são pulados.
