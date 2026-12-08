@@ -175,14 +175,15 @@ Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cad
 
 ## Imagens das fontes (modo Fontes de referência)
 
+- A opção **Imagem de capa** do nicho manda em tudo: **Seguir Configurações gerais** usa a imagem da página original (comportamento clássico do modo fontes); **Banco de fotos gratuito** usa Pexels/Unsplash e troca, uma única vez, a capa antiga vinda da fonte (crédito `Imagem: ...`); **Gerada por IA** deixa a capa para o Gemini; **Nenhuma** usa a capa de cores. Com banco ou IA, o miolo do artigo também não puxa imagens do outro blog. A decisão fica em `scripts/image-policy.ts`.
 - Só páginas de artigo entram na fila: listas de categoria, tag, autor e busca servem apenas para descobrir links (antes, o menu de uma categoria podia ser "reescrito" como se fosse artigo).
 - Ao ler a página, o robô escolhe a imagem pela nota de cada `img` + `og:image`: ganha a que tem o nome do assunto no arquivo ou no `alt`, e vale mais ainda quando o nome aparece nas 3 primeiras palavras do título (quem o artigo cita, ex.: "Sasuke…"). Miniatura de YouTube (maxresdefault) e logotipo perdem pontos. Com isso a capa mostra o personagem, não um conceito ou um cosplay.
-- A capa vem sempre da **fonte principal** (`source_urls[0]`), nunca de uma fonte secundária: é o texto que definiu o título e o personagem.
+- No modo automático, a capa vem sempre da **fonte principal** (`source_urls[0]`), nunca de uma fonte secundária: é o texto que definiu o título e o personagem.
 - O artigo reescrito recebe essa imagem como capa: é baixada na **maior versão disponível** (o robô tenta o arquivo original sem o sufixo de tamanho, tipo `foto-740x400.jpg` → `foto.jpg`), gravada em **JPEG de até 2048 px, qualidade 92 e cor completa (4:4:4)** — que não lava os vermelhos do Sharingan nem borra as bordas — mais a miniatura **WebP de 960 px**. O crédito `Imagem: dominio` aparece abaixo da capa, no Storage `post-images`.
 - O site entrega as duas versões (`srcSet`): o cartão baixa a miniatura de 960 px e o topo do artigo pede o arquivo grande na tela retina — antes era a mesma imagem em todo lugar, e o navegador esticava a pequena. Toda troca de qualidade usa um caminho novo (`-hd`), porque o Storage guarda a versão antiga por 1 ano.
 - Quando a fonte só tem imagem pequena (menos de 1280 px), a capa é ampliada com Lanczos e uma nitidez leve: o topo do artigo é largo e a miniatura esticada ficava borrada.
 - Capas antigas de fonte feitas em resolução baixa são refeitas uma vez, automaticamente, e o passo fica registrado como "capa em alta definição".
-- Sem imagem na fonte, o artigo segue para o banco gratuito (Pexels/Unsplash) ou para a IA, conforme a configuração do nicho.
+- No modo automático, sem imagem na fonte o artigo segue para o banco gratuito (Pexels/Unsplash) ou para a IA, conforme a configuração do nicho.
 - Até 5 capas por rodada; depois de uma falha, o mesmo artigo não é tentado de novo por 24 h (aba Saúde do robô).
 - O `robots.txt` é lido com curinga de verdade: `Disallow: /category/*/page/` bloqueia só a paginação, não a categoria usada como fonte.
 - Os links de cada fonte saem do corpo da página (não do menu), só da mesma área editorial da fonte (`/anime/...` não puxa `/games/`) e só do tema quando ele rende links suficientes; contato, sobre e páginas parecidas ficam de fora.
