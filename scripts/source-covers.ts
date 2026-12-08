@@ -20,8 +20,10 @@ type DB = any;
 const BUCKET = "post-images";
 const UA = "PautaBot/1.0 (+capa do artigo a partir da fonte citada; respeita robots.txt)";
 const MAX_BYTES = 8_000_000;
-const MAX_COVER_WIDTH = 1600;
+const MAX_COVER_WIDTH = 2048;
 const MIN_COVER_WIDTH = 1280;
+/** Versão do arquivo: muda quando muda a qualidade/processamento (o caminho no Storage é imutável por 1 ano). */
+const COVER_TAG = "hd";
 
 interface Img {
   data: Buffer;
@@ -30,9 +32,10 @@ interface Img {
 }
 
 /**
- * Prepara a capa: JPEG até 1600 px (a imagem grande do topo do artigo) e miniatura WebP 480 px.
- * Quando a fonte só tem imagem pequena, amplia com Lanczos e aplica nitidez leve — melhor que
- * deixar o navegador esticar a miniatura no topo. Sem o "sharp", envia o original.
+ * Prepara a capa em alta definição: JPEG de até 2048 px com amostragem de cor completa (4:4:4,
+ * que preserva os vermelhos do Sharingan e evita borrão nas bordas) e miniatura WebP de 960 px
+ * para os cartões em tela retina. Fonte menor que 1280 px é ampliada com Lanczos + nitidez leve.
+ * Sem o "sharp", envia o original.
  */
 async function optimize(src: Buffer, mime: string): Promise<{ full: Img; thumb: Img | null }> {
   try {
@@ -42,8 +45,8 @@ async function optimize(src: Buffer, mime: string): Promise<{ full: Img; thumb: 
     const cover = sharp(src).rotate();
     if (width > 0 && width < MIN_COVER_WIDTH) cover.resize({ width: MIN_COVER_WIDTH, kernel: "lanczos3" }).sharpen({ sigma: 0.7 });
     else cover.resize({ width: Math.min(width || MAX_COVER_WIDTH, MAX_COVER_WIDTH), withoutEnlargement: true });
-    const full = await cover.jpeg({ quality: 86, progressive: true, mozjpeg: true }).toBuffer();
-    const thumb = await sharp(src).rotate().resize({ width: 480, kernel: "lanczos3" }).webp({ quality: 80 }).toBuffer();
+    const full = await cover.jpeg({ quality: 92, chromaSubsampling: "4:4:4", progressive: true, mozjpeg: true }).toBuffer();
+    const thumb = await sharp(src).rotate().resize({ width: 960, kernel: "lanczos3" }).webp({ quality: 86, effort: 4 }).toBuffer();
     return { full: { data: full, type: "image/jpeg", ext: "jpg" }, thumb: { data: thumb, type: "image/webp", ext: "webp" } };
   } catch (e) {
     console.warn(`  (sharp indisponível; enviando a imagem original: ${e instanceof Error ? e.message : e})`);
@@ -142,7 +145,7 @@ export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
     .select("message")
     .eq("step", "photo")
     .eq("status", "ok")
-    .like("message", "%capa em alta resolução%")
+    .like("message", "%capa em alta definição%")
     .order("created_at", { ascending: false })
     .limit(500);
   const resolvidas = new Set(
@@ -190,17 +193,16 @@ export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
       const img = await bestDownload(imageUrl);
       if (!img) throw new Error(`imagem da fonte não pôde ser baixada (${new URL(imageUrl).hostname})`);
       const { full, thumb } = await optimize(img.data, img.mime);
-      // Troca de resolução vai para um caminho novo (-hi): o mesmo endereço continua cacheado
-      // por um ano no navegador/CDN, e o leitor veria a imagem antiga.
-      const suffix = trocando ? "-hi" : "";
-      const coverUrl = await upload(o.db, `sources/${p.slug}${suffix}.${full.ext}`, full);
-      const thumbUrl = thumb ? await upload(o.db, `sources/${p.slug}${suffix}-thumb.${thumb.ext}`, thumb) : "";
+      // O caminho carrega a versão (hd) e muda quando a qualidade muda: o mesmo endereço continua
+      // cacheado por um ano no navegador/CDN, e o leitor veria a imagem antiga, comprimida.
+      const coverUrl = await upload(o.db, `sources/${p.slug}-${COVER_TAG}.${full.ext}`, full);
+      const thumbUrl = thumb ? await upload(o.db, `sources/${p.slug}-${COVER_TAG}-thumb.${thumb.ext}`, thumb) : "";
       const host = new URL(imageUrl).hostname.replace(/^www\./, "");
       await o.db
         .from("posts")
         .update({ cover_url: coverUrl, cover_thumb_url: thumbUrl, cover_alt: String(p.title).slice(0, 200), cover_credit: `Imagem: ${host}`.slice(0, 200) })
         .eq("id", p.id);
-      const label = trocando ? `capa em alta resolução (${img.width || "?"} px) de ${host}` : `capa da fonte ${host}`;
+      const label = trocando ? `capa em alta definição (${img.width || "?"} px) de ${host}` : `capa da fonte ${host}`;
       await o.db.from("pipeline_runs").insert({ niche_id: p.niche_id, step: "photo", status: "ok", message: `post ${p.id}: ${label}`, source: "robot" });
       console.log(`  🖼️ ${label}: ${p.title}`);
       done++;
