@@ -258,7 +258,7 @@ async function main() {
       }
       // Reserva o nicho: se esta execução travar ou for cancelada, ele volta sozinho e não bloqueia os outros.
       await db.from("niches").update({ next_run_at: inMinutes(LEASE_MIN) }).eq("id", niche.id);
-      const ctx = { db, gemini: { apiKey, model: secret?.gemini_model || "gemini-2.5-flash" }, niche, settings, source: "robot" as const, fetchSources: fetchSourcesFor };
+      const ctx = { db, gemini: { apiKey, model: secret?.gemini_model || "gemini-2.5-flash" }, niche, settings, source: "robot" as const, fetchSources: fetchSourcesFor, pexels: process.env.PEXELS_API_KEY || secret?.pexels_api_key };
       attempted++;
       try {
         console.log(`▶ ${niche.name}`);
