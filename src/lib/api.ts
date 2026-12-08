@@ -1,8 +1,16 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "./supabase";
-import { defaultSettings, sampleNiches, samplePosts } from "./sample-data";
+import { defaultSettings } from "./sample-defaults";
 import type { Author, Comment, Niche, Post, SiteSettings, Tag } from "./types";
 import { adjacentPosts, topNicheTags, type NavigationKey, type PostNavigation, type RelatedPost } from "./related";
+
+/**
+ * Posts/nichos de exemplo só existem para o modo demonstração (sem banco configurado). Ficam em um
+ * chunk separado, baixado sob demanda: no site de verdade eles não pesam no carregamento.
+ */
+type SampleData = typeof import("./sample-data");
+let sampleLoad: Promise<SampleData> | null = null;
+const loadSample = () => (sampleLoad ??= import("./sample-data"));
 
 const POST_COLS =
   "id,niche_id,title,slug,excerpt,meta_description,author_name,author_id,author:authors(slug,name,kind,role_label,avatar_url),status,featured,word_count,published_at,created_at,updated_at,cover_url,cover_thumb_url,cover_alt,cover_credit,niche:niches(id,name,slug,color),post_tags(tags(id,name,slug))";
@@ -41,7 +49,7 @@ export async function fetchSettings(): Promise<SiteSettings> {
 }
 
 export async function fetchNiches(): Promise<Niche[]> {
-  if (!supabase) return sampleNiches;
+  if (!supabase) return (await loadSample()).sampleNiches;
   const { data, error } = await supabase.from("niches").select(NICHE_PUBLIC_COLS).eq("active", true).order("sort_order").order("name");
   if (error) return onReadError<Niche[]>("nichos", error.message, []);
   return data as Niche[];
@@ -56,7 +64,8 @@ interface PostFilter {
   search?: string;
 }
 
-function samplePostsFiltered(f: PostFilter, limit: number, offset: number): Post[] {
+async function samplePostsFiltered(f: PostFilter, limit: number, offset: number): Promise<Post[]> {
+  const { samplePosts } = await loadSample();
   let list = samplePosts;
   if (f.authorId) list = list.filter((p) => p.author_id === f.authorId);
   if (f.nicheId) list = list.filter((p) => p.niche_id === f.nicheId);
@@ -90,7 +99,7 @@ export async function fetchPosts(f: PostFilter = {}): Promise<Post[]> {
 }
 
 export async function fetchPost(slug: string): Promise<Post | null> {
-  if (!supabase) return samplePosts.find((p) => p.slug === slug) ?? null;
+  if (!supabase) return (await loadSample()).samplePosts.find((p) => p.slug === slug) ?? null;
   const { data, error } = await supabase
     .from("posts")
     .select(POST_COLS + ",content")
@@ -103,6 +112,7 @@ export async function fetchPost(slug: string): Promise<Post | null> {
 
 export async function fetchTag(slug: string): Promise<Tag | null> {
   if (!supabase) {
+    const { samplePosts } = await loadSample();
     for (const p of samplePosts) {
       const t = p.tags?.find((x) => x.slug === slug);
       if (t) return t;
@@ -148,7 +158,10 @@ export const postQuery = (slug: string) =>
   queryOptions({ queryKey: ["post", slug], queryFn: () => fetchPost(slug), staleTime: 30_000 });
 
 export async function fetchNicheTagStats(nicheId: string) {
-  if (!supabase) return topNicheTags(samplePosts.filter((post) => post.niche_id === nicheId));
+  if (!supabase) {
+    const { samplePosts } = await loadSample();
+    return topNicheTags(samplePosts.filter((post) => post.niche_id === nicheId));
+  }
 
   const taggedPosts: { tags: Tag[] }[] = [];
   const pageSize = 500;
@@ -172,7 +185,7 @@ export const nicheTagStatsQuery = (nicheId: string) =>
 
 export async function fetchAdjacentPosts(current: NavigationKey): Promise<PostNavigation> {
   if (!current.niche_id || !current.published_at) return { previous: null, next: null };
-  if (!supabase) return adjacentPosts(current, samplePosts);
+  if (!supabase) return adjacentPosts(current, (await loadSample()).samplePosts);
 
   const db = supabase;
   const select = "id,niche_id,title,slug,excerpt,published_at";
