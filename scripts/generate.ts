@@ -23,6 +23,7 @@ import { fetchSourcesFor } from "./sources.ts";
 import { addSourceCovers } from "./source-covers.ts";
 import { addInlineImages } from "./inline-images.ts";
 import { addStockPhotos } from "./stock-photos.ts";
+import { makePhotoChecker } from "./image-check.ts";
 import { isFlatMarkdown, nextRun, NothingNewError, QuotaError, reformatFlatContent, runNiche, type PipelineNiche } from "../src/lib/pipeline-core.ts";
 
 const url = process.env.SUPABASE_URL;
@@ -170,6 +171,8 @@ async function main() {
       return;
     }
     const { data: settings } = await db.from("site_settings").select("*").eq("id", 1).single();
+    // Revisor de visão: capa e foto do corpo não podem ter texto, marca nem ano diferente do atual.
+    const checkPhoto = makePhotoChecker({ apiKey, language: settings?.language || "pt-BR" });
     const housekeeping = async () => {
       // Tarefas de manutenção (depois dos posts): capas com IA e reestruturação de artigos antigos.
       const textModel = secret?.gemini_model || "gemini-2.5-flash";
@@ -204,6 +207,7 @@ async function main() {
           unsplashKey: process.env.UNSPLASH_ACCESS_KEY || secret?.unsplash_access_key,
           maxPerRun: 3,
           hasTime: () => Date.now() - startedAt < budgetMs,
+          checkPhoto,
         });
         if (photos) summary += ` ${photos} foto(s) de banco gratuito.`;
       }
@@ -258,7 +262,7 @@ async function main() {
       }
       // Reserva o nicho: se esta execução travar ou for cancelada, ele volta sozinho e não bloqueia os outros.
       await db.from("niches").update({ next_run_at: inMinutes(LEASE_MIN) }).eq("id", niche.id);
-      const ctx = { db, gemini: { apiKey, model: secret?.gemini_model || "gemini-2.5-flash" }, niche, settings, source: "robot" as const, fetchSources: fetchSourcesFor, pexels: process.env.PEXELS_API_KEY || secret?.pexels_api_key };
+      const ctx = { db, gemini: { apiKey, model: secret?.gemini_model || "gemini-2.5-flash" }, niche, settings, source: "robot" as const, fetchSources: fetchSourcesFor, pexels: process.env.PEXELS_API_KEY || secret?.pexels_api_key, checkPhoto };
       attempted++;
       try {
         console.log(`▶ ${niche.name}`);
