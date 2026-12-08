@@ -51,8 +51,8 @@ export function ListCard({ post, box = "(min-width: 640px) 220px, 100vw" }: { po
 
 export function SideCard({ post }: { post: Post }) {
   return (
-    <Link to="/post/$slug" params={{ slug: post.slug }} className="group grid grid-cols-[80px_1fr] gap-3">
-      <Cover post={post} size="sm" className="aspect-[4/3]" box="80px" />
+    <Link to="/post/$slug" params={{ slug: post.slug }} className="group grid grid-cols-[112px_1fr] gap-3">
+      <Cover post={post} size="sm" className="aspect-[4/3]" box="112px" />
       <div>
         <p className="text-sm font-semibold leading-snug group-hover:text-primary">{post.title}</p>
         <p className="mt-1 text-[11px] text-muted-foreground">{formatDate(post.published_at)}</p>
