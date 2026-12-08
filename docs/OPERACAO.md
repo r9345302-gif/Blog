@@ -186,3 +186,9 @@ Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cad
 - O `robots.txt` é lido com curinga de verdade: `Disallow: /category/*/page/` bloqueia só a paginação, não a categoria usada como fonte.
 - Os links de cada fonte saem do corpo da página (não do menu), só da mesma área editorial da fonte (`/anime/...` não puxa `/games/`) e só do tema quando ele rende links suficientes; contato, sobre e páginas parecidas ficam de fora.
 - A reescrita é tentada até 3 vezes e fica a versão com menor sobreposição ao original; nomes próprios e fatos com nome não contam como cópia. Acima de 6% de sobreposição (ou texto abaixo de 80% do mínimo), fica o aviso no log — e a revisão só acontece se o nicho pedir.
+
+## Fontes e desempenho
+
+As fontes (Archivo e Newsreader) ficam no próprio repositório, em `src/assets/fonts`, com `@font-face` em `src/fonts.css`. O `head` só pré-carrega os dois recortes `latin`; o Google Fonts saiu do caminho crítico e o bloqueio de renderização caiu de ~730 ms para ~160 ms.
+
+A chave do PageSpeed Insights (opcional) fica em **Configurações gerais → Desempenho (PageSpeed Insights)**, guardada em `secret_settings.pagespeed_api_key`, com botão **Testar** que roda uma medição na página inicial.
