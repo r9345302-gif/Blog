@@ -68,6 +68,12 @@ test("profundidade: acusa poucas seções, falta de lista/tabela e poucos links"
   const bom = "## A\n\n## B\n\n## C\n\n## D\n\n- item\n\n[a](/post/a) [b](/post/b) [c](/post/c)";
   assert.deepEqual(depthIssues(bom), []);
   assert.deepEqual(depthIssues("## A\n\n## B\n\n## C\n\n## D\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n[a](/post/a) [b](/post/b) [c](/post/c)"), []);
+  assert.deepEqual(
+    depthIssues("## Introdução\n\n## B\n\n## C\n\n## D\n\n- item\n\n[a](/post/a) [b](/post/b) [c](/post/c)"),
+    ["títulos genéricos (1)"],
+    "título vago vira aviso mesmo com o resto certo",
+  );
+  assert.deepEqual(depthIssues("## O que ninguém te conta\n\n## Conclusão\n\n## C\n\n## D\n\n- item\n\n[a](/post/a) [b](/post/b) [c](/post/c)"), ["títulos genéricos (2)"]);
 });
 
 test("isFlatMarkdown: só artigo longo e sem quebras de linha conta como achatado", () => {
