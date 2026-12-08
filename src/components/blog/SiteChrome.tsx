@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Menu, Search, X } from "lucide-react";
 import { useState } from "react";
 import { nichesQuery, settingsQuery } from "@/lib/api";
+import { withBase } from "@/lib/utils";
 
 /** No rodapé, só o primeiro parágrafo do "Sobre nós", resumido (o texto completo fica na página Sobre). */
 function footerAbout(about?: string) {
@@ -10,11 +11,22 @@ function footerAbout(about?: string) {
   return first.length > 200 ? `${first.slice(0, 197).trimEnd()}…` : first;
 }
 
+/** Marca + nome do site. A marca é o mesmo arquivo da aba, para o leitor reconhecer o veículo. */
 function Logo({ name, dark }: { name: string; dark?: boolean }) {
   return (
-    <Link to="/" className={`text-3xl font-black tracking-tight ${dark ? "text-ink-foreground" : "text-foreground"}`}>
-      {name.toLowerCase()}
-      <span className="text-primary">.</span>
+    <Link to="/" className="flex items-center gap-2" aria-label={name}>
+      <img
+        src={withBase("logo-mark.png")}
+        alt=""
+        width={110}
+        height={34}
+        className="h-[22px] w-auto shrink-0 md:h-[26px]"
+        decoding="async"
+      />
+      <span className={`text-3xl font-black tracking-tight ${dark ? "text-ink-foreground" : "text-foreground"}`}>
+        {name.toLowerCase()}
+        <span className="text-primary">.</span>
+      </span>
     </Link>
   );
 }

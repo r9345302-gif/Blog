@@ -16,7 +16,7 @@ export function InlineRelated({ posts, titulo = "Continue lendo" }: { posts: Pos
       <div className="grid gap-5 sm:grid-cols-2">
         {lista.map((p) => (
           <Link key={p.id} to="/post/$slug" params={{ slug: p.slug }} className="group grid grid-cols-[88px_1fr] items-center gap-3">
-            <Cover post={p} size="sm" className="aspect-square" />
+            <Cover post={p} size="sm" className="aspect-square" box="88px" />
             <span className="font-sans text-sm font-bold leading-snug group-hover:text-primary">{p.title}</span>
           </Link>
         ))}
