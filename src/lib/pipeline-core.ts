@@ -27,6 +27,8 @@ export interface PipelineNiche {
   cite_sources?: boolean;
   /** auto (segue Configurações gerais) | none | stock (Pexels/Unsplash) | ai */
   image_source?: string;
+  /** fixo = assinatura do nicho; rodar = sorteia um dos perfis vinculados (niche_authors). */
+  author_mode?: "fixo" | "rodar";
 }
 
 export interface PipelineSettings {
@@ -49,6 +51,8 @@ export interface Ctx {
   niche: PipelineNiche;
   settings: PipelineSettings;
   source: "robot" | "admin";
+  /** Perfil escolhido pelo rodízio (modo "rodar"); undefined = ainda não resolvido, null = assinatura do nicho. */
+  author?: { id: string; name: string } | null;
   /** Só o robô (Node) sabe ler páginas de outros sites; o navegador é bloqueado por CORS. */
   fetchSources?: (c: Ctx) => Promise<SourceItem[]>;
 }
@@ -400,6 +404,8 @@ async function fixInternalLinks(c: Ctx, md: string): Promise<{ text: string; rem
 
 /** Steps 3 + 5 + 6 — write the article, optimise it for search and save/publish it. */
 export async function writeAndPublish(c: Ctx, sub: { id: string; title: string; angle: string }) {
+  if (c.author === undefined) c.author = await resolveAuthor(c);
+  const byline = c.author?.name ?? c.niche.author_name;
   const structure = c.niche.post_structure?.trim() || c.settings.post_structure;
   const min = c.niche.min_words;
   const recent = must<{ title: string; slug: string }[]>(
@@ -410,7 +416,7 @@ export async function writeAndPublish(c: Ctx, sub: { id: string; title: string; 
 Escreva um artigo de blog completo e original em ${c.settings.language}.
 Tópico: "${sub.title}"
 Ângulo: ${sub.angle}
-Autor (assinatura): ${c.niche.author_name}
+Autor (assinatura): ${byline}
 
 Estrutura obrigatória:
 ${structure}
@@ -508,6 +514,7 @@ ${draft.content.slice(0, 3500)}`;
   const finalWords = words(content);
   const tooShort = finalWords < min * 0.8;
   const incomplete = finalWords < min * 0.4;
+  const byline = c.author?.name ?? c.niche.author_name;
   const needsReview = c.niche.require_review || !!c.niche.sensitive || incomplete;
   const avisos = [
     tooShort ? `texto curto (${finalWords} de ${min} palavras)` : "",
@@ -528,7 +535,8 @@ ${draft.content.slice(0, 3500)}`;
         excerpt: draft.excerpt,
         content,
         meta_description: seo.meta_description,
-        author_name: c.niche.author_name,
+        author_name: byline,
+        ...(c.author ? { author_id: c.author.id } : {}),
         status,
         word_count: words(content),
         published_at: status === "published" ? new Date().toISOString() : null,
@@ -711,11 +719,12 @@ export function sourcePrompt(
   feedback = "",
   existing: { title: string; slug: string }[] = [],
 ) {
+  const byline = c.author?.name ?? c.niche.author_name;
   return `${context(c)}
 
 Você é jornalista de SEO e redator profissional sênior. Receberá de 1 a ${items.length} textos de referência coletados da web.
 O TEXTO [1] manda: o assunto, o ângulo, o título, o personagem e a imagem de capa vêm dele. Informe em "used_sources" o número do TEXTO [1] e, no máximo, de mais um texto — e só se ele responder à MESMA pergunta do TEXTO [1] (mesmo personagem, mesmo episódio/arco, mesmo golpe). Assunto vizinho não serve: "ordem dos filmes" e "segredos do Sharingan" são dois artigos diferentes. Na dúvida, use apenas o TEXTO [1] e escreva o artigo só com ele. Um artigo com dois assuntos no título é pior que um artigo de uma fonte só.
-Depois escreva um artigo NOVO, 100% original, em ${c.settings.language}, com no mínimo ${c.niche.min_words} palavras, assinado por ${c.niche.author_name}.
+Depois escreva um artigo NOVO, 100% original, em ${c.settings.language}, com no mínimo ${c.niche.min_words} palavras, assinado por ${byline}.
 
 Estrutura obrigatória:
 ${structure}
@@ -725,6 +734,7 @@ Diretrizes estritas:
 2. Proibido inventar dados. Números, estatísticas, preços, datas e nomes próprios DEVEM ser mantidos exatamente iguais aos do texto original. Altere apenas a estrutura textual ao redor deles. Não acrescente números, estudos ou citações que não estejam nos textos.
 3. Se os textos discordarem, apresente as duas versões; nunca resolva a diferença inventando.
 4. Mude completamente a estrutura dos parágrafos, o tom de voz, a introdução e a conclusão. Reescreva de memória: leia os textos, feche-os e escreva com suas próprias palavras, como se explicasse o assunto a um amigo. Nenhuma sequência de 4 palavras seguidas pode ser igual ao original. Não reaproveite frases de transição, comparações nem o ritmo das frases originais. Se o material for curto, aprofunde com análise, contexto e explicações do próprio tema — nunca encha o texto repetindo o original.
+4b. Idioma das fontes: os textos de referência podem estar em inglês (ou em outro idioma). Leia e entenda no original e escreva TODO o artigo em ${c.settings.language}, traduzindo explicações, seções e exemplos. Mantenha no original somente nomes próprios, títulos de obras, golpes e termos consagrados quando forem conhecidos assim no Brasil (ex.: "Sharingan", "Rasengan", "The Last"). Datas, preços e unidades seguem o formato do idioma do site. O título, o resumo e as tags também saem em ${c.settings.language}.
 5. Crie um título novo e chamativo, diferente dos originais. O título (e o H1 do site) precisa nomear o personagem ou o tema central do TEXTO [1], para que a capa mostre exatamente quem o artigo discute. Um assunto por título: nunca junte dois temas com "e" ("ordem dos filmes e segredos do Sharingan" vira dois artigos, não um). Se o TEXTO [1] misturar dois assuntos, escolha o que o título dele destaca e ignore o outro.
 5b. Gancho entre seções: se, dentro do assunto, o texto mudar de foco (do filme para o poder, do personagem para o arco), a primeira frase da seção nova precisa explicar por que aquilo se liga ao que veio antes ("é justamente por isso que...", "nesse ponto entra...", "volte um passo e..."). Se não houver como ligar, corte a seção: duas metades sem ponte são dois artigos colados.
 6. O artigo é uma lista de BLOCOS em "blocks" ("h2", "h3", "p" em "text", "ul"/"ol" em "items", "quote" em "text", "table" em "rows" com a primeira linha de cabeçalho); sem o título (H1); só Markdown em linha; sem quebras de linha dentro de um bloco.
@@ -769,6 +779,7 @@ interface SourceDraft extends RawDraft {
 /** Ciclo do modo fontes: páginas novas → reescrita → checagens → SEO → publicação. */
 export async function runFromSources(c: Ctx) {
   if (!c.fetchSources) throw new Error("O modo Fontes de referência só roda pelo robô automático (GitHub Actions), que consegue ler outros sites.");
+  if (c.author === undefined) c.author = await resolveAuthor(c);
   const items = await c.fetchSources(c);
   if (!items.length) throw new NothingNewError("Nenhuma página nova nas fontes deste nicho.");
   const structure = c.niche.post_structure?.trim() || c.settings.post_structure;
@@ -838,7 +849,7 @@ export async function runFromSources(c: Ctx) {
   return r;
 }
 
-/** Optional editorial-profile selection. NOT connected to publication in phase 2. */
+/** Sorteio ponderado do perfil; `fixo` devolve null para manter a assinatura do nicho. Usado por `resolveAuthor`. */
 export function pickAuthor<T extends { id: string; weight?: number; active?: boolean }>(
   candidates: T[], mode: "fixo" | "rodar", recentAuthorIds: (string | null)[], rng: () => number = Math.random,
 ): T | null {
@@ -853,4 +864,40 @@ export function pickAuthor<T extends { id: string; weight?: number; active?: boo
     if (ticket < 0) return a;
   }
   return pool[pool.length - 1] ?? null;
+}
+
+/**
+ * Escolhe o perfil que assina a próxima publicação (modo "rodar"). Os pesos vêm de
+ * `niche_authors`; o autor do último post do nicho não repete enquanto houver outra opção.
+ * Devolve null no modo "fixo" ou quando não existe perfil ativo — aí vale a assinatura do nicho.
+ * Perfil é opcional: se a consulta falhar, o artigo sai com o autor do nicho em vez de não sair.
+ */
+export async function resolveAuthor(c: Ctx, rng: () => number = Math.random): Promise<{ id: string; name: string } | null> {
+  if ((c.niche.author_mode ?? "fixo") !== "rodar") return null;
+  try {
+    const links = must<{ author_id: string; weight: number }[]>(
+      await c.db.from("niche_authors").select("author_id,weight").eq("niche_id", c.niche.id),
+    );
+    const ids = [...new Set(links.map((l) => l.author_id))];
+    if (!ids.length) return null;
+    const profiles = must<{ id: string; name: string; active: boolean }[]>(
+      await c.db.from("authors").select("id,name,active").in("id", ids),
+    );
+    const byId = new Map(profiles.map((a) => [a.id, a]));
+    const candidates: { id: string; name: string; weight: number; active: boolean }[] = [];
+    for (const l of links) {
+      const a = byId.get(l.author_id);
+      if (!a || a.active === false || !a.name) continue;
+      candidates.push({ id: a.id, name: a.name, weight: l.weight, active: true });
+    }
+    if (!candidates.length) return null;
+    const recent = must<{ author_id: string | null }[]>(
+      await c.db.from("posts").select("author_id").eq("niche_id", c.niche.id).not("author_id", "is", null).order("created_at", { ascending: false }).limit(1),
+    );
+    const picked = pickAuthor(candidates, "rodar", [recent[0]?.author_id ?? null], rng);
+    return picked ? { id: picked.id, name: picked.name } : null;
+  } catch (e) {
+    console.warn(`  rodízio de autores indisponível: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
 }
