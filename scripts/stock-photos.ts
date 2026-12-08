@@ -2,7 +2,13 @@
  * Capas de bancos de fotos GRATUITOS (Pexels ou Unsplash), para nichos com "Imagem: banco gratuito".
  * Usa a palavra-chave que o Gemini sugeriu (photo_keyword) e grava o crédito do fotógrafo (exigido pelos bancos).
  * As fotos são exibidas direto do banco (permitido pelos termos dos dois serviços); nada é copiado de outros blogs.
+ *
+ * Também troca, uma única vez, a capa de artigos que ainda usam a imagem do blog de referência
+ * ("Imagem: dominio"). Assim, escolher "Banco de fotos gratuito" no nicho vale para os próximos
+ * artigos e para os já publicados, sem apagar uma capa de banco que já esteja no lugar.
  */
+import { stockReplacesCover } from "./image-policy.ts";
+
 type DB = any;
 
 export interface StockOptions {
@@ -45,16 +51,15 @@ export async function addStockPhotos(o: StockOptions): Promise<number> {
   if (!o.pexelsKey && !o.unsplashKey) return 0;
   const { data: posts } = await o.db
     .from("posts")
-    .select("id,niche_id,title,photo_keyword,niche:niches(image_source)")
+    .select("id,niche_id,title,photo_keyword,cover_url,cover_credit,niche:niches(image_source)")
     .in("status", ["published", "pending"])
-    .eq("cover_url", "")
     .order("created_at", { ascending: false })
-    .limit(30);
+    .limit(40);
   let done = 0;
   for (const p of posts ?? []) {
     if (done >= o.maxPerRun || !o.hasTime()) break;
     const n = Array.isArray(p.niche) ? p.niche[0] : p.niche;
-    if (n?.image_source !== "stock") continue;
+    if (!stockReplacesCover(p, n?.image_source)) continue;
     // Falhou nas últimas 24 h? Não insiste.
     const { count: failed } = await o.db
       .from("pipeline_runs")

@@ -14,7 +14,13 @@
  * Limite de uso: até 3 capas por rodada e nunca insiste no mesmo artigo depois de uma falha nas
  * últimas 24 h (usa a tabela pipeline_runs, passo "photo"). Sem imagem na fonte, o artigo segue
  * para as outras opções (banco gratuito ou IA).
+ *
+ * Respeita a opção "Imagem de capa" do nicho: a imagem da fonte só é usada no modo "auto". Com
+ * "stock" (Pexels/Unsplash), "ai" ou "none", a capa é deixada para o passo escolhido — antes a
+ * fonte preenchia a capa primeiro e o banco de fotos nunca conseguia atuar.
  */
+import { usesSourceCover } from "./image-policy.ts";
+
 type DB = any;
 
 const BUCKET = "post-images";
@@ -38,9 +44,10 @@ interface Img {
  * - `full`: JPEG de até 2048 px, 4:4:4 (preserva os vermelhos do Sharingan e evita borrão nas bordas);
  *   nunca é ampliado — esticar uma fonte de 800 px para 2048 só inventa borrão;
  * - `thumb`: WebP de 960 px para os cartões grandes e o celular;
- * - `mini`: WebP de 240 px para os cartões pequenos (80–90 px). Antes esses cartões baixavam a versão
- *   de 960 px e o navegador reduzia na hora de pintar; com o arquivo no tamanho certo, com nitidez
- *   leve (o downscale puro amolece as bordas), o quadradinho fica limpo e pesa ~8 KB.
+ * - `mini`: WebP de 240 px para os cartões pequenos (112 px na lateral, 88 px no "Continue lendo").
+ *   Antes esses cartões baixavam a versão de 960 px e o navegador reduzia na hora de pintar; com o
+ *   arquivo no tamanho certo, com nitidez leve (o downscale puro amolece as bordas), o quadradinho
+ *   fica limpo e pesa ~8 KB.
  * Sem o "sharp", envia o original.
  */
 async function optimize(src: Buffer, mime: string): Promise<{ full: Img; thumb: Img | null; mini: Img | null }> {
@@ -170,7 +177,7 @@ export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
     const urls: string[] = (Array.isArray(p.source_urls) ? p.source_urls : []).filter((u: unknown) => typeof u === "string" && /^https?:\/\//i.test(u));
     if (!urls.length) continue;
     const n = Array.isArray(p.niche) ? p.niche[0] : p.niche;
-    if (n?.image_source === "none") continue;
+    if (!usesSourceCover(n?.image_source)) continue;
     const trocando = Boolean(p.cover_url);
     // Falhou nas últimas 24 h? Não insiste (evita repetir o mesmo erro a cada 15 min).
     const { count: failed } = await o.db

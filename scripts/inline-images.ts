@@ -10,6 +10,7 @@
  * `pipeline_runs`, passo "inline") e uma falha não é repetida nas 24 h seguintes.
  */
 import { originalVariants } from "./source-covers.ts";
+import { usesSourceBodyImages } from "./image-policy.ts";
 
 type DB = any;
 
@@ -147,7 +148,7 @@ export interface InlineOptions {
 export async function addInlineImages(o: InlineOptions): Promise<number> {
   const { data: posts } = await o.db
     .from("posts")
-    .select("id,niche_id,title,slug,source_urls,content,cover_url")
+    .select("id,niche_id,title,slug,source_urls,content,cover_url,niche:niches(image_source)")
     .eq("status", "published")
     .not("source_urls", "is", null)
     .order("created_at", { ascending: false })
@@ -167,6 +168,9 @@ export async function addInlineImages(o: InlineOptions): Promise<number> {
 
   for (const p of posts ?? []) {
     if (feitos >= o.maxPerRun || !o.hasTime()) break;
+    // A opção do nicho manda: com "stock" ou "ai", o corpo não puxa imagens do blog de referência.
+    const nm = Array.isArray(p.niche) ? p.niche[0] : p.niche;
+    if (!usesSourceBodyImages(nm?.image_source)) continue;
     if (prontos.has(p.id)) continue;
     if (/\n!\[/.test(String(p.content ?? ""))) continue; // já tem imagem no corpo (artigo novo)
     const urls: string[] = (Array.isArray(p.source_urls) ? p.source_urls : []).filter((u: unknown) => typeof u === "string" && /^https?:\/\//i.test(u));
