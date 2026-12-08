@@ -12,6 +12,8 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import archivoLatin from "../assets/fonts/archivo-latin.woff2?url";
+import newsreaderLatin from "../assets/fonts/newsreader-latin.woff2?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteFooter, SiteHeader } from "@/components/blog/SiteChrome";
 import { Toaster } from "@/components/ui/sonner";
@@ -71,14 +73,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 // (a imagem grande do topo do artigo é o LCP da página).
 const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
 
+// As fontes agora vêm do próprio site (src/fonts.css). Preload só do recorte `latin`, que é o que
+// o texto em português usa: sem ele, o navegador só descobre a fonte depois de baixar o CSS.
 const rootLinks = [
-    { rel: "preconnect", href: "https://fonts.googleapis.com" },
-    { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" as const },
+    { rel: "preload", href: archivoLatin, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const },
+    { rel: "preload", href: newsreaderLatin, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const },
     ...(supabaseUrl ? [{ rel: "preconnect", href: supabaseUrl, crossOrigin: "anonymous" as const }] : []),
-    {
-      rel: "stylesheet",
-      href: "https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap",
-    },
     { rel: "stylesheet", href: appCss },
     { rel: "icon", href: withBase("favicon.ico"), type: "image/x-icon" },
 ];
