@@ -40,6 +40,8 @@ function NichePage() {
 function NicheContent({ niche }: { niche: Niche }) {
   const { data: posts } = useSuspenseQuery(postsQuery({ nicheId: niche.id, limit: 12 }));
   const { data: popularTags } = useSuspenseQuery(nicheTagStatsQuery(niche.id));
+  const { data: niches } = useSuspenseQuery(nichesQuery());
+  const others = niches.filter((n) => n.id !== niche.id);
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
       <p className="text-xs font-bold uppercase tracking-widest text-primary">Assunto</p>
@@ -63,6 +65,19 @@ function NicheContent({ niche }: { niche: Niche }) {
         <SectionTitle>Artigos</SectionTitle>
         <LoadMoreList key={niche.id} initial={posts} pageSize={12} filter={{ nicheId: niche.id }} />
       </div>
+      {others.length > 0 && (
+        <section aria-labelledby="other-niches-title" className="mt-16 border-t border-border pt-8">
+          <h2 id="other-niches-title" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Explore também</h2>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {others.map((n) => (
+              <Link key={n.id} to="/nicho/$slug" params={{ slug: n.slug }} className="border bg-card p-5 hover:border-primary">
+                <h3 className="text-lg font-black">{n.name}</h3>
+                {n.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{n.description}</p>}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
