@@ -200,6 +200,9 @@ function PostPage() {
                       {children}
                     </a>
                   ),
+                // Imagens do corpo vêm em endereço absoluto do Storage: carregam só quando o leitor
+                // chega perto delas, para não pesar a abertura do artigo.
+                img: ({ src, alt }) => <img src={src} alt={alt ?? ""} loading="lazy" decoding="async" />,
               }}
             >
               {post.content}
