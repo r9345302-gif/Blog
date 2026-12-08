@@ -23,6 +23,16 @@
 - [x] Links só da área e do tema da fonte: categoria de anime não puxa mais guia de jogo (`/games/`, `/dicas/`) nem contato/sobre.
 - [x] Capa em alta definição: o robô pega a maior imagem do `srcset`, tenta o original do arquivo (sem o `-740x400`), grava JPEG de até 2048 px (qualidade 92, 4:4:4) + miniatura WebP 960 px, amplia com Lanczos quando a fonte é pequena e serve as duas versões por `srcSet`; capas antigas são refeitas uma vez com caminho novo (`-hd`), porque o Storage guarda a versão antiga por 1 ano.
 - [x] Gemini: 5 tentativas no mesmo modelo e modelo reserva (`gemini-3.5-flash-lite`) quando o 503 persiste; o pico deixou de derrubar a rodada.
-- [x] Profundidade do artigo na automação: 4 a 7 H2 em forma de pergunta, proibição de títulos genéricos, tabela para 3+ entidades, 3 a 5 links internos no corpo e link para a página do assunto; o robô passou a receber a lista de artigos publicados (antes nenhum post tinha link no corpo).
-- [x] Checagem de estrutura antes de publicar (`estrutura: poucas seções`, `sem lista nem tabela`, `poucos links internos`) registrada como aviso, sem voltar a exigir revisão.
+- [x] Profundidade do artigo na automação: 6 a 8 H2 em forma de pergunta, proibição de títulos genéricos, tabela para 3+ entidades, 3 a 5 links internos no corpo e link para a página do assunto; o robô passou a receber a lista de artigos publicados (antes nenhum post tinha link no corpo).
+- [x] Checagem de estrutura antes de publicar (`estrutura: poucas seções`, `sem lista nem tabela`, `poucos links internos`, `títulos genéricos`) registrada como aviso, sem voltar a exigir revisão.
+- [x] Um assunto por artigo: no máximo 2 fontes (a segunda só se responder à mesma pergunta do TEXTO [1]) e título de um tema só.
 - [ ] Agendamento: o GitHub entrega o cron de 15 min a cada ~6–8 h; avaliar disparo externo (cron-job.org + PAT) se precisar de pontualidade.
+
+# Fase 5 — Desempenho e limpeza
+
+- [x] Fontes hospedadas no próprio site: Archivo e Newsreader em `woff2` (variable, recortes `latin`/`latin-ext`) em `src/assets/fonts`, `@font-face` em `src/fonts.css`, `preload` das duas fontes do texto e nenhuma requisição ao Google Fonts. Render-blocking caiu de ~730 ms para ~160 ms e o FCP de 1,7 s para 1,05 s; o PageSpeed móvel chegou a 100 em duas das três páginas medidas.
+- [x] Chave do PageSpeed Insights no painel (Configurações gerais → Desempenho), com botão de teste; fica em `secret_settings.pagespeed_api_key`.
+- [x] 254 tags órfãs removidas (282 → 28); sobrou só o que está ligado a posts publicados.
+- [x] Links internos no corpo dos 6 artigos antigos: um parágrafo antes das perguntas frequentes com 3 links descritivos para artigos irmãos.
+- [ ] Capa em WebP no desktop: no celular o navegador já escolhe a miniatura WebP de 960 px (~39 KB); a versão grande que sobra é o JPEG de 2048 px usado em telas grandes.
+- [ ] Cron externo para pontualidade de 15 min (depende de token do usuário).
