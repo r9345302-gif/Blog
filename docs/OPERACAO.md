@@ -213,11 +213,11 @@ Cada capa existe em três arquivos no Storage, com o mesmo nome e sufixos difere
 | --- | --- | --- |
 | `<slug>-hd2.jpg` | até 2048 px, JPEG 4:4:4 | topo do artigo em tela grande |
 | `<slug>-hd2-thumb.webp` | 960 px | cartões grandes e celular |
-| `<slug>-hd2-mini.webp` | 240 px | cartões laterais (80–90 px) e bloco "Continue lendo" |
+| `<slug>-hd2-mini.webp` | 240 px | cartões laterais (112 px) e bloco "Continue lendo" (88 px) |
 
 Nada é ampliado: a capa é gerada no tamanho da fonte, no máximo 2048 px. Ampliar uma imagem pequena só cria borrão. A `mini` é reduzida com Lanczos e recebe nitidez leve, porque o downscale puro amolece as bordas.
 
-O cartão informa a própria largura (`box` no componente `Cover`), então o navegador escolhe o arquivo certo em vez de baixar 960 px para um quadrado de 80 px. Sem isso, a imagem pequena saía borrada: o navegador reduzia 960 px na hora de pintar.
+O cartão informa a própria largura (`box` no componente `Cover`), então o navegador escolhe o arquivo certo em vez de baixar 960 px para um quadrado de 112 px. Sem isso, a imagem pequena saía borrada: o navegador reduzia 960 px na hora de pintar. A lateral usa 112 px (o maior quadro que a `mini` de 240 px cobre sem esticar até em tela retina 2×); em telas mais densas o navegador sobe sozinho para a de 960 px.
 
 Para refazer todas as capas (por exemplo, depois de mudar a qualidade), troque `COVER_TAG` em `scripts/source-covers.ts` **e** em `src/components/blog/Cover.tsx`. A fila de capas compara o nome do arquivo com a tag atual: tudo que estiver numa tag antiga é refeito uma vez, e o banco só passa a apontar para os arquivos novos depois que eles já foram enviados.
 
