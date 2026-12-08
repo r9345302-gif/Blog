@@ -8,13 +8,20 @@ import { cn } from "@/lib/utils";
 export function Cover({ post, className, size = "md", full }: { post: Post; className?: string; size?: "sm" | "md" | "lg"; full?: boolean }) {
   const src = full ? post.cover_url : post.cover_thumb_url || post.cover_url;
   if (src) {
+    // O robô guarda duas versões: o arquivo grande (até 2048 px) e a miniatura WebP de 960 px.
+    // Com srcSet o cartão baixa só a miniatura e a tela retina do artigo pega o arquivo grande;
+    // antes o navegador recebia sempre a mesma imagem e o topo do artigo saía borrado.
+    const srcSet = post.cover_thumb_url && post.cover_url ? `${post.cover_thumb_url} 960w, ${post.cover_url} 2048w` : undefined;
+    const sizes = full ? "100vw" : "(min-width: 1024px) 420px, (min-width: 640px) 50vw, 100vw";
     return (
       <div className={cn("relative overflow-hidden bg-ink", className)}>
         <img
           src={src}
+          srcSet={srcSet}
+          sizes={srcSet ? sizes : undefined}
           alt={post.cover_alt?.trim() || post.title}
-          width={full ? 1600 : 800}
-          height={full ? 686 : 450}
+          width={full ? 2048 : 960}
+          height={full ? 878 : 540}
           loading={full ? "eager" : "lazy"}
           fetchPriority={full ? "high" : "auto"}
           decoding={full ? "sync" : "async"}
