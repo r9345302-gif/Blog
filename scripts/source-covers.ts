@@ -4,12 +4,12 @@
  *
  * Por que existe: o leitor quer ver no artigo a mesma imagem que viu no site de origem. Em vez de
  * apontar para o arquivo do outro blog (hotlink, que quebra e não é nosso), a imagem é baixada,
- * reduzida (JPEG até 1600 px + miniatura WebP 480 px) e enviada para o Storage público "post-images".
- * O crédito com o domínio de origem aparece abaixo da capa.
+ * reduzida (JPEG até 2048 px + miniatura WebP 960 px + miniatura pequena WebP 240 px) e enviada
+ * para o Storage público "post-images". O crédito com o domínio de origem aparece abaixo da capa.
  *
  * Resolução: o corpo das páginas costuma trazer a miniatura (-740x400); aqui o robô tenta o arquivo
- * original (sem o sufixo de tamanho) e fica com a maior versão que baixar. Fonte pequena é ampliada
- * com Lanczos + leve nitidez, porque o topo do artigo é largo e a imagem esticada ficava borrada.
+ * original (sem o sufixo de tamanho) e fica com a maior versão que baixar. Nada é ampliado: esticar
+ * uma fonte pequena só deixa a imagem borrada, e a capa nunca precisa passar do tamanho da fonte.
  *
  * Limite de uso: até 3 capas por rodada e nunca insiste no mesmo artigo depois de uma falha nas
  * últimas 24 h (usa a tabela pipeline_runs, passo "photo"). Sem imagem na fonte, o artigo segue
@@ -21,9 +21,11 @@ const BUCKET = "post-images";
 const UA = "PautaBot/1.0 (+capa do artigo a partir da fonte citada; respeita robots.txt)";
 const MAX_BYTES = 8_000_000;
 const MAX_COVER_WIDTH = 2048;
-const MIN_COVER_WIDTH = 1280;
+const THUMB_WIDTH = 960;
+/** Miniatura dos cartões pequenos (80–90 px): em tela retina sai nítida e pesa poucos KB. */
+const MINI_WIDTH = 240;
 /** Versão do arquivo: muda quando muda a qualidade/processamento (o caminho no Storage é imutável por 1 ano). */
-const COVER_TAG = "hd";
+export const COVER_TAG = "hd2";
 
 interface Img {
   data: Buffer;
@@ -32,27 +34,51 @@ interface Img {
 }
 
 /**
- * Prepara a capa em alta definição: JPEG de até 2048 px com amostragem de cor completa (4:4:4,
- * que preserva os vermelhos do Sharingan e evita borrão nas bordas) e miniatura WebP de 960 px
- * para os cartões em tela retina. Fonte menor que 1280 px é ampliada com Lanczos + nitidez leve.
+ * Prepara as três versões da mesma imagem:
+ * - `full`: JPEG de até 2048 px, 4:4:4 (preserva os vermelhos do Sharingan e evita borrão nas bordas);
+ *   nunca é ampliado — esticar uma fonte de 800 px para 2048 só inventa borrão;
+ * - `thumb`: WebP de 960 px para os cartões grandes e o celular;
+ * - `mini`: WebP de 240 px para os cartões pequenos (80–90 px). Antes esses cartões baixavam a versão
+ *   de 960 px e o navegador reduzia na hora de pintar; com o arquivo no tamanho certo, com nitidez
+ *   leve (o downscale puro amolece as bordas), o quadradinho fica limpo e pesa ~8 KB.
  * Sem o "sharp", envia o original.
  */
-async function optimize(src: Buffer, mime: string): Promise<{ full: Img; thumb: Img | null }> {
+async function optimize(src: Buffer, mime: string): Promise<{ full: Img; thumb: Img | null; mini: Img | null }> {
   try {
     const sharp = (await import("sharp")).default;
     const meta = await sharp(src).metadata();
     const width = meta.width ?? 0;
-    const cover = sharp(src).rotate();
-    if (width > 0 && width < MIN_COVER_WIDTH) cover.resize({ width: MIN_COVER_WIDTH, kernel: "lanczos3" }).sharpen({ sigma: 0.7 });
-    else cover.resize({ width: Math.min(width || MAX_COVER_WIDTH, MAX_COVER_WIDTH), withoutEnlargement: true });
-    const full = await cover.jpeg({ quality: 92, chromaSubsampling: "4:4:4", progressive: true, mozjpeg: true }).toBuffer();
-    const thumb = await sharp(src).rotate().resize({ width: 960, kernel: "lanczos3" }).webp({ quality: 86, effort: 4 }).toBuffer();
-    return { full: { data: full, type: "image/jpeg", ext: "jpg" }, thumb: { data: thumb, type: "image/webp", ext: "webp" } };
+    const full = await sharp(src)
+      .rotate()
+      .resize({ width: Math.min(width || MAX_COVER_WIDTH, MAX_COVER_WIDTH), withoutEnlargement: true, kernel: "lanczos3" })
+      .jpeg({ quality: 92, chromaSubsampling: "4:4:4", progressive: true, mozjpeg: true })
+      .toBuffer();
+    const thumb = await sharp(src)
+      .rotate()
+      .resize({ width: THUMB_WIDTH, withoutEnlargement: true, kernel: "lanczos3" })
+      .webp({ quality: 88, effort: 5 })
+      .toBuffer();
+    const mini = await sharp(src)
+      .rotate()
+      .resize({ width: MINI_WIDTH, withoutEnlargement: true, kernel: "lanczos3" })
+      .sharpen({ sigma: 0.6 })
+      .webp({ quality: 84, effort: 5 })
+      .toBuffer();
+    return {
+      full: { data: full, type: "image/jpeg", ext: "jpg" },
+      thumb: { data: thumb, type: "image/webp", ext: "webp" },
+      mini: { data: mini, type: "image/webp", ext: "webp" },
+    };
   } catch (e) {
     console.warn(`  (sharp indisponível; enviando a imagem original: ${e instanceof Error ? e.message : e})`);
     const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
-    return { full: { data: src, type: mime, ext }, thumb: null };
+    return { full: { data: src, type: mime, ext }, thumb: null, mini: null };
   }
+}
+
+/** Endereço da miniatura pequena a partir da miniatura normal (mesmo nome, sufixo `-mini`). */
+export function miniCoverPath(path: string): string {
+  return path.replace(/-thumb\.webp$/, "-mini.webp");
 }
 
 async function upload(db: DB, path: string, img: Img): Promise<string> {
@@ -120,38 +146,22 @@ export interface SourceCoverOptions {
   hasTime: () => boolean;
 }
 
-/** Coloca a imagem da fonte nos artigos reescritos que ainda estão sem capa. Devolve quantas fez. */
+/** Coloca a imagem da fonte nos artigos reescritos. Devolve quantos foram atendidos. */
 export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
-  const select = "id,niche_id,title,slug,source_urls,cover_url,niche:niches(image_source)";
-  const { data: semCapa } = await o.db
+  const select = "id,niche_id,title,slug,source_urls,cover_url,cover_thumb_url,niche:niches(image_source)";
+  const { data: todos } = await o.db
     .from("posts")
     .select(select)
     .in("status", ["published", "pending"])
-    .eq("cover_url", "")
     .order("created_at", { ascending: false })
-    .limit(40);
+    .limit(60);
 
-  // Capas antigas feitas em resolução baixa (antes da troca para o original + 1600 px) são refeitas
-  // uma única vez: o arquivo no Storage é substituído e o passo fica registrado como "alta resolução".
-  const { data: antigas } = await o.db
-    .from("posts")
-    .select(select)
-    .in("status", ["published", "pending"])
-    .like("cover_credit", "Imagem:%")
-    .order("created_at", { ascending: false })
-    .limit(40);
-  const { data: jaFeitas } = await o.db
-    .from("pipeline_runs")
-    .select("message")
-    .eq("step", "photo")
-    .eq("status", "ok")
-    .like("message", "%capa em alta definição%")
-    .order("created_at", { ascending: false })
-    .limit(500);
-  const resolvidas = new Set(
-    (jaFeitas ?? []).map((r: { message?: string }) => /post ([0-9a-f-]{36})/i.exec(String(r.message ?? ""))?.[1]).filter(Boolean),
+  // A fila é "sem capa" + "capa de uma versão anterior do arquivo". A comparação é pelo nome no
+  // Storage: subir COVER_TAG refaz todas as capas uma única vez (as atuais, inclusive), sem
+  // depender de um marcador em pipeline_runs que ficaria dessincronizado.
+  const fila = (todos ?? []).filter(
+    (p: { cover_url?: string; cover_thumb_url?: string }) => !p.cover_url || !String(p.cover_thumb_url ?? "").includes(`-${COVER_TAG}-thumb`),
   );
-  const fila = [...(semCapa ?? []), ...(antigas ?? []).filter((p: { id: string }) => !resolvidas.has(p.id))];
 
   const since24h = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
   let done = 0;
@@ -192,17 +202,18 @@ export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
     try {
       const img = await bestDownload(imageUrl);
       if (!img) throw new Error(`imagem da fonte não pôde ser baixada (${new URL(imageUrl).hostname})`);
-      const { full, thumb } = await optimize(img.data, img.mime);
-      // O caminho carrega a versão (hd) e muda quando a qualidade muda: o mesmo endereço continua
+      const { full, thumb, mini } = await optimize(img.data, img.mime);
+      // O caminho carrega a versão (hd2) e muda quando a qualidade muda: o mesmo endereço continua
       // cacheado por um ano no navegador/CDN, e o leitor veria a imagem antiga, comprimida.
       const coverUrl = await upload(o.db, `sources/${p.slug}-${COVER_TAG}.${full.ext}`, full);
       const thumbUrl = thumb ? await upload(o.db, `sources/${p.slug}-${COVER_TAG}-thumb.${thumb.ext}`, thumb) : "";
+      if (thumb && mini) await upload(o.db, miniCoverPath(`sources/${p.slug}-${COVER_TAG}-thumb.webp`), mini);
       const host = new URL(imageUrl).hostname.replace(/^www\./, "");
       await o.db
         .from("posts")
         .update({ cover_url: coverUrl, cover_thumb_url: thumbUrl, cover_alt: String(p.title).slice(0, 200), cover_credit: `Imagem: ${host}`.slice(0, 200) })
         .eq("id", p.id);
-      const label = trocando ? `capa em alta definição (${img.width || "?"} px) de ${host}` : `capa da fonte ${host}`;
+      const label = trocando ? `capa refeita em ${img.width || "?"} px (${host})` : `capa da fonte ${host}`;
       await o.db.from("pipeline_runs").insert({ niche_id: p.niche_id, step: "photo", status: "ok", message: `post ${p.id}: ${label}`, source: "robot" });
       console.log(`  🖼️ ${label}: ${p.title}`);
       done++;
