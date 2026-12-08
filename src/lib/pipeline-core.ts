@@ -243,6 +243,8 @@ interface Block {
   type: string;
   text?: string;
   items?: string[];
+  /** Tabela: a primeira linha é o cabeçalho. */
+  rows?: string[][];
 }
 interface RawDraft {
   title: string;
@@ -255,15 +257,32 @@ const blocksSchema = {
   items: {
     type: "object",
     properties: {
-      type: { type: "string", enum: ["h2", "h3", "p", "ul", "ol", "quote"] },
+      type: { type: "string", enum: ["h2", "h3", "p", "ul", "ol", "quote", "table"] },
       text: { type: "string" },
       items: { type: "array", items: { type: "string" } },
+      rows: { type: "array", items: { type: "array", items: { type: "string" } } },
     },
     required: ["type"],
   },
 };
 
 const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
+
+/**
+ * Profundidade e estrutura do artigo. Não bloqueia a publicação (a revisão é decisão do nicho),
+ * mas vira aviso no histórico: sem isso, um texto "comprido" e raso passava despercebido.
+ */
+export function depthIssues(md: string): string[] {
+  const h2 = (md.match(/^## /gm) ?? []).length;
+  const hasList = /^(?:[-*] |\d+\. )/m.test(md);
+  const hasTable = /^\|.*\|\s*$/m.test(md);
+  const links = (md.match(/\]\(\/post\//g) ?? []).length;
+  const out: string[] = [];
+  if (h2 < 4) out.push(`poucas seções (${h2} H2)`);
+  if (!hasList && !hasTable) out.push("sem lista nem tabela");
+  if (links < 3) out.push(`poucos links internos (${links})`);
+  return out;
+}
 
 /** Monta o Markdown final a partir dos blocos (quebras de linha garantidas por nós, não pelo modelo). */
 export function blocksToMarkdown(blocks: Block[]): string {
@@ -279,6 +298,16 @@ export function blocksToMarkdown(blocks: Block[]): string {
       if (items.length) out.push(items.map((it, i) => (b.type === "ol" ? `${i + 1}. ` : "- ") + it).join("\n"));
     } else if (b.type === "quote") {
       if (text) out.push(`> ${text}`);
+    } else if (b.type === "table") {
+      const rows = (b.rows ?? []).map((r) => (r ?? []).map((cell) => clean(cell))).filter((r) => r.some(Boolean));
+      if (rows.length >= 2) {
+        const cols = Math.max(...rows.map((r) => r.length));
+        const esc = (s: string) => s.replace(/\|/g, "\\|");
+        const pad = (r: string[]) => [...r, ...Array(cols - r.length).fill("")].map(esc).join(" | ");
+        out.push([`| ${pad(rows[0]!)} |`, `| ${Array(cols).fill("---").join(" | ")} |`, ...rows.slice(1).map((r) => `| ${pad(r)} |`)].join("\n"));
+      } else if (rows.length === 1) {
+        if (rows[0]!.length) out.push(rows[0]!.map((x) => `- ${x}`).join("\n"));
+      }
     } else if (text) {
       out.push(text);
     }
@@ -349,8 +378,10 @@ Regras:
 - O artigo é uma lista de BLOCOS no campo "blocks", na ordem de leitura. Cada bloco tem "type": "h2" (seção), "h3" (subseção), "p" (parágrafo, em "text"), "ul" ou "ol" (lista, em "items") ou "quote" (citação, em "text"). NÃO inclua o título (H1) nos blocos.
 - Em "text" e em "items" use só formatação em linha de Markdown (**negrito**, *itálico*, [texto](/post/slug)); nunca use # nem quebras de linha dentro de um bloco.
 - Parágrafos curtos (2 a 4 frases), exemplos concretos, dados apenas quando forem amplamente conhecidos (não invente estatísticas nem fontes).
-- Subtítulos (h2) com variações naturais da palavra-chave principal.
-- Inclua de 1 a 3 links internos naturais no formato [texto](/post/slug), usando SOMENTE os artigos da lista abaixo e apenas quando fizer sentido.
+- Use de 4 a 7 seções h2. Cada subtítulo deve parecer uma pergunta ou afirmação específica que alguém pesquisaria (ex.: "Em qual episódio...", "Quem é mais forte...", "Vale a pena assistir..."). Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
+- Inclua pelo menos uma lista OU uma tabela. Quando comparar 3 ou mais personagens, jutsus, arcos ou obras, use uma tabela (bloco com "type": "table" e "rows"; a primeira linha é o cabeçalho).
+- Inclua de 3 a 5 links internos distribuídos ao longo do texto (não só no fim), no formato [texto](/post/slug), usando SOMENTE os artigos da lista abaixo; a âncora deve descrever o destino, nunca "clique aqui".
+- No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}).
 - "excerpt": 1 a 2 frases instigantes (até 200 caracteres).
 
 Artigos existentes (para links internos):
@@ -436,7 +467,11 @@ ${draft.content.slice(0, 3500)}`;
   const tooShort = finalWords < min * 0.8;
   const incomplete = finalWords < min * 0.4;
   const needsReview = c.niche.require_review || !!c.niche.sensitive || incomplete;
-  const avisos = [tooShort ? `texto curto (${finalWords} de ${min} palavras)` : "", extra.reviewReason ?? ""].filter(Boolean).join("; ");
+  const avisos = [
+    tooShort ? `texto curto (${finalWords} de ${min} palavras)` : "",
+    extra.reviewReason ?? "",
+    ...depthIssues(content).map((x) => `estrutura: ${x}`),
+  ].filter(Boolean).join("; ");
   const status = needsReview ? "pending" : "published";
   const post = must<{ id: string }>(
     await c.db
@@ -625,7 +660,13 @@ export function inventedNumbers(written: string, originals: string[]): string[] 
   return [...new Set(nums(written))].filter((x) => !known.has(x) && !(Number(x.replace(",", ".")) <= 10));
 }
 
-export function sourcePrompt(c: Ctx, items: SourceItem[], structure: string, feedback = "") {
+export function sourcePrompt(
+  c: Ctx,
+  items: SourceItem[],
+  structure: string,
+  feedback = "",
+  existing: { title: string; slug: string }[] = [],
+) {
   return `${context(c)}
 
 Você é jornalista de SEO e redator profissional sênior. Receberá de 1 a ${items.length} textos de referência coletados da web.
@@ -641,11 +682,18 @@ Diretrizes estritas:
 3. Se os textos discordarem, apresente as duas versões; nunca resolva a diferença inventando.
 4. Mude completamente a estrutura dos parágrafos, o tom de voz, a introdução e a conclusão. Reescreva de memória: leia os textos, feche-os e escreva com suas próprias palavras, como se explicasse o assunto a um amigo. Nenhuma sequência de 4 palavras seguidas pode ser igual ao original. Não reaproveite frases de transição, comparações nem o ritmo das frases originais. Se o material for curto, aprofunde com análise, contexto e explicações do próprio tema — nunca encha o texto repetindo o original.
 5. Crie um título novo e chamativo, diferente dos originais. O título (e o H1 do site) precisa nomear o personagem ou o tema central do TEXTO [1], para que a capa mostre exatamente quem o artigo discute.
-6. O artigo é uma lista de BLOCOS em "blocks" ("h2", "h3", "p" em "text", "ul"/"ol" em "items", "quote" em "text"); sem o título (H1); só Markdown em linha; sem quebras de linha dentro de um bloco.
+6. O artigo é uma lista de BLOCOS em "blocks" ("h2", "h3", "p" em "text", "ul"/"ol" em "items", "quote" em "text", "table" em "rows" com a primeira linha de cabeçalho); sem o título (H1); só Markdown em linha; sem quebras de linha dentro de um bloco.
 7. "excerpt": 1 a 2 frases (até 200 caracteres).
 8. "photo_keyword": 1 a 3 palavras em INGLÊS para buscar uma foto genérica do tema.
 9. "cover_description": descrição em INGLÊS (até 60 palavras) de uma capa NOVA inspirada no tema${items.some((i) => i.image_alt) ? " e na descrição da imagem original" : ""}; sem texto, logotipos, marcas ou pessoas reais.
-10. "related_topics": até 5 temas relacionados citados nos textos, para artigos futuros.${feedback}
+10. "related_topics": até 5 temas relacionados citados nos textos, para artigos futuros.
+11. Use de 4 a 7 seções h2. Cada subtítulo deve parecer uma pergunta ou afirmação específica que alguém pesquisaria (ex.: "Em qual episódio...", "Quem é mais forte...", "Vale a pena assistir..."). Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
+12. Inclua pelo menos uma lista OU uma tabela. Quando comparar 3 ou mais personagens, jutsus, arcos ou obras, use uma tabela.
+13. Inclua de 3 a 5 links internos distribuídos ao longo do texto (não só no fim), no formato [texto](/post/slug), usando SOMENTE os artigos listados abaixo; a âncora descreve o destino, nunca "clique aqui". Nunca invente slug.
+14. No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}).${feedback}
+
+Artigos já publicados neste blog (para os links internos):
+${existing.map((r) => `- ${r.title} → /post/${r.slug}`).join("\n") || "(nenhum ainda)"}
 
 ${items
   .map((it, i) => `===== TEXTO [${i + 1}] — ${it.title}${it.image_alt ? `\n(Imagem original: ${it.image_alt})` : ""}\n${it.text.slice(0, 12000)}`)
@@ -679,8 +727,12 @@ export async function runFromSources(c: Ctx) {
   const items = await c.fetchSources(c);
   if (!items.length) throw new NothingNewError("Nenhuma página nova nas fontes deste nicho.");
   const structure = c.niche.post_structure?.trim() || c.settings.post_structure;
+  // Links internos: o robô precisa saber o que já existe para citar artigos irmãos no corpo do texto.
+  const existing = must<{ title: string; slug: string }[]>(
+    await c.db.from("posts").select("title,slug").eq("status", "published").order("published_at", { ascending: false }).limit(20),
+  );
   const ask = async (feedback = "") => {
-    const r = await callGemini<SourceDraft>(c.gemini, sourcePrompt(c, items, structure, feedback), sourceSchema);
+    const r = await callGemini<SourceDraft>(c.gemini, sourcePrompt(c, items, structure, feedback, existing), sourceSchema);
     const content = blocksToMarkdown(r.blocks ?? []);
     if (!content) throw new TransientError("O Gemini não devolveu o texto do artigo.");
     const idx = [...new Set((r.used_sources ?? []).map((n) => n - 1).filter((n) => n >= 0 && n < items.length))];
