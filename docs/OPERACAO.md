@@ -159,15 +159,15 @@ A estrutura padrão fica em **Configurações gerais → Estrutura padrão de to
 3. seções em forma de pergunta, respondidas na primeira frase;
 4. um bloco de comparação (tabela ou antes/depois);
 5. uma citação com a frase mais forte;
-6. "O que ninguém te conta" (erro comum ou mito);
+6. erro comum ou mito, com título específico do assunto (nada de "O que ninguém te conta");
 7. passo a passo ou checklist;
 8. perguntas frequentes;
-9. fechamento que amarra o fio da abertura, linka um artigo interno e abre os comentários.
+9. fechamento que amarra o fio da abertura, linka um artigo interno e abre os comentários — **sem** título "Conclusão", "Considerações finais" ou "Próximos passos".
 
-Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cada 200-300 palavras e números apenas quando estiverem nas fontes.
+Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cada 200-300 palavras e números apenas quando estiverem nas fontes. A conta fecha em **6 a 8 seções `h2`** no total; o modelo antigo somava 9 e misturava títulos vagos com os novos.
 
 **Checagens automáticas de estrutura (viram aviso no log, não bloqueiam quando a revisão está desligada):**
-- de **4 a 7 seções `h2`**, com subtítulo em forma de pergunta ou afirmação que alguém pesquisaria ("Em qual episódio…", "Quem é mais forte…"); títulos genéricos como "Introdução", "Conclusão" e "Saiba mais" são proibidos;
+- no mínimo **4 seções `h2`**, com subtítulo em forma de pergunta ou afirmação que alguém pesquisaria ("Em qual episódio…", "Quem é mais forte…"); títulos genéricos como "Introdução", "Conclusão" e "Saiba mais" são proibidos e a estrutura pede de 6 a 8;
 - **pelo menos uma lista ou tabela**; comparações com 3 ou mais personagens/jutsus/arcos exigem tabela (bloco `table`, primeira linha é o cabeçalho);
 - **3 a 5 links internos** distribuídos no corpo, mais um link para a página do assunto (`/nicho/<slug>`) no último bloco. Antes o robô não recebia a lista de artigos publicados e nenhum post tinha link no corpo.
 - Regras que falharem aparecem no histórico como `estrutura: poucas seções`, `estrutura: sem lista nem tabela` ou `estrutura: poucos links internos`.
