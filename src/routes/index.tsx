@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { nichesQuery, postsQuery, settingsQuery } from "@/lib/api";
+import { groupNiches, navLabel } from "@/lib/niche-groups";
 import { FeaturedTile, ListCard, SectionTitle, SideCard } from "@/components/blog/PostCards";
 import { LoadMoreList } from "@/components/blog/LoadMoreList";
 import type { Niche, Post } from "@/lib/types";
@@ -107,11 +108,13 @@ function Latest({ title, sidebarTitle, posts }: { title: string; sidebarTitle: s
 }
 
 function NicheRows({ niches, posts }: { niches: Niche[]; posts: Post[] }) {
+  // Oito assuntos não cabem como oito blocos na home: mostra até quatro que já têm artigo
+  // e fecha com o índice completo, agrupado.
+  const withPosts = niches.filter((n) => posts.some((p) => p.niche_id === n.id)).slice(0, 4);
   return (
     <>
-      {niches.map((n) => {
+      {withPosts.map((n) => {
         const list = posts.filter((p) => p.niche_id === n.id).slice(0, 3);
-        if (!list.length) return null;
         return (
           <section key={n.id} className="mt-16">
             <div className="flex items-end justify-between">
@@ -132,6 +135,41 @@ function NicheRows({ niches, posts }: { niches: Niche[]; posts: Post[] }) {
           </section>
         );
       })}
+      <AllSubjects niches={niches} />
     </>
+  );
+}
+
+/** Índice dos oito assuntos, na ordem dos grupos — inclusive os que ainda não têm artigo. */
+function AllSubjects({ niches }: { niches: Niche[] }) {
+  return (
+    <section aria-labelledby="all-subjects-title" className="mt-16 border-t border-border pt-8">
+      <h2 id="all-subjects-title" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+        Todos os assuntos
+      </h2>
+      <div className="mt-4 grid gap-8 md:grid-cols-3">
+        {groupNiches(niches).map((g) => (
+          <div key={g.label}>
+            <h3 className="text-[11px] font-bold uppercase tracking-widest text-primary">{g.label}</h3>
+            <ul className="mt-2">
+              {g.niches.map((n) => (
+                <li key={n.id}>
+                  <Link
+                    to="/nicho/$slug"
+                    params={{ slug: n.slug }}
+                    className="group flex items-baseline justify-between gap-3 border-b border-border/60 py-2 text-sm font-semibold hover:text-primary"
+                  >
+                    <span>{navLabel(n)}</span>
+                    <span aria-hidden className="text-muted-foreground group-hover:text-primary">
+                      →
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

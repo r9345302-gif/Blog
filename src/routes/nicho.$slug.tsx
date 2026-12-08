@@ -1,6 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { nichesQuery, nicheTagStatsQuery, postsQuery } from "@/lib/api";
+import { groupNiches, navLabel } from "@/lib/niche-groups";
 import type { Niche } from "@/lib/types";
 import { SectionTitle } from "@/components/blog/PostCards";
 import { LoadMoreList } from "@/components/blog/LoadMoreList";
@@ -68,12 +69,27 @@ function NicheContent({ niche }: { niche: Niche }) {
       {others.length > 0 && (
         <section aria-labelledby="other-niches-title" className="mt-16 border-t border-border pt-8">
           <h2 id="other-niches-title" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Explore também</h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            {others.map((n) => (
-              <Link key={n.id} to="/nicho/$slug" params={{ slug: n.slug }} className="border bg-card p-5 hover:border-primary">
-                <h3 className="text-lg font-black">{n.name}</h3>
-                {n.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{n.description}</p>}
-              </Link>
+          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {groupNiches(others).map((g) => (
+              <div key={g.label}>
+                <h3 className="text-[11px] font-bold uppercase tracking-widest text-primary">{g.label}</h3>
+                <ul className="mt-2">
+                  {g.niches.map((n) => (
+                    <li key={n.id}>
+                      <Link
+                        to="/nicho/$slug"
+                        params={{ slug: n.slug }}
+                        className="group flex items-baseline justify-between gap-3 border-b border-border/60 py-2 text-sm font-semibold hover:text-primary"
+                      >
+                        <span>{navLabel(n)}</span>
+                        <span aria-hidden className="text-muted-foreground group-hover:text-primary">
+                          →
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </div>
         </section>
