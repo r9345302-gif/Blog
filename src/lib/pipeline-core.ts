@@ -674,7 +674,7 @@ export function sourcePrompt(
   return `${context(c)}
 
 Você é jornalista de SEO e redator profissional sênior. Receberá de 1 a ${items.length} textos de referência coletados da web.
-Primeiro escolha quais tratam do MESMO assunto do TEXTO [1] (que é sempre obrigatório) e informe os números deles em "used_sources". O TEXTO [1] é o principal: o título, o personagem e a imagem de capa vêm dele. Se um texto mudar de assunto (outro personagem, outra história, outra obra), deixe-o de fora.
+O TEXTO [1] manda: o assunto, o ângulo, o título, o personagem e a imagem de capa vêm dele. Informe em "used_sources" o número do TEXTO [1] e, no máximo, de mais um texto — e só se ele responder à MESMA pergunta do TEXTO [1] (mesmo personagem, mesmo episódio/arco, mesmo golpe). Assunto vizinho não serve: "ordem dos filmes" e "segredos do Sharingan" são dois artigos diferentes. Na dúvida, use apenas o TEXTO [1] e escreva o artigo só com ele. Um artigo com dois assuntos no título é pior que um artigo de uma fonte só.
 Depois escreva um artigo NOVO, 100% original, em ${c.settings.language}, com no mínimo ${c.niche.min_words} palavras, assinado por ${c.niche.author_name}.
 
 Estrutura obrigatória:
@@ -685,13 +685,13 @@ Diretrizes estritas:
 2. Proibido inventar dados. Números, estatísticas, preços, datas e nomes próprios DEVEM ser mantidos exatamente iguais aos do texto original. Altere apenas a estrutura textual ao redor deles. Não acrescente números, estudos ou citações que não estejam nos textos.
 3. Se os textos discordarem, apresente as duas versões; nunca resolva a diferença inventando.
 4. Mude completamente a estrutura dos parágrafos, o tom de voz, a introdução e a conclusão. Reescreva de memória: leia os textos, feche-os e escreva com suas próprias palavras, como se explicasse o assunto a um amigo. Nenhuma sequência de 4 palavras seguidas pode ser igual ao original. Não reaproveite frases de transição, comparações nem o ritmo das frases originais. Se o material for curto, aprofunde com análise, contexto e explicações do próprio tema — nunca encha o texto repetindo o original.
-5. Crie um título novo e chamativo, diferente dos originais. O título (e o H1 do site) precisa nomear o personagem ou o tema central do TEXTO [1], para que a capa mostre exatamente quem o artigo discute.
+5. Crie um título novo e chamativo, diferente dos originais. O título (e o H1 do site) precisa nomear o personagem ou o tema central do TEXTO [1], para que a capa mostre exatamente quem o artigo discute. Um assunto por título: não junte dois temas com "e" só para caber mais fonte.
 6. O artigo é uma lista de BLOCOS em "blocks" ("h2", "h3", "p" em "text", "ul"/"ol" em "items", "quote" em "text", "table" em "rows" com a primeira linha de cabeçalho); sem o título (H1); só Markdown em linha; sem quebras de linha dentro de um bloco.
 7. "excerpt": 1 a 2 frases (até 200 caracteres).
 8. "photo_keyword": 1 a 3 palavras em INGLÊS para buscar uma foto genérica do tema.
 9. "cover_description": descrição em INGLÊS (até 60 palavras) de uma capa NOVA inspirada no tema${items.some((i) => i.image_alt) ? " e na descrição da imagem original" : ""}; sem texto, logotipos, marcas ou pessoas reais.
 10. "related_topics": até 5 temas relacionados citados nos textos, para artigos futuros.
-11. Use de 4 a 7 seções h2. Cada subtítulo deve parecer uma pergunta ou afirmação específica que alguém pesquisaria (ex.: "Em qual episódio...", "Quem é mais forte...", "Vale a pena assistir..."). Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
+11. Use de 6 a 8 seções h2 no total (a estrutura acima já soma as fixas). Cada subtítulo deve parecer uma pergunta ou afirmação específica que alguém pesquisaria (ex.: "Em qual episódio...", "Quem é mais forte...", "Vale a pena assistir..."). Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
 12. Inclua pelo menos uma lista OU uma tabela. Quando comparar 3 ou mais personagens, jutsus, arcos ou obras, use uma tabela.
 13. Inclua de 3 a 5 links internos distribuídos ao longo do texto (não só no fim), no formato [texto](/post/slug), usando SOMENTE os artigos listados abaixo; a âncora descreve o destino, nunca "clique aqui". Nunca invente slug.
 14. No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}).${feedback}
@@ -739,7 +739,9 @@ export async function runFromSources(c: Ctx) {
     const r = await callGemini<SourceDraft>(c.gemini, sourcePrompt(c, items, structure, feedback, existing), sourceSchema);
     const content = blocksToMarkdown(r.blocks ?? []);
     if (!content) throw new TransientError("O Gemini não devolveu o texto do artigo.");
-    const idx = [...new Set((r.used_sources ?? []).map((n) => n - 1).filter((n) => n >= 0 && n < items.length))];
+    // No máximo duas fontes: o texto 1 manda, e a segunda só entra se for o mesmo assunto. Com três,
+    // o modelo juntava dois temas no título ("ordem dos filmes" + "segredos do Sharingan").
+    const idx = [...new Set((r.used_sources ?? []).map((n) => n - 1).filter((n) => n >= 0 && n < items.length))].slice(0, 2);
     const used = (idx.length ? idx : [0]).map((i) => items[i]).filter((x): x is SourceItem => !!x);
     return { r, content, used, copied: copiedPhrases(content, used.map((u) => u.text)) };
   };
