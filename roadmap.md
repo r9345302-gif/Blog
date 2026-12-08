@@ -23,4 +23,6 @@
 - [x] Links só da área e do tema da fonte: categoria de anime não puxa mais guia de jogo (`/games/`, `/dicas/`) nem contato/sobre.
 - [x] Capa em alta definição: o robô pega a maior imagem do `srcset`, tenta o original do arquivo (sem o `-740x400`), grava JPEG de até 2048 px (qualidade 92, 4:4:4) + miniatura WebP 960 px, amplia com Lanczos quando a fonte é pequena e serve as duas versões por `srcSet`; capas antigas são refeitas uma vez com caminho novo (`-hd`), porque o Storage guarda a versão antiga por 1 ano.
 - [x] Gemini: 5 tentativas no mesmo modelo e modelo reserva (`gemini-3.5-flash-lite`) quando o 503 persiste; o pico deixou de derrubar a rodada.
+- [x] Profundidade do artigo na automação: 4 a 7 H2 em forma de pergunta, proibição de títulos genéricos, tabela para 3+ entidades, 3 a 5 links internos no corpo e link para a página do assunto; o robô passou a receber a lista de artigos publicados (antes nenhum post tinha link no corpo).
+- [x] Checagem de estrutura antes de publicar (`estrutura: poucas seções`, `sem lista nem tabela`, `poucos links internos`) registrada como aviso, sem voltar a exigir revisão.
 - [ ] Agendamento: o GitHub entrega o cron de 15 min a cada ~6–8 h; avaliar disparo externo (cron-job.org + PAT) se precisar de pontualidade.
