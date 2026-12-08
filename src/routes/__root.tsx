@@ -67,9 +67,14 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+// Abrir a conexão com o Storage antes de o HTML terminar de carregar economiza DNS/TLS na capa
+// (a imagem grande do topo do artigo é o LCP da página).
+const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
+
 const rootLinks = [
     { rel: "preconnect", href: "https://fonts.googleapis.com" },
     { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" as const },
+    ...(supabaseUrl ? [{ rel: "preconnect", href: supabaseUrl, crossOrigin: "anonymous" as const }] : []),
     {
       rel: "stylesheet",
       href: "https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap",

@@ -36,6 +36,7 @@ export const Route = createFileRoute("/post/$slug")({
       published: post.published_at,
       modified: post.updated_at ?? post.published_at,
       image: post.cover_url || "",
+      image2: post.cover_thumb_url || "",
       site,
       tags: (post.tags ?? []).map((t) => t.name),
       imageAlt: post.cover_alt?.trim() || post.title,
@@ -105,7 +106,21 @@ export const Route = createFileRoute("/post/$slug")({
         { property: "article:published_time", content: d.published ?? "" },
         ...(updated && d.modified ? [{ property: "article:modified_time", content: d.modified }] : []),
       ],
-      links: seo.links,
+      links: [
+        ...seo.links,
+        // A capa é o LCP desta página: começar o download antes do resto evita os ~3 s de espera.
+        ...(image
+          ? [
+              {
+                rel: "preload",
+                as: "image",
+                href: image,
+                ...(d.image2 ? { imageSrcSet: `${d.image2} 960w, ${image} 2048w`, imageSizes: "100vw" } : {}),
+                fetchPriority: "high" as const,
+              },
+            ]
+          : []),
+      ],
       scripts: [
         { type: "application/ld+json", children: JSON.stringify(jsonLd) },
         { type: "application/ld+json", children: JSON.stringify(breadcrumbLd) },
