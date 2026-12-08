@@ -80,7 +80,13 @@ const rootLinks = [
     { rel: "preload", href: newsreaderLatin, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const },
     ...(supabaseUrl ? [{ rel: "preconnect", href: supabaseUrl, crossOrigin: "anonymous" as const }] : []),
     { rel: "stylesheet", href: appCss },
-    { rel: "icon", href: withBase("favicon.ico"), type: "image/x-icon" },
+    // Marca do site na aba: o .ico cobre navegador antigo, o PNG de 32 px fica nítido na aba
+    // retina, o 192/512 serve para atalho e o apple-touch para a tela inicial do iPhone.
+    { rel: "icon", href: withBase("favicon.ico"), type: "image/x-icon", sizes: "any" },
+    { rel: "icon", href: withBase("icon-32.png"), type: "image/png", sizes: "32x32" },
+    { rel: "icon", href: withBase("icon-192.png"), type: "image/png", sizes: "192x192" },
+    { rel: "apple-touch-icon", href: withBase("apple-touch-icon.png"), sizes: "180x180" },
+    { rel: "manifest", href: withBase("site.webmanifest") },
 ];
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -100,6 +106,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { property: "og:type", content: "website" },
         ...(site ? [{ property: "og:site_name", content: site.name }] : []),
         { name: "twitter:card", content: "summary" },
+        // Cor da marca na barra do celular/desktop e do tema do navegador.
+        { name: "theme-color", content: "#d9480f" },
       ],
       links: rootLinks,
     };
