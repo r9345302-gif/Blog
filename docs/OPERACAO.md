@@ -164,7 +164,13 @@ A estrutura padrão fica em **Configurações gerais → Estrutura padrão de to
 8. perguntas frequentes;
 9. fechamento que amarra o fio da abertura, linka um artigo interno e abre os comentários.
 
-Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cada 200–300 palavras e números apenas quando estiverem nas fontes.
+Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cada 200-300 palavras e números apenas quando estiverem nas fontes.
+
+**Checagens automáticas de estrutura (viram aviso no log, não bloqueiam quando a revisão está desligada):**
+- de **4 a 7 seções `h2`**, com subtítulo em forma de pergunta ou afirmação que alguém pesquisaria ("Em qual episódio…", "Quem é mais forte…"); títulos genéricos como "Introdução", "Conclusão" e "Saiba mais" são proibidos;
+- **pelo menos uma lista ou tabela**; comparações com 3 ou mais personagens/jutsus/arcos exigem tabela (bloco `table`, primeira linha é o cabeçalho);
+- **3 a 5 links internos** distribuídos no corpo, mais um link para a página do assunto (`/nicho/<slug>`) no último bloco. Antes o robô não recebia a lista de artigos publicados e nenhum post tinha link no corpo.
+- Regras que falharem aparecem no histórico como `estrutura: poucas seções`, `estrutura: sem lista nem tabela` ou `estrutura: poucos links internos`.
 
 ## Imagens das fontes (modo Fontes de referência)
 
