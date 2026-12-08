@@ -193,7 +193,7 @@ function NicheDetail({ niche, onBack, onChange }: { niche: Niche; onBack: () => 
                 <p className="text-xs text-muted-foreground">Recomendado: deixe "Revisar antes de publicar" ligado. Artigos com trechos copiados ou números que não estão nas fontes vão sempre para revisão.</p>
               </>
             )}
-            <Field label="Imagem de capa">
+            <Field label="Imagem de capa" hint='No modo Fontes de referência, "Seguir Configurações gerais" usa a imagem da página original. Banco de fotos ou IA não puxam imagens do outro blog.'>
               <select className={inputCls} value={form.image_source ?? "auto"} onChange={(e) => set("image_source", e.target.value)}>
                 <option value="auto">Seguir Configurações gerais</option>
                 <option value="none">Nenhuma (capa de cores)</option>
