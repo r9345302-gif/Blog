@@ -1,10 +1,12 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import ReactMarkdown from "react-markdown";
+import { Fragment, type ReactNode } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { formatDate, postQuery, postsQuery, settingsQuery, authorQuery, postNavigationQuery } from "@/lib/api";
 import { PostByline, AboutAuthor } from "@/components/blog/PostAuthor";
 import { Cover, NicheBadge } from "@/components/blog/Cover";
+import { InlineRelated } from "@/components/blog/InlineRelated";
 import { SectionTitle, SideCard } from "@/components/blog/PostCards";
 import { Comments } from "@/components/blog/Comments";
 import { Rating } from "@/components/blog/Rating";
@@ -13,6 +15,19 @@ import { loadSite, seoHead } from "@/lib/seo";
 import { withBase } from "@/lib/utils";
 import { ARTICLE_ROBOTS, wasUpdated } from "@/lib/seo-rules";
 import { relatedPosts } from "@/lib/related";
+
+/** Links internos precisam do prefixo da subpasta; externos abrem em nova aba. Imagens do corpo carregam sob demanda. */
+const markdownComponents: Components = {
+  a: ({ href, children }) =>
+    href && href.startsWith("/") && !href.startsWith("//") ? (
+      <a href={withBase(href)}>{children}</a>
+    ) : (
+      <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+        {children}
+      </a>
+    ),
+  img: ({ src, alt }) => <img src={src} alt={alt ?? ""} loading="lazy" decoding="async" />,
+};
 
 export const Route = createFileRoute("/post/$slug")({
   loader: async ({ context: { queryClient }, params }) => {
@@ -152,6 +167,11 @@ function PostPage() {
     .filter((candidate) => !sidebarIds.has(candidate.id))
     .slice(0, 3);
   const minutes = Math.max(1, Math.round((post.word_count || post.content.split(/\s+/).length) / 220));
+  // O texto é dividido por seção (##) só para encaixar o bloco de imagens no meio. A divisão é
+  // conservadora: nada de tabela/lista atravessa um H2 no que o robô escreve.
+  const secoes = post.content.split(/(?=^## )/m);
+  const totalSecoes = secoes.length - 1;
+  const meioAt = totalSecoes >= 6 ? 4 : Math.max(1, Math.floor(totalSecoes / 2));
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
@@ -188,25 +208,17 @@ function PostPage() {
             {post.cover_url && post.cover_credit?.trim() && <figcaption className="mt-1 text-xs text-muted-foreground">{post.cover_credit}</figcaption>}
           </figure>
           <div className="prose-article mt-10">
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                // Links internos (/post/...) vindos do texto precisam do prefixo da subpasta; links externos abrem em nova aba.
-                a: ({ href, children }) =>
-                  href && href.startsWith("/") && !href.startsWith("//") ? (
-                    <a href={withBase(href)}>{children}</a>
-                  ) : (
-                    <a href={href} target="_blank" rel="noopener noreferrer nofollow">
-                      {children}
-                    </a>
-                  ),
-                // Imagens do corpo vêm em endereço absoluto do Storage: carregam só quando o leitor
-                // chega perto delas, para não pesar a abertura do artigo.
-                img: ({ src, alt }) => <img src={src} alt={alt ?? ""} loading="lazy" decoding="async" />,
-              }}
-            >
-              {post.content}
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+              {secoes[0] ?? post.content}
             </ReactMarkdown>
+            {secoes.slice(1).map((trecho, i) => (
+              <Fragment key={i}>
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                  {trecho}
+                </ReactMarkdown>
+                {i === meioAt - 1 && <InlineRelated posts={moreToRead} />}
+              </Fragment>
+            ))}
           </div>
           {!!post.tags?.length && (
             <div className="mt-10 flex flex-wrap gap-2">
