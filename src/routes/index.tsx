@@ -123,7 +123,9 @@ function NicheRows({ niches, posts }: { niches: Niche[]; posts: Post[] }) {
             <div className="grid gap-8 md:grid-cols-3">
               {list.map((p) => (
                 <div key={p.id} className="[&_article]:grid-cols-1">
-                  <ListCard post={p} />
+                  {/* Empilhado, o cartão ocupa a coluna inteira (até 352 px dentro do max-w-6xl),
+                      não os 220 px do formato horizontal. Sem isso o navegador pega a capa de 240 px. */}
+                  <ListCard post={p} box="(min-width: 1152px) 352px, (min-width: 768px) 33vw, 100vw" />
                 </div>
               ))}
             </div>
