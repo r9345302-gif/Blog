@@ -1,8 +1,17 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, Search, X } from "lucide-react";
+import { ChevronDown, Menu, Search, X } from "lucide-react";
 import { useState } from "react";
 import { nichesQuery, settingsQuery } from "@/lib/api";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { groupNiches, navLabel } from "@/lib/niche-groups";
 import { withBase } from "@/lib/utils";
 
 /** No rodapé, só o primeiro parágrafo do "Sobre nós", resumido (o texto completo fica na página Sobre). */
@@ -37,12 +46,15 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const navigate = useNavigate();
+  // Oito assuntos não cabem lado a lado: dois ficam no menu e o resto abre em "Assuntos".
+  const primary = niches.slice(0, 2);
+  const groups = groupNiches(niches);
   return (
     <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
         <Logo name={settings?.site_name ?? "Pauta"} />
         <nav className="hidden flex-1 items-center justify-end gap-6 md:flex">
-          {niches.map((n) => (
+          {primary.map((n) => (
             <Link
               key={n.id}
               to="/nicho/$slug"
@@ -50,9 +62,45 @@ export function SiteHeader() {
               className="text-sm font-semibold hover:text-primary"
               activeProps={{ className: "text-primary" }}
             >
-              {n.name}
+              {navLabel(n)}
             </Link>
           ))}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="flex items-center gap-1 text-sm font-semibold outline-none hover:text-primary">
+                Assuntos
+                <ChevronDown className="h-4 w-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-[70vh] w-[460px] overflow-y-auto rounded-2xl p-5">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-5">
+                {groups.map((g) => (
+                  <div key={g.label}>
+                    <DropdownMenuLabel className="px-2 py-1 text-[11px] uppercase tracking-widest text-muted-foreground">
+                      {g.label}
+                    </DropdownMenuLabel>
+                    {g.niches.map((n) => (
+                      <DropdownMenuItem key={n.id} asChild>
+                        <Link
+                          to="/nicho/$slug"
+                          params={{ slug: n.slug }}
+                          className="block w-full rounded-md px-2 py-1.5 text-sm font-semibold"
+                        >
+                          {navLabel(n)}
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link to="/sobre" className="block w-full px-2 py-1.5 text-xs font-bold uppercase tracking-widest text-primary">
+                  Sobre o Pauta →
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -75,11 +123,16 @@ export function SiteHeader() {
         </button>
       </div>
       {open && (
-        <div className="border-t px-4 py-3 md:hidden">
-          {niches.map((n) => (
-            <Link key={n.id} to="/nicho/$slug" params={{ slug: n.slug }} className="block py-2 font-semibold" onClick={() => setOpen(false)}>
-              {n.name}
-            </Link>
+        <div className="max-h-[75vh] overflow-y-auto border-t px-4 py-3 md:hidden">
+          {groups.map((g) => (
+            <div key={g.label} className="py-2">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{g.label}</p>
+              {g.niches.map((n) => (
+                <Link key={n.id} to="/nicho/$slug" params={{ slug: n.slug }} className="block py-1.5 font-semibold" onClick={() => setOpen(false)}>
+                  {navLabel(n)}
+                </Link>
+              ))}
+            </div>
           ))}
           <Link to="/busca" search={{ q: "" }} className="block py-2 font-semibold" onClick={() => setOpen(false)}>
             Buscar
@@ -108,13 +161,15 @@ export function SiteFooter() {
         <div>
           <h3 className="text-sm font-bold uppercase tracking-wider">Assuntos</h3>
           <ul className="mt-3 flex flex-wrap gap-2">
-            {niches.map((n) => (
-              <li key={n.id}>
-                <Link to="/nicho/$slug" params={{ slug: n.slug }} className="inline-block border border-ink-muted/40 px-3 py-1 text-xs hover:border-primary hover:text-primary">
-                  {n.name}
-                </Link>
-              </li>
-            ))}
+            {groupNiches(niches)
+              .flatMap((g) => g.niches)
+              .map((n) => (
+                <li key={n.id}>
+                  <Link to="/nicho/$slug" params={{ slug: n.slug }} className="inline-block border border-ink-muted/40 px-3 py-1 text-xs hover:border-primary hover:text-primary">
+                    {navLabel(n)}
+                  </Link>
+                </li>
+              ))}
           </ul>
         </div>
       </div>
