@@ -186,7 +186,7 @@ function NicheDetail({ niche, onBack, onChange }: { niche: Niche; onBack: () => 
             </label>
             {form.source_mode && (
               <>
-                <Field label="Fontes" hint="Uma por linha: feed RSS (ex.: https://site.com/feed) ou endereço de blog/página. Só roda no robô automático.">
+                <Field label="Fontes" hint="Uma por linha: feed RSS (ex.: https://site.com/feed) ou endereço de blog/página. Pode ser em português ou inglês: a IA lê no original e escreve no idioma do site. Só roda no robô automático.">
                   <textarea className={areaCls} rows={4} value={(form.sources ?? []).join("\n")} onChange={(e) => set("sources", e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))} />
                 </Field>
                 <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.cite_sources !== false} onChange={(e) => set("cite_sources", e.target.checked)} /> Citar as fontes no fim do artigo (recomendado)</label>
@@ -214,7 +214,7 @@ function NicheDetail({ niche, onBack, onChange }: { niche: Niche; onBack: () => 
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={a.id in weights} onChange={(e) => { const next = { ...weights }; if (e.target.checked) next[a.id] = 1; else delete next[a.id]; setAuthorWeights(next); }} />{a.name}{!a.active && " (inativo)"}</label>
             {a.id in weights && <label className="flex items-center gap-2 text-xs text-muted-foreground">Peso<input type="number" min={1} max={100} step={1} className={`${inputCls} max-w-20`} value={weights[a.id]} onChange={(e) => setAuthorWeights({ ...weights, [a.id]: Math.max(1, Math.min(100, Math.floor(Number(e.target.value)) || 1)) })} /></label>}
           </div>)}
-          <p className="mt-3 text-xs text-muted-foreground">O rodízio ainda não está conectado ao robô; as assinaturas continuam usando o autor do nicho.</p>
+          <p className="mt-3 text-xs text-muted-foreground">O rodízio vale já na próxima publicação: o robô alterna entre os perfis marcados, respeita os pesos e evita repetir o último autor. Sem perfil ativo, vale o nome do autor do nicho.</p>
           <Button className="mt-4" onClick={save} disabled={authorsPending || !!authorsError}>Salvar perfis e projeto</Button>
         </div>
       </Panel>
