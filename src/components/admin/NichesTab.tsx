@@ -11,8 +11,26 @@ import { Field, Panel, areaCls, btnCls, btnGhost, inputCls } from "./AdminApp";
 
 const db = () => supabase!;
 
+/** Mostra a data no fuso do site; sem isso, o painel usa o fuso do navegador e confunde o agendamento. */
+function siteTime(iso: string, tz: string) {
+  return new Date(iso).toLocaleString("pt-BR", {
+    timeZone: tz,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+const tzLabel = (tz: string) => (tz === "America/Sao_Paulo" ? "horário de Brasília" : tz);
+
 export function NichesTab() {
   const [selected, setSelected] = useState<string | null>(null);
+  const { data: tz = "UTC" } = useQuery({
+    queryKey: ["admin-site-timezone"],
+    queryFn: async () => ((await db().from("site_settings").select("timezone").eq("id", 1).single()).data as { timezone?: string } | null)?.timezone || "UTC",
+  });
   const { data: niches = [], refetch } = useQuery({
     queryKey: ["admin-niches"],
     queryFn: async () => (await db().from("niches").select("*").order("sort_order").order("name")).data as Niche[],
@@ -42,7 +60,7 @@ export function NichesTab() {
   }
 
   const current = niches.find((n) => n.id === selected);
-  if (current) return <NicheDetail niche={current} onBack={() => setSelected(null)} onChange={refetch} />;
+  if (current) return <NicheDetail niche={current} tz={tz} onBack={() => setSelected(null)} onChange={refetch} />;
 
   return (
     <div className="space-y-6">
@@ -65,7 +83,7 @@ export function NichesTab() {
               <Stat label="Revisão" v={counts[n.id]?.pend ?? 0} />
               <Stat label="A cada" v={`${n.interval_days}d`} />
             </div>
-            <p className="mt-3 text-xs text-muted-foreground">Próximo: {new Date(n.next_run_at).toLocaleString("pt-BR")}</p>
+            <p className="mt-3 text-xs text-muted-foreground">Próximo: {siteTime(n.next_run_at, tz)} ({tzLabel(tz)})</p>
           </button>
         ))}
         {!niches.length && <p className="text-muted-foreground">Crie seu primeiro nicho para começar.</p>}
@@ -83,7 +101,7 @@ function Stat({ label, v }: { label: string; v: string | number }) {
   );
 }
 
-function NicheDetail({ niche, onBack, onChange }: { niche: Niche; onBack: () => void; onChange: () => void }) {
+function NicheDetail({ niche, tz, onBack, onChange }: { niche: Niche; tz: string; onBack: () => void; onChange: () => void }) {
   const [form, setForm] = useState<Niche>(niche);
   const set = <K extends keyof Niche>(k: K, v: Niche[K]) => setForm({ ...form, [k]: v });
 
@@ -167,7 +185,7 @@ function NicheDetail({ niche, onBack, onChange }: { niche: Niche; onBack: () => 
           <Field label="Mínimo de palavras"><input type="number" className={inputCls} value={form.min_words} onChange={(e) => set("min_words", Number(e.target.value))} /></Field>
           <Field label="Publicar a cada (dias)"><input type="number" min={1} className={inputCls} value={form.interval_days} onChange={(e) => set("interval_days", Number(e.target.value))} /></Field>
           <Field label="Horário de publicação (0–23)" hint="No fuso definido em Configurações gerais (padrão: UTC)"><input type="number" min={0} max={23} className={inputCls} value={form.publish_hour} onChange={(e) => set("publish_hour", Number(e.target.value))} /></Field>
-          <Field label="Próxima publicação"><input type="datetime-local" className={inputCls} value={toLocal(form.next_run_at)} onChange={(e) => set("next_run_at", new Date(e.target.value).toISOString())} /></Field>
+          <Field label="Próxima publicação" hint={`Exibida no fuso do seu navegador; o agendamento vale no fuso do site (${tzLabel(tz)}).`}><input type="datetime-local" className={inputCls} value={toLocal(form.next_run_at)} onChange={(e) => set("next_run_at", new Date(e.target.value).toISOString())} /></Field>
           <Field label="Tags padrão" hint="Separadas por vírgula"><input className={inputCls} value={form.default_tags.join(", ")} onChange={(e) => set("default_tags", e.target.value.split(",").map((s) => s.trim()).filter(Boolean))} /></Field>
           <Field label="Cor"><input type="color" className="h-10 w-20 border border-input" value={form.color} onChange={(e) => set("color", e.target.value)} /></Field>
           <div className="md:col-span-2">
@@ -219,7 +237,7 @@ function NicheDetail({ niche, onBack, onChange }: { niche: Niche; onBack: () => 
         </div>
       </Panel>
 
-      <Runs nicheId={niche.id} />
+      <Runs nicheId={niche.id} tz={tz} />
     </div>
   );
 }
@@ -342,7 +360,7 @@ function Pipeline({ niche, onChange }: { niche: Niche; onChange: () => void }) {
   );
 }
 
-function Runs({ nicheId }: { nicheId: string }) {
+function Runs({ nicheId, tz }: { nicheId: string; tz: string }) {
   const { data = [] } = useQuery({
     queryKey: ["runs", nicheId],
     queryFn: async () => (await db().from("pipeline_runs").select("*").eq("niche_id", nicheId).order("created_at", { ascending: false }).limit(30)).data ?? [],
@@ -355,7 +373,7 @@ function Runs({ nicheId }: { nicheId: string }) {
             <span className={`w-14 shrink-0 text-xs font-bold uppercase ${r.status === "error" ? "text-destructive" : "text-primary"}`}>{r.status}</span>
             <span className="w-20 shrink-0 text-xs font-semibold">{r.step}</span>
             <span className="flex-1 text-muted-foreground">{r.message}</span>
-            <span className="shrink-0 text-xs text-muted-foreground">{r.source} · {new Date(r.created_at).toLocaleString("pt-BR")}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{r.source} · {siteTime(r.created_at, tz)}</span>
           </li>
         ))}
         {!data.length && <li className="py-2 text-muted-foreground">Nenhuma execução ainda.</li>}
