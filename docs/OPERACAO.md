@@ -187,6 +187,12 @@ Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cad
 - Os links de cada fonte saem do corpo da página (não do menu), só da mesma área editorial da fonte (`/anime/...` não puxa `/games/`) e só do tema quando ele rende links suficientes; contato, sobre e páginas parecidas ficam de fora.
 - A reescrita é tentada até 3 vezes e fica a versão com menor sobreposição ao original; nomes próprios e fatos com nome não contam como cópia. Acima de 6% de sobreposição (ou texto abaixo de 80% do mínimo), fica o aviso no log — e a revisão só acontece se o nicho pedir.
 
+## Um assunto por artigo
+
+O título é a primeira barreira. `mixedTitle()` (em `src/lib/pipeline-core.ts`) reprova título que junta dois temas com "e"/"x"/"vs": dois lados, cada um com pelo menos duas palavras de conteúdo, sem termo em comum. Comparação explícita ("quem é mais forte", "diferenças") não conta como mistura, porque ali os dois nomes respondem a uma única pergunta. Quando o título é reprovado, a geração é refeita com o aviso e, se o modelo insistir, o artigo vai ao ar com o aviso no log — a revisão do nicho continua mandando.
+
+Dentro do texto, a regra do gancho vale como instrução do prompt: se o artigo muda de foco (do filme para o poder, do personagem para o arco), a primeira frase da seção nova precisa dizer por que aquilo se liga ao que veio antes. Se não houver como ligar, a seção é cortada. Duas metades sem ponte são dois artigos colados, e isso o leitor percebe na hora.
+
 ## Fontes e desempenho
 
 As fontes (Archivo e Newsreader) ficam no próprio repositório, em `src/assets/fonts`, com `@font-face` em `src/fonts.css`. O `head` só pré-carrega os dois recortes `latin`; o Google Fonts saiu do caminho crítico e o bloqueio de renderização caiu de ~730 ms para ~160 ms.
@@ -198,3 +204,27 @@ A chave do PageSpeed Insights (opcional) fica em **Configurações gerais → De
 Depois da capa, o robô volta à página da fonte e escolhe até duas imagens do corpo (fora a que virou capa, fora logo, ícone, avatar e gif). Elas viram WebP de até 1200 px, com crédito em itálico, e entram entre as seções: antes do terceiro e do sexto H2. O artigo também ganha um bloco de dois cartões com as capas de artigos irmãos depois da quarta seção.
 
 Cada artigo recebe as imagens uma única vez (marcador em `pipeline_runs`, passo `inline`); falha não é repetida nas 24 h seguintes. A marca `inline1` no caminho do Storage permite refazer as imagens com um endereço novo quando a qualidade mudar.
+
+## Capas: três tamanhos por imagem
+
+Cada capa existe em três arquivos no Storage, com o mesmo nome e sufixos diferentes:
+
+| Arquivo | Tamanho | Onde aparece |
+| --- | --- | --- |
+| `<slug>-hd2.jpg` | até 2048 px, JPEG 4:4:4 | topo do artigo em tela grande |
+| `<slug>-hd2-thumb.webp` | 960 px | cartões grandes e celular |
+| `<slug>-hd2-mini.webp` | 240 px | cartões laterais (80–90 px) e bloco "Continue lendo" |
+
+Nada é ampliado: a capa é gerada no tamanho da fonte, no máximo 2048 px. Ampliar uma imagem pequena só cria borrão. A `mini` é reduzida com Lanczos e recebe nitidez leve, porque o downscale puro amolece as bordas.
+
+O cartão informa a própria largura (`box` no componente `Cover`), então o navegador escolhe o arquivo certo em vez de baixar 960 px para um quadrado de 80 px. Sem isso, a imagem pequena saía borrada: o navegador reduzia 960 px na hora de pintar.
+
+Para refazer todas as capas (por exemplo, depois de mudar a qualidade), troque `COVER_TAG` em `scripts/source-covers.ts` **e** em `src/components/blog/Cover.tsx`. A fila de capas compara o nome do arquivo com a tag atual: tudo que estiver numa tag antiga é refeito uma vez, e o banco só passa a apontar para os arquivos novos depois que eles já foram enviados.
+
+## Marca do site
+
+Os arquivos ficam em `public/`: `favicon.ico` (16 a 256 px), `icon-32.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (180 px, com fundo creme porque o iOS pinta de preto o que for transparente), `logo-mark.png` (240 px, usado no cabeçalho e no rodapé) e `og-pauta.png` (1200×630, imagem padrão de compartilhamento).
+
+O `head` declara os ícones e o `site.webmanifest` em `src/routes/__root.tsx`. A imagem de compartilhamento padrão é `site_settings.og_image_url`; cada artigo usa a própria capa quando existe.
+
+Para trocar a marca, exporte o PNG com fundo transparente, gere os tamanhos e substitua os arquivos em `public/`. Manter os mesmos nomes evita mexer no código.
