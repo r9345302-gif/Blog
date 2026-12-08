@@ -298,6 +298,33 @@ async function enqueue(db: DB, nicheId: string, urls: string[]) {
   await db.from("source_items").upsert(urls.map((url) => ({ niche_id: nicheId, url })), { onConflict: "niche_id,url", ignoreDuplicates: true });
 }
 
+/**
+ * Ordem da fila de leitura: a ordem das fontes no painel manda. Itens da primeira fonte são lidos
+ * antes dos da segunda, e páginas de uma fonte que foi removida do nicho vão para o fim (não voltam
+ * a virar artigo enquanto houver material novo das fontes atuais). Empate desfaz por data.
+ */
+export function orderSourceQueue<T extends { url: string; created_at?: string | null }>(items: T[], sources: string[]): T[] {
+  const rank = new Map<string, number>();
+  sources.forEach((s, i) => {
+    try {
+      const origin = new URL(s).origin;
+      if (!rank.has(origin)) rank.set(origin, i);
+    } catch {
+      // endereço inválido no painel: só não entra na prioridade
+    }
+  });
+  const position = (url: string) => {
+    try {
+      return rank.get(new URL(url).origin) ?? sources.length;
+    } catch {
+      return sources.length;
+    }
+  };
+  return [...items].sort(
+    (a, b) => position(a.url) - position(b.url) || String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")),
+  );
+}
+
 /** Descobre páginas novas nas fontes do nicho e devolve até 3 páginas lidas e prontas para a reescrita. */
 export async function fetchSourcesFor(c: Ctx): Promise<SourceItem[]> {
   const db = c.db;
@@ -328,10 +355,11 @@ export async function fetchSourcesFor(c: Ctx): Promise<SourceItem[]> {
     }
   }
 
-  // 2. Leitura das páginas novas (mais antigas primeiro)
-  const { data: queue } = await db.from("source_items").select("id,url").eq("niche_id", c.niche.id).eq("status", "new").order("created_at").limit(12);
+  // 2. Leitura das páginas novas: a ordem das fontes no painel manda; dentro da fonte, mais antigas primeiro.
+  const { data: fila } = await db.from("source_items").select("id,url,created_at").eq("niche_id", c.niche.id).eq("status", "new").order("created_at").limit(60);
+  const queue = orderSourceQueue((fila ?? []) as { id: string; url: string; created_at?: string }[], sources).slice(0, 12);
   const out: SourceItem[] = [];
-  for (const q of queue ?? []) {
+  for (const q of queue) {
     if (out.length >= MAX_PER_RUN) break;
     try {
       if (!(await allowed(q.url))) {
