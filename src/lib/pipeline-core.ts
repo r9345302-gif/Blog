@@ -288,6 +288,44 @@ export function depthIssues(md: string): string[] {
   return out;
 }
 
+/**
+ * Assunto do título em palavras de conteúdo (sem acento, sem palavra vazia). Serve para detectar
+ * título que junta dois temas — o defeito que gerou "Ordem dos Filmes... e Segredos do Sharingan".
+ */
+const TITLE_STOP = new Set([
+  "para", "pelo", "pela", "pelos", "pelas", "como", "onde", "quando", "qual", "quais", "quem",
+  "sobre", "entre", "depois", "antes", "mais", "menos", "muito", "todo", "toda", "todos", "todas",
+  "este", "esta", "esse", "essa", "isso", "isto", "aquele", "aquela", "seu", "sua", "seus", "suas",
+  "voce", "voces", "pode", "podem", "vale", "pena", "guia", "lista", "veja", "saiba", "tudo",
+]);
+
+export function contentWords(text: string): string[] {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !TITLE_STOP.has(w));
+}
+
+/** Título com dois assuntos: "Ordem dos filmes X e Segredos do Y". Comparação não conta como mistura. */
+export function mixedTitle(title: string): boolean {
+  const t = (title ?? "").trim();
+  if (!t) return false;
+  // Título de comparação ("Naruto e Sasuke: quem é mais forte?") é UM assunto, mesmo com dois nomes.
+  if (/\b(quem|melhor|mais forte|versus|vs\.?|ou\b|diferenca|diferencas|comparacao|comparar)\b/i.test(
+    t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""),
+  )) return false;
+  const partes = t.split(/\s+(?:e|x|vs\.?|versus|&|\+)\s+/i).map((p) => p.trim()).filter(Boolean);
+  if (partes.length !== 2) return false;
+  const a = contentWords(partes[0]!);
+  const b = contentWords(partes[1]!);
+  // Cada lado precisa de pelo menos duas palavras de conteúdo: "Naruto e Sasuke" não é mistura de temas.
+  if (a.length < 2 || b.length < 2) return false;
+  return !a.some((w) => b.includes(w));
+}
+
 /** Monta o Markdown final a partir dos blocos (quebras de linha garantidas por nós, não pelo modelo). */
 export function blocksToMarkdown(blocks: Block[]): string {
   const clean = (s?: string) => (s ?? "").replace(/\s*\n+\s*/g, " ").trim();
@@ -474,6 +512,8 @@ ${draft.content.slice(0, 3500)}`;
   const avisos = [
     tooShort ? `texto curto (${finalWords} de ${min} palavras)` : "",
     extra.reviewReason ?? "",
+    // Título que junta dois temas é sempre aviso, venha do modo que vier.
+    ...(mixedTitle(seo.title || draft.title) ? ["título com dois assuntos"] : []),
     ...depthIssues(content).map((x) => `estrutura: ${x}`),
   ].filter(Boolean).join("; ");
   const status = needsReview ? "pending" : "published";
@@ -685,7 +725,8 @@ Diretrizes estritas:
 2. Proibido inventar dados. Números, estatísticas, preços, datas e nomes próprios DEVEM ser mantidos exatamente iguais aos do texto original. Altere apenas a estrutura textual ao redor deles. Não acrescente números, estudos ou citações que não estejam nos textos.
 3. Se os textos discordarem, apresente as duas versões; nunca resolva a diferença inventando.
 4. Mude completamente a estrutura dos parágrafos, o tom de voz, a introdução e a conclusão. Reescreva de memória: leia os textos, feche-os e escreva com suas próprias palavras, como se explicasse o assunto a um amigo. Nenhuma sequência de 4 palavras seguidas pode ser igual ao original. Não reaproveite frases de transição, comparações nem o ritmo das frases originais. Se o material for curto, aprofunde com análise, contexto e explicações do próprio tema — nunca encha o texto repetindo o original.
-5. Crie um título novo e chamativo, diferente dos originais. O título (e o H1 do site) precisa nomear o personagem ou o tema central do TEXTO [1], para que a capa mostre exatamente quem o artigo discute. Um assunto por título: não junte dois temas com "e" só para caber mais fonte.
+5. Crie um título novo e chamativo, diferente dos originais. O título (e o H1 do site) precisa nomear o personagem ou o tema central do TEXTO [1], para que a capa mostre exatamente quem o artigo discute. Um assunto por título: nunca junte dois temas com "e" ("ordem dos filmes e segredos do Sharingan" vira dois artigos, não um). Se o TEXTO [1] misturar dois assuntos, escolha o que o título dele destaca e ignore o outro.
+5b. Gancho entre seções: se, dentro do assunto, o texto mudar de foco (do filme para o poder, do personagem para o arco), a primeira frase da seção nova precisa explicar por que aquilo se liga ao que veio antes ("é justamente por isso que...", "nesse ponto entra...", "volte um passo e..."). Se não houver como ligar, corte a seção: duas metades sem ponte são dois artigos colados.
 6. O artigo é uma lista de BLOCOS em "blocks" ("h2", "h3", "p" em "text", "ul"/"ol" em "items", "quote" em "text", "table" em "rows" com a primeira linha de cabeçalho); sem o título (H1); só Markdown em linha; sem quebras de linha dentro de um bloco.
 7. "excerpt": 1 a 2 frases (até 200 caracteres).
 8. "photo_keyword": 1 a 3 palavras em INGLÊS para buscar uma foto genérica do tema.
@@ -754,20 +795,26 @@ export async function runFromSources(c: Ctx) {
     return copiedWords / Math.max(1, total) > 0.06;
   };
   const tooShort = (x: { content: string }) => wordCount(x.content) < c.niche.min_words * 0.8;
-  const ready = (x: { copied: string[]; content: string }) => !tooSimilar(x) && !tooShort(x);
-  // Entre versões imperfeitas, fica a que não copia; depois a mais completa.
-  const score = (x: { copied: string[]; content: string }) => (tooSimilar(x) ? 0 : 1_000_000) + wordCount(x.content);
+  // Título com dois assuntos é o defeito mais visível do robô: o texto vira dois artigos colados.
+  // A versão é refeita; se o modelo insistir, o artigo é publicado com aviso (revisão do nicho manda).
+  const mixed = (x: { r: SourceDraft }) => mixedTitle(x.r.title ?? "");
+  const ready = (x: { copied: string[]; content: string; r: SourceDraft }) => !tooSimilar(x) && !tooShort(x) && !mixed(x);
+  // Entre versões imperfeitas, fica a que não copia; depois a de um assunto só; depois a mais completa.
+  const score = (x: { copied: string[]; content: string; r: SourceDraft }) =>
+    (tooSimilar(x) ? 0 : 1_000_000) + (mixed(x) ? -500_000 : 0) + wordCount(x.content);
   let out = await ask();
   for (let attempt = 2; attempt <= 3 && !ready(out); attempt++) {
     const notes: string[] = [];
     if (tooSimilar(out)) notes.push(`a versão anterior copiou ${out.copied.length} trechos do original (${out.copied.slice(0, 6).map((x) => `"${x}"`).join("; ")}); reescreva do zero, com outras frases e outra ordem`);
     if (tooShort(out)) notes.push(`o texto ficou com ${wordCount(out.content)} palavras e o mínimo é ${c.niche.min_words}: aprofunde cada seção com análise, contexto, comparações e perguntas frequentes`);
+    if (mixed(out)) notes.push(`o título "${out.r.title}" junta dois assuntos; escolha um só, tire o outro do título e das seções, e no lugar dele aprofunde o assunto principal`);
     const next = await ask(`\n\nATENÇÃO: ${notes.join(". ")}.`);
     if (score(next) > score(out)) out = next;
     if (ready(out)) break;
   }
   const reasons: string[] = [];
   if (tooSimilar(out)) reasons.push(`${out.copied.length} trechos iguais ao original`);
+  if (mixed(out)) reasons.push(`título com dois assuntos ("${out.r.title}")`);
   // A estrutura da casa também é referência: "30 segundos" no subtítulo não é dado inventado.
   const invented = inventedNumbers(out.content, [...out.used.map((u) => u.text), structure]);
   if (invented.length) reasons.push(`números que não estão nas fontes: ${invented.slice(0, 5).join(", ")}`);
