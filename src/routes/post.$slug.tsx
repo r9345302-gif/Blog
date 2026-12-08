@@ -26,7 +26,31 @@ const markdownComponents: Components = {
         {children}
       </a>
     ),
-  img: ({ src, alt }) => <img src={src} alt={alt ?? ""} loading="lazy" decoding="async" />,
+  // Imagem do corpo: mesma moldura suave da capa, com a legenda (que já traz o crédito) embaixo.
+  img: ({ src, alt, title }) => (
+    <span className="my-8 block rounded-2xl border border-border bg-muted/40 p-3 md:p-4">
+      <img src={src} alt={alt ?? ""} loading="lazy" decoding="async" className="w-full rounded-xl" />
+      {title && <span className="mt-3 block px-1 text-xs leading-relaxed text-muted-foreground">{title}</span>}
+    </span>
+  ),
+  // Citação vira destaque (o "TL;DR" do artigo): cartão claro com ícone, no lugar da barra lateral.
+  blockquote: ({ children }) => (
+    <aside className="my-8 rounded-2xl border border-border bg-muted/60 p-5 md:p-6">
+      <div className="flex gap-3">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          className="mt-0.5 h-5 w-5 shrink-0 text-primary"
+          aria-hidden="true"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .9 1.7l.1.5h5.2l.1-.5c.1-.7.4-1.3.9-1.7A6 6 0 0 0 12 3Z" />
+        </svg>
+        <div className="min-w-0 space-y-2">{children}</div>
+      </div>
+    </aside>
+  ),
 };
 
 export const Route = createFileRoute("/post/$slug")({
@@ -202,10 +226,14 @@ function PostPage() {
             <span>·</span>
             <span>{minutes} min de leitura</span>
           </div>
-          <figure className="mt-8">
-            <Cover post={post} size="lg" full className="aspect-[21/9]" />
-            {post.cover_url && settings.cover_caption?.trim() && <figcaption className="mt-2 text-xs text-muted-foreground">{settings.cover_caption}</figcaption>}
-            {post.cover_url && post.cover_credit?.trim() && <figcaption className="mt-1 text-xs text-muted-foreground">{post.cover_credit}</figcaption>}
+          <figure className="mt-8 rounded-2xl border border-border bg-muted/40 p-3 md:p-4">
+            <Cover post={post} size="lg" full className="aspect-[21/9] rounded-xl" />
+            {post.cover_url && (settings.cover_caption?.trim() || post.cover_credit?.trim()) && (
+              <figcaption className="mt-3 flex flex-wrap items-baseline gap-x-3 px-1 text-xs text-muted-foreground">
+                {settings.cover_caption?.trim() && <span>{settings.cover_caption}</span>}
+                {post.cover_credit?.trim() && <span>{post.cover_credit}</span>}
+              </figcaption>
+            )}
           </figure>
           <div className="prose-article mt-10">
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
