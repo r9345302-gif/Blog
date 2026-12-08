@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  blocksToMarkdown, callGemini, isFlatMarkdown, nextRun, QuotaError, reformatFlatContent, runNiche, slugify, TransientError, validTimeZone,
+  blocksToMarkdown, callGemini, depthIssues, isFlatMarkdown, nextRun, QuotaError, reformatFlatContent, runNiche, slugify, TransientError, validTimeZone,
 } from "../../src/lib/pipeline-core.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
@@ -49,6 +49,25 @@ test("blocksToMarkdown: títulos, parágrafos, listas e citações viram Markdow
   assert.equal(blocksToMarkdown([{ type: "p", text: "  " }, { type: "h2" }, { type: "ul", items: [] }, { type: "p", text: "ok" }]), "ok");
   assert.equal(blocksToMarkdown([{ type: "p", items: ["um", "dois"] }]), "- um\n- dois");
   assert.equal(blocksToMarkdown([{ type: "zzz", text: "texto" }]), "texto");
+});
+
+test("blocksToMarkdown: tabela ganha cabeçalho, separador e colunas alinhadas", () => {
+  assert.equal(
+    blocksToMarkdown([{ type: "table", rows: [["Personagem", "Poder"], ["Naruto", "100"], ["Sasuke"]] }]),
+    "| Personagem | Poder |\n| --- | --- |\n| Naruto | 100 |\n| Sasuke |  |",
+  );
+  assert.equal(
+    blocksToMarkdown([{ type: "table", rows: [["a|b", "c"]] }]),
+    "- a|b\n- c",
+    "tabela de uma linha só vira lista",
+  );
+});
+
+test("profundidade: acusa poucas seções, falta de lista/tabela e poucos links", () => {
+  assert.deepEqual(depthIssues("## Um\n\ntexto"), ["poucas seções (1 H2)", "sem lista nem tabela", "poucos links internos (0)"]);
+  const bom = "## A\n\n## B\n\n## C\n\n## D\n\n- item\n\n[a](/post/a) [b](/post/b) [c](/post/c)";
+  assert.deepEqual(depthIssues(bom), []);
+  assert.deepEqual(depthIssues("## A\n\n## B\n\n## C\n\n## D\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n[a](/post/a) [b](/post/b) [c](/post/c)"), []);
 });
 
 test("isFlatMarkdown: só artigo longo e sem quebras de linha conta como achatado", () => {
