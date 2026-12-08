@@ -37,4 +37,7 @@
 - [ ] Capa em WebP no desktop: no celular o navegador já escolhe a miniatura WebP de 960 px (~39 KB); a versão grande que sobra é o JPEG de 2048 px usado em telas grandes.
 - [x] Imagens no meio do artigo: o robô volta à fonte, pega até 2 imagens do corpo (fora a capa) em WebP de 1200 px com crédito, e o artigo ganha um bloco de 2 cartões com imagens depois da quarta seção. Cada artigo passou de 1 para 4 imagens (capa + fonte + 2 cartões).
 - [x] Miniaturas borradas: o arquivo no Storage já era 960 px, mas o navegador de quem já tinha visitado guardava a versão antiga de 419 px por 1 ano (cache imutável). O endereço da miniatura passou a carregar `?v=2`, o que força a versão atual.
+- [x] Capas em três tamanhos (2048 / 960 / 240 px) e o cartão informando a própria largura: o quadradinho de 80 px passou a baixar um arquivo de 240 px com nitidez leve, em vez de reduzir 960 px na hora de pintar. Nada é ampliado — capa maior que a fonte só inventa borrão.
+- [x] Marca do site: ícones (`.ico`, 32, 192, 512), `apple-touch-icon`, `site.webmanifest`, marca no cabeçalho e no rodapé, e cartão 1200×630 para compartilhamento.
+- [x] Título de um assunto só: `mixedTitle()` barra título que junta dois temas ("X e Y"), a geração é refeita com aviso e, se o modelo insistir, o artigo publica com o aviso no log. O prompt ganhou a regra do gancho entre seções.
 - [ ] Cron externo para pontualidade de 15 min (depende de token do usuário).
