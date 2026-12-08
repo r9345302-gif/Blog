@@ -69,14 +69,14 @@ test("limite de uso do Gemini: ninguém é pausado e tudo volta quando a cota vo
   }
 });
 
-test("texto abaixo do mínimo vai para revisão, com o motivo no histórico", () => {
+test("texto abaixo do mínimo publica com o aviso no histórico (revisão desligada)", () => {
   const sim = new Sim(base());
   try {
     sim.run({ until: D(0, 12), gem: () => ({ "*": "curto" }) });
     const st = sim.state;
     assert.equal(st.db.posts.length, 1);
-    assert.equal(st.db.posts[0].status, "pending");
-    assert.ok(st.db.pipeline_runs.some((r: any) => r.step === "publish" && /texto curto/.test(r.message)));
+    assert.equal(st.db.posts[0].status, "published");
+    assert.ok(st.db.pipeline_runs.some((r: any) => r.step === "publish" && /avisos: texto curto/.test(r.message)));
   } finally {
     sim.close();
   }
