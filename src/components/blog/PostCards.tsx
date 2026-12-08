@@ -28,11 +28,13 @@ export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
   );
 }
 
-export function ListCard({ post }: { post: Post }) {
+export function ListCard({ post, box = "(min-width: 640px) 220px, 100vw" }: { post: Post; box?: string }) {
   return (
     <article className="grid gap-5 sm:grid-cols-[220px_1fr]">
       <Link to="/post/$slug" params={{ slug: post.slug }} className="block aspect-[16/10] overflow-hidden">
-        <Cover post={post} size="sm" className="h-full w-full" box="(min-width: 640px) 220px, 100vw" />
+        {/* `box` é o `sizes` da imagem: quem empilha o cartão (ex.: a vitrine por assunto)
+            precisa passar a largura real, senão o navegador baixa a miniatura pequena e a estica. */}
+        <Cover post={post} size="sm" className="h-full w-full" box={box} />
       </Link>
       <div>
         <Link to="/post/$slug" params={{ slug: post.slug }}>
