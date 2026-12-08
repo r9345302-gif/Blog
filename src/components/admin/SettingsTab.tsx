@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { defaultSettings } from "@/lib/sample-data";
+import { defaultSettings } from "@/lib/sample-defaults";
 import type { HomeBlock, SiteSettings } from "@/lib/types";
 import { Field, Panel, areaCls, btnCls, inputCls } from "./AdminApp";
 import { MfaPanel } from "./MfaPanel";
