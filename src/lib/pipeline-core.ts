@@ -272,13 +272,17 @@ const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
  * Profundidade e estrutura do artigo. Não bloqueia a publicação (a revisão é decisão do nicho),
  * mas vira aviso no histórico: sem isso, um texto "comprido" e raso passava despercebido.
  */
+const VAGUE_HEADING = /^##\s+(?:introdu[çc][ãa]o|conclus[ãa]o|considera[çc][õo]es finais|o que ningu[ée]m te conta|saiba mais|pr[óo]ximos passos)\b/gim;
+
 export function depthIssues(md: string): string[] {
   const h2 = (md.match(/^## /gm) ?? []).length;
   const hasList = /^(?:[-*] |\d+\. )/m.test(md);
   const hasTable = /^\|.*\|\s*$/m.test(md);
   const links = (md.match(/\]\(\/post\//g) ?? []).length;
+  const vague = (md.match(VAGUE_HEADING) ?? []).length;
   const out: string[] = [];
   if (h2 < 4) out.push(`poucas seções (${h2} H2)`);
+  if (vague > 0) out.push(`títulos genéricos (${vague})`);
   if (!hasList && !hasTable) out.push("sem lista nem tabela");
   if (links < 3) out.push(`poucos links internos (${links})`);
   return out;
