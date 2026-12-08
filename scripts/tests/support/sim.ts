@@ -6,11 +6,12 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..", "..", "..");
-const REGISTER = join(here, "register.mjs");
+// No Windows, caminho absoluto ("C:\...") não serve no --import: precisa de file:///C:/...
+const REGISTER = pathToFileURL(join(here, "register.mjs")).href;
 const QUARTER = 15 * 60_000;
 
 export const iso = (ms: number) => new Date(ms).toISOString();
