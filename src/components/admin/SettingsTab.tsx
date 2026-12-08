@@ -22,7 +22,7 @@ export function SettingsTab() {
     queryKey: ["admin-settings"],
     queryFn: async () => {
       const [s, k] = await Promise.all([db().from("site_settings").select("*").eq("id", 1).single(), db().from("secret_settings").select("*").eq("id", 1).single()]);
-      return { site: { ...defaultSettings, ...s.data } as SiteSettings, secret: k.data as { gemini_api_key: string | null; gemini_model: string; pexels_api_key?: string | null; unsplash_access_key?: string | null } };
+      return { site: { ...defaultSettings, ...s.data } as SiteSettings, secret: k.data as { gemini_api_key: string | null; gemini_model: string; pexels_api_key?: string | null; unsplash_access_key?: string | null; pagespeed_api_key?: string | null } };
     },
   });
   const [site, setSite] = useState<SiteSettings | null>(null);
@@ -31,6 +31,7 @@ export function SettingsTab() {
   const [showKey, setShowKey] = useState(false);
   const [pexels, setPexels] = useState("");
   const [unsplash, setUnsplash] = useState("");
+  const [pagespeed, setPagespeed] = useState("");
 
   useEffect(() => {
     if (!data) return;
@@ -39,6 +40,7 @@ export function SettingsTab() {
     setModel(data.secret?.gemini_model ?? "gemini-2.5-flash");
     setPexels(data.secret?.pexels_api_key ?? "");
     setUnsplash(data.secret?.unsplash_access_key ?? "");
+    setPagespeed(data.secret?.pagespeed_api_key ?? "");
   }, [data]);
 
   if (!site) return null;
@@ -63,6 +65,17 @@ export function SettingsTab() {
     const { error } = await db().from("secret_settings").update({ pexels_api_key: pexels.trim() || null, unsplash_access_key: unsplash.trim() || null, updated_at: new Date().toISOString() }).eq("id", 1);
     if (error) { toast.error(error.message); return; }
     toast.success("Chaves de fotos salvas");
+  }
+  async function savePagespeed() {
+    const { error } = await db().from("secret_settings").update({ pagespeed_api_key: pagespeed.trim() || null, updated_at: new Date().toISOString() }).eq("id", 1);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Chave do PageSpeed salva");
+  }
+  async function testPagespeed() {
+    const alvo = (site?.site_url?.trim() || "https://r9345302-gif.github.io/Blog/");
+    const r = await fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(alvo)}&strategy=mobile&category=performance&key=${encodeURIComponent(pagespeed.trim())}`);
+    if (r.ok) toast.success("Chave válida (teste rodou com a página inicial).");
+    else toast.error(`Falhou (${r.status}): ${(await r.text()).slice(0, 160)}`);
   }
   async function testKey() {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`, { headers: { "x-goog-api-key": apiKey.trim() } });
@@ -96,6 +109,13 @@ export function SettingsTab() {
             <input type="password" className={inputCls} value={unsplash} onChange={(e) => setUnsplash(e.target.value)} autoComplete="off" />
           </Field>
         </div>
+      </Panel>
+
+      <Panel title="Desempenho (PageSpeed Insights)" actions={<div className="flex gap-2"><button className="text-sm font-semibold text-primary" onClick={testPagespeed}>Testar</button><button className={btnCls} onClick={savePagespeed}>Salvar chave</button></div>}>
+        <p className="mb-4 text-sm text-muted-foreground">Opcional: só serve para medir a velocidade das páginas aqui do painel. A chave é gratuita em console.cloud.google.com → APIs → PageSpeed Insights API. Restrinja a chave a essa API.</p>
+        <Field label="Chave da API PageSpeed" hint="AIza... — fica visível só para administradores">
+          <input type="password" className={inputCls} value={pagespeed} onChange={(e) => setPagespeed(e.target.value)} placeholder="AIza..." autoComplete="off" />
+        </Field>
       </Panel>
 
       <Panel title="Inteligência artificial (Gemini)" actions={<div className="flex gap-2"><button className="text-sm font-semibold text-primary" onClick={testKey}>Testar</button><button className={btnCls} onClick={saveKey}>Salvar chave</button></div>}>
