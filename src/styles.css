@@ -128,6 +128,9 @@
   .prose-article ol { list-style: decimal; padding-left: 1.4em; }
   .prose-article a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
   .prose-article blockquote { border-left: 3px solid var(--color-primary); padding-left: 1em; font-style: italic; color: var(--color-muted-foreground); }
+  /* Imagens do miolo: largura cheia, sem estourar a coluna, e o crédito logo abaixo, discreto. */
+  .prose-article img { width: 100%; height: auto; margin: 1.8em 0 0; border-radius: 2px; }
+  .prose-article p > em:only-child { display: block; margin: 0.4em 0 1.8em; font-family: var(--font-display); font-style: normal; font-size: 0.8rem; letter-spacing: 0.02em; color: var(--color-muted-foreground); }
   .prose-article table { width: 100%; border-collapse: collapse; font-size: 1rem; font-family: var(--font-display); }
   .prose-article th, .prose-article td { border: 1px solid var(--color-border); padding: 0.5em 0.75em; text-align: left; }
 }
