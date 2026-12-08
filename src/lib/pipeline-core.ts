@@ -55,6 +55,8 @@ export interface Ctx {
   author?: { id: string; name: string } | null;
   /** Só o robô (Node) sabe ler páginas de outros sites; o navegador é bloqueado por CORS. */
   fetchSources?: (c: Ctx) => Promise<SourceItem[]>;
+  /** Chave do Pexels (só o robô tem): usada para a foto que ilustra um ponto do artigo. */
+  pexels?: string | null;
 }
 
 export class QuotaError extends Error {}
@@ -239,6 +241,8 @@ interface Draft {
   title: string;
   excerpt: string;
   content: string;
+  /** Blocos originais: só para trocar a imagem do corpo pela foto do banco antes de salvar. */
+  blocks?: Block[];
 }
 
 /** Bloco de artigo devolvido pelo Gemini. O texto vem em BLOCOS (e não numa string só) porque o Gemini, no modo JSON,
@@ -249,6 +253,12 @@ interface Block {
   items?: string[];
   /** Tabela: a primeira linha é o cabeçalho. */
   rows?: string[][];
+  /** Imagem do corpo: busca em inglês (`keyword`), texto alternativo e legenda. */
+  keyword?: string;
+  alt?: string;
+  caption?: string;
+  /** Preenchido depois: o pipeline busca a foto e devolve o endereço final. */
+  url?: string;
 }
 interface RawDraft {
   title: string;
@@ -261,10 +271,14 @@ const blocksSchema = {
   items: {
     type: "object",
     properties: {
-      type: { type: "string", enum: ["h2", "h3", "p", "ul", "ol", "quote", "table"] },
+      type: { type: "string", enum: ["h2", "h3", "p", "ul", "ol", "quote", "table", "image"] },
       text: { type: "string" },
       items: { type: "array", items: { type: "string" } },
       rows: { type: "array", items: { type: "array", items: { type: "string" } } },
+      // Imagem do corpo: o modelo só escolhe o ponto e a busca; o robô acha a foto e o crédito.
+      keyword: { type: "string" },
+      alt: { type: "string" },
+      caption: { type: "string" },
     },
     required: ["type"],
   },
@@ -354,11 +368,59 @@ export function blocksToMarkdown(blocks: Block[]): string {
       } else if (rows.length === 1) {
         if (rows[0]!.length) out.push(rows[0]!.map((x) => `- ${x}`).join("\n"));
       }
+    } else if (b.type === "image") {
+      // Sem endereço (navegador sem chave do banco, busca vazia), a imagem simplesmente não entra.
+      if (b.url) {
+        const alt = clean(b.alt) || clean(b.caption) || "Imagem do artigo";
+        const legenda = clean(b.caption).replace(/"/g, "'");
+        out.push(`![${alt}](${b.url}${legenda ? ` "${legenda}"` : ""})`);
+      }
     } else if (text) {
       out.push(text);
     }
   }
   return out.join("\n\n");
+}
+
+/**
+ * Foto que ilustra um ponto do artigo: o modelo escolhe ONDE (bloco "image") e o que buscar.
+ * Aqui a busca vira endereço do Pexels e o crédito entra na legenda. Sem chave ou sem resultado,
+ * o bloco sai do texto em vez de virar imagem quebrada. Uma foto por artigo, no máximo.
+ */
+async function resolveBodyImages(c: Ctx, blocks: Block[]): Promise<Block[]> {
+  const out: Block[] = [];
+  let fotos = 0;
+  for (const b of blocks) {
+    if (b.type !== "image") {
+      out.push(b);
+      continue;
+    }
+    const q = (b.keyword ?? "").trim();
+    if (fotos >= 1 || !c.pexels || !q) continue;
+    try {
+      const res = await fetch(
+        `https://api.pexels.com/v1/search?per_page=3&orientation=landscape&query=${encodeURIComponent(q)}`,
+        { headers: { Authorization: c.pexels }, signal: AbortSignal.timeout(15_000) },
+      );
+      if (!res.ok) throw new Error(`Pexels respondeu ${res.status}`);
+      const json = (await res.json()) as { photos?: { src?: { large?: string; large2x?: string }; alt?: string; photographer?: string }[] };
+      const p = json.photos?.[0];
+      const url = p?.src?.large ?? p?.src?.large2x;
+      if (!p || !url) continue;
+      const credito = `Foto: ${p.photographer ?? "Pexels"} / Pexels`;
+      const legenda = [b.caption?.trim(), credito].filter(Boolean).join(" — ");
+      out.push({ ...b, url, alt: b.alt?.trim() || p.alt || q, caption: legenda });
+      fotos++;
+    } catch {
+      // Banco fora do ar ou busca vazia: o artigo segue sem a foto.
+    }
+  }
+  return out;
+}
+
+/** Markdown final, já com a foto do corpo resolvida. */
+async function renderBlocks(c: Ctx, blocks: Block[]): Promise<string> {
+  return blocksToMarkdown(await resolveBodyImages(c, blocks));
 }
 
 /** Artigo longo sem quebras de linha (texto "achatado"): o defeito que a reestruturação conserta. */
@@ -402,6 +464,21 @@ async function fixInternalLinks(c: Ctx, md: string): Promise<{ text: string; rem
   return { text, removed };
 }
 
+/**
+ * Regras de narrativa e copywriting comuns aos dois modos. O esqueleto de seções vem do nicho
+ * (`post_structure`); aqui ficam a voz, o ritmo e o uso dos recursos visuais do corpo.
+ */
+const NARRATIVE_RULES = `Narrativa e copywriting:
+- Abra com uma cena específica (um boleto na tela, uma decisão adiada, um erro que custou caro) e diga em uma frase o que o leitor leva embora. Proibido abrir com "no mundo de hoje", "nos dias atuais", "este artigo vai mostrar" ou definição de dicionário.
+- Cada seção h2 responde à pergunta do título logo na primeira frase; só depois vêm a história, o exemplo e o mecanismo. O leitor nunca termina um parágrafo sem saber por que aquilo importa para ele.
+- Alterne frases curtas (3 a 8 palavras) com frases médias. Uma ideia por parágrafo. Voz ativa, presente, "você" — nunca "o indivíduo" nem "as pessoas".
+- Traga números, nomes e consequências concretas quando houver base para eles. Em vez de "gastos altos", escreva o efeito: "R$ 80 a mais por mês viram quase R$ 1.000 no ano".
+- Antecipe a objeção ("mas eu ganho pouco", "e se o contrato proíbe") e responda na hora, sem tom defensivo.
+- Feche cada seção com uma frase de ponte que puxe a próxima, não com um resumo do que acabou de ser dito.
+- Proibido clichê de IA: "é importante ressaltar", "vale destacar", "em suma", "cenário desafiador", "mergulhe", "desvende", "segredo". Sem exclamações em série.
+- O título promete algo específico e o texto entrega exatamente isso; o resumo repete a promessa com outras palavras.
+- Recursos visuais: use "quote" (callout) no máximo 2 vezes, logo depois da seção que apresenta o conceito, com título curto em negrito (ex.: "**TL;DR**", "**Checkpoint**", "**Erro comum**"). Use "image" no máximo 1 vez, só quando a foto ambientar o tema melhor que uma frase (a casa, a mesa de contas, a mudança) — nunca no primeiro parágrafo; a legenda diz o que olhar e o robô acrescenta o crédito.`;
+
 /** Steps 3 + 5 + 6 — write the article, optimise it for search and save/publish it. */
 export async function writeAndPublish(c: Ctx, sub: { id: string; title: string; angle: string }) {
   if (c.author === undefined) c.author = await resolveAuthor(c);
@@ -421,13 +498,15 @@ Autor (assinatura): ${byline}
 Estrutura obrigatória:
 ${structure}
 
+${NARRATIVE_RULES}
+
 Regras:
 - No mínimo ${min} palavras somando todos os blocos (conte com cuidado; é melhor passar do que ficar abaixo).
-- O artigo é uma lista de BLOCOS no campo "blocks", na ordem de leitura. Cada bloco tem "type": "h2" (seção), "h3" (subseção), "p" (parágrafo, em "text"), "ul" ou "ol" (lista, em "items") ou "quote" (citação, em "text"). NÃO inclua o título (H1) nos blocos.
+- O artigo é uma lista de BLOCOS no campo "blocks", na ordem de leitura. Cada bloco tem "type": "h2" (seção), "h3" (subseção), "p" (parágrafo, em "text"), "ul" ou "ol" (lista, em "items"), "quote" (callout, em "text") ou "image" (foto do corpo, com "keyword" em inglês, "alt" e "caption"). NÃO inclua o título (H1) nos blocos.
 - Em "text" e em "items" use só formatação em linha de Markdown (**negrito**, *itálico*, [texto](/post/slug)); nunca use # nem quebras de linha dentro de um bloco.
 - Parágrafos curtos (2 a 4 frases), exemplos concretos, dados apenas quando forem amplamente conhecidos (não invente estatísticas nem fontes).
 - Use de 4 a 7 seções h2. Cada subtítulo deve parecer uma pergunta ou afirmação específica que alguém pesquisaria (ex.: "Em qual episódio...", "Quem é mais forte...", "Vale a pena assistir..."). Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
-- Inclua pelo menos uma lista OU uma tabela. Quando comparar 3 ou mais personagens, jutsus, arcos ou obras, use uma tabela (bloco com "type": "table" e "rows"; a primeira linha é o cabeçalho).
+- Inclua pelo menos uma lista E uma tabela. Quando comparar 3 ou mais personagens, jutsus, arcos ou obras, use uma tabela (bloco com "type": "table" e "rows"; a primeira linha é o cabeçalho).
 - Inclua de 3 a 5 links internos distribuídos ao longo do texto (não só no fim), no formato [texto](/post/slug), usando SOMENTE os artigos da lista abaixo; a âncora deve descrever o destino, nunca "clique aqui".
 - No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}).
 - "excerpt": 1 a 2 frases instigantes (até 200 caracteres).
@@ -442,7 +521,7 @@ ${recent.map((r) => `- ${r.title} → /post/${r.slug}`).join("\n") || "(nenhum)"
   const toDraft = (r: RawDraft): Draft => {
     const content = blocksToMarkdown(r.blocks ?? []);
     if (!content) throw new TransientError("O Gemini não devolveu o texto do artigo.");
-    return { title: r.title, excerpt: r.excerpt, content };
+    return { title: r.title, excerpt: r.excerpt, content, blocks: r.blocks ?? [] };
   };
   const words = wordCount;
   let draft = toDraft(await callGemini<RawDraft>(c.gemini, writePrompt, draftSchema));
@@ -456,6 +535,9 @@ ${recent.map((r) => `- ${r.title} → /post/${r.slug}`).join("\n") || "(nenhum)"
     );
   }
   await log(c, "write", "ok", `"${draft.title}" — ${words(draft.content)} palavras`);
+  if (draft.blocks?.some((b) => b.type === "image")) {
+    draft.content = await renderBlocks(c, draft.blocks);
+  }
   return finishPost(c, draft, { subtopicId: sub.id });
 }
 
@@ -729,6 +811,8 @@ Depois escreva um artigo NOVO, 100% original, em ${c.settings.language}, com no 
 Estrutura obrigatória:
 ${structure}
 
+${NARRATIVE_RULES}
+
 Diretrizes estritas:
 1. Mantenha os fatos técnicos, dados reais e conceitos centrais dos textos escolhidos.
 2. Proibido inventar dados. Números, estatísticas, preços, datas e nomes próprios DEVEM ser mantidos exatamente iguais aos do texto original. Altere apenas a estrutura textual ao redor deles. Não acrescente números, estudos ou citações que não estejam nos textos.
@@ -737,7 +821,7 @@ Diretrizes estritas:
 4b. Idioma das fontes: os textos de referência podem estar em inglês (ou em outro idioma). Leia e entenda no original e escreva TODO o artigo em ${c.settings.language}, traduzindo explicações, seções e exemplos. Mantenha no original somente nomes próprios, títulos de obras, golpes e termos consagrados quando forem conhecidos assim no Brasil (ex.: "Sharingan", "Rasengan", "The Last"). Datas, preços e unidades seguem o formato do idioma do site. O título, o resumo e as tags também saem em ${c.settings.language}.
 5. Crie um título novo e chamativo, diferente dos originais. O título (e o H1 do site) precisa nomear o personagem ou o tema central do TEXTO [1], para que a capa mostre exatamente quem o artigo discute. Um assunto por título: nunca junte dois temas com "e" ("ordem dos filmes e segredos do Sharingan" vira dois artigos, não um). Se o TEXTO [1] misturar dois assuntos, escolha o que o título dele destaca e ignore o outro.
 5b. Gancho entre seções: se, dentro do assunto, o texto mudar de foco (do filme para o poder, do personagem para o arco), a primeira frase da seção nova precisa explicar por que aquilo se liga ao que veio antes ("é justamente por isso que...", "nesse ponto entra...", "volte um passo e..."). Se não houver como ligar, corte a seção: duas metades sem ponte são dois artigos colados.
-6. O artigo é uma lista de BLOCOS em "blocks" ("h2", "h3", "p" em "text", "ul"/"ol" em "items", "quote" em "text", "table" em "rows" com a primeira linha de cabeçalho); sem o título (H1); só Markdown em linha; sem quebras de linha dentro de um bloco.
+6. O artigo é uma lista de BLOCOS em "blocks" ("h2", "h3", "p" em "text", "ul"/"ol" em "items", "quote" em "text", "table" em "rows" com a primeira linha de cabeçalho e "image" com "keyword" em inglês, "alt" e "caption"); sem o título (H1); só Markdown em linha; sem quebras de linha dentro de um bloco.
 7. "excerpt": 1 a 2 frases (até 200 caracteres).
 8. "photo_keyword": 1 a 3 palavras em INGLÊS para buscar uma foto genérica do tema.
 9. "cover_description": descrição em INGLÊS (até 60 palavras) de uma capa NOVA inspirada no tema${items.some((i) => i.image_alt) ? " e na descrição da imagem original" : ""}; sem texto, logotipos, marcas ou pessoas reais.
@@ -830,6 +914,7 @@ export async function runFromSources(c: Ctx) {
   const invented = inventedNumbers(out.content, [...out.used.map((u) => u.text), structure]);
   if (invented.length) reasons.push(`números que não estão nas fontes: ${invented.slice(0, 5).join(", ")}`);
   let content = out.content;
+  if (out.r.blocks?.some((b) => b.type === "image")) content = await renderBlocks(c, out.r.blocks);
   if (c.niche.cite_sources !== false) {
     content += `\n\n**Fontes consultadas:** ${out.used.map((u) => `[${(u.title || u.url).replace(/[[\]]/g, "")}](${u.url})`).join(" · ")}`;
   }
