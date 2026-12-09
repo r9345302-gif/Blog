@@ -211,6 +211,8 @@ function PostPage() {
           <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
             <span>Por</span>
             <PostByline post={post} />
+            <span>·</span>
+            <span>{minutes} min de leitura</span>
             {wasUpdated(post.published_at, post.updated_at) && (
               <>
                 <span>·</span>
