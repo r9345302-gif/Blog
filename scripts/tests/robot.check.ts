@@ -133,6 +133,23 @@ test("capas com IA: gera, guarda no Storage e grava no artigo; sem plano pago, o
   }
 });
 
+test("nicho sem chave própria espera a vez e não usa a chave de outro assunto", () => {
+  const db = freshDb();
+  db.niches.push(niche("ComChave", { next_run_at: iso(D(0, 9)), created_at: iso(D(-5, 9)) }));
+  db.niches.push(niche("SemChave", { next_run_at: iso(D(0, 9)), created_at: iso(D(-5, 8)) }));
+  db.niche_api_keys.push({ niche_id: "n-ComChave", api_key: "k", model: "" });
+  const sim = new Sim(db, undefined, { autoKeys: false });
+  try {
+    sim.tick(D(0, 14, 55));
+    const st = sim.state;
+    assert.equal(postsOf(st, "SemChave").length, 0, "sem chave própria, não publica");
+    assert.ok(postsOf(st, "ComChave").length >= 1, "o nicho com chave publica normalmente");
+    assert.ok(/sem chave do Gemini/.test(sim.ticks[0]!.stdout), "o log diz por que o nicho ficou de fora");
+  } finally {
+    sim.close();
+  }
+});
+
 test("capas desligadas: nenhuma chamada de imagem", () => {
   const sim = new Sim(base({}, { cover_images: false }));
   try {
