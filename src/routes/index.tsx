@@ -3,6 +3,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { nichesQuery, postsQuery, settingsQuery } from "@/lib/api";
 import { groupNiches, navLabel } from "@/lib/niche-groups";
 import { FeaturedTile, ListCard, SectionTitle, SideCard } from "@/components/blog/PostCards";
+import { HomeHero } from "@/components/blog/HomeHero";
 import { LoadMoreList } from "@/components/blog/LoadMoreList";
 import type { Niche, Post } from "@/lib/types";
 import { loadSite, seoHead } from "@/lib/seo";
@@ -45,16 +46,14 @@ function Home() {
   const { data: niches } = useSuspenseQuery(nichesQuery());
   const { data: posts } = useSuspenseQuery(postsQuery({ limit: 30 }));
 
-  // A home não tem manchete visível própria: o h1 (nome e proposta do site) fica para
-  // leitores de tela e buscadores, sem mexer no desenho. As seções seguem como h2.
-  const h1 = `${settings.site_name}${settings.site_tagline ? ` — ${settings.site_tagline}` : ""}`;
-
   if (!posts.length) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-24">
-        <h1 className="sr-only">{h1}</h1>
-        <p className="text-center text-muted-foreground">Os primeiros artigos estão a caminho.</p>
-      </div>
+      <>
+        <HomeHero tagline={settings.site_tagline} />
+        <div className="mx-auto max-w-6xl px-4 py-24">
+          <p className="text-center text-muted-foreground">Os primeiros artigos estão a caminho.</p>
+        </div>
+      </>
     );
   }
 
@@ -63,20 +62,22 @@ function Home() {
   const rest = posts.filter((p) => !featuredIds.has(p.id));
 
   return (
-    <div className="mx-auto max-w-6xl px-4">
-      <h1 className="sr-only">{h1}</h1>
-      {settings.home_layout
-        .filter((b) => b.enabled)
-        .map((block, i) => {
-          if (block.type === "featured") return <Featured key={i} posts={featured} />;
-          if (block.type === "latest")
-            return (
-              <Latest key={i} title={block.title ?? "Últimas publicações"} sidebarTitle={block.sidebar_title ?? "Mais recentes"} posts={rest.length ? rest : posts} />
-            );
-          if (block.type === "niches") return <NicheRows key={i} niches={niches} posts={posts} />;
-          return null;
-        })}
-    </div>
+    <>
+      <HomeHero tagline={settings.site_tagline} />
+      <div className="mx-auto max-w-6xl px-4">
+        {settings.home_layout
+          .filter((b) => b.enabled)
+          .map((block, i) => {
+            if (block.type === "featured") return <Featured key={i} posts={featured} />;
+            if (block.type === "latest")
+              return (
+                <Latest key={i} title={block.title ?? "Últimas publicações"} sidebarTitle={block.sidebar_title ?? "Mais recentes"} posts={rest.length ? rest : posts} />
+              );
+            if (block.type === "niches") return <NicheRows key={i} niches={niches} posts={posts} />;
+            return null;
+          })}
+      </div>
+    </>
   );
 }
 
