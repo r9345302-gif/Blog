@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import type { Author, Post } from "@/lib/types";
-import { authorSubtitle } from "@/lib/author-label";
+import { authorSubtitle, extraRole } from "@/lib/author-label";
 
 export function PostByline({ post }: { post: Post }) {
   if (!post.author_id || !post.author) return <span className="font-semibold text-foreground">{post.author_name}</span>;
   return <>
     <Link to="/autor/$slug" params={{ slug: post.author.slug }} className="font-semibold text-foreground hover:text-primary">{post.author.name}</Link>
-    {post.author.role_label && <span>{post.author.role_label}</span>}
+    {extraRole(post.author) && <span>{extraRole(post.author)}</span>}
   </>;
 }
 
