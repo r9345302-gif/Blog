@@ -59,13 +59,13 @@ export function SiteHeader() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className={`flex items-center gap-1 text-sm font-semibold outline-none hover:text-primary ${sectionActive(g) ? "text-primary" : ""}`}
+                  className={`flex h-16 items-center gap-1 text-sm font-semibold outline-none hover:text-primary ${sectionActive(g) ? "text-primary" : ""}`}
                 >
                   {g.label}
                   <ChevronDown className="h-4 w-4" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60 rounded-2xl p-3">
+              <DropdownMenuContent align="end" sideOffset={8} className="w-60 rounded-2xl p-3">
                 <DropdownMenuLabel className="px-2 py-1 text-[11px] uppercase tracking-widest text-muted-foreground">
                   {g.label}
                 </DropdownMenuLabel>
