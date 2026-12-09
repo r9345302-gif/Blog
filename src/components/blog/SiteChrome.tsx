@@ -155,6 +155,9 @@ export function SiteFooter() {
         <div>
           <h3 className="text-sm font-bold uppercase tracking-wider">Sobre nós</h3>
           <p className="mt-3 text-sm leading-relaxed text-ink-muted">{footerAbout(settings?.about)}</p>
+          <Link to="/sobre" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
+            Conhecer o Pauta →
+          </Link>
         </div>
         <div>
           <h3 className="text-sm font-bold uppercase tracking-wider">Assuntos</h3>
