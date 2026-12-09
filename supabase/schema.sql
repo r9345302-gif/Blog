@@ -939,3 +939,23 @@ begin;
 alter table public.posts add column if not exists hero_facts jsonb not null default '[]'::jsonb;
 commit;
 -- DESFAZER: alter table public.posts drop column if exists hero_facts;
+
+-- ---- Patch 011: uma chave do Gemini por nicho (tabela fechada para o site público)
+begin;
+create table if not exists public.niche_api_keys (
+  niche_id uuid primary key references public.niches(id) on delete cascade,
+  api_key text not null,
+  model text not null default '',
+  updated_at timestamptz not null default now()
+);
+revoke all on public.niche_api_keys from anon;
+grant select, insert, update, delete on public.niche_api_keys to authenticated;
+grant all on public.niche_api_keys to service_role;
+alter table public.niche_api_keys enable row level security;
+drop policy if exists "niche_api_keys admin" on public.niche_api_keys;
+create policy "niche_api_keys admin" on public.niche_api_keys
+  for all
+  using (public.has_role(auth.uid(), 'admin'))
+  with check (public.has_role(auth.uid(), 'admin'));
+commit;
+-- DESFAZER: drop table if exists public.niche_api_keys;
