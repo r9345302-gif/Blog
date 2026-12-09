@@ -5,7 +5,8 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { formatDate, postQuery, postsQuery, settingsQuery, authorQuery, postNavigationQuery } from "@/lib/api";
 import { PostByline, AboutAuthor } from "@/components/blog/PostAuthor";
-import { Cover, NicheBadge } from "@/components/blog/Cover";
+import { Cover } from "@/components/blog/Cover";
+import { PostHero } from "@/components/blog/PostHero";
 import { InlineRelated } from "@/components/blog/InlineRelated";
 import { SectionTitle, SideCard } from "@/components/blog/PostCards";
 import { Comments } from "@/components/blog/Comments";
@@ -198,23 +199,14 @@ function PostPage() {
   const meioAt = totalSecoes >= 6 ? 4 : Math.max(1, Math.floor(totalSecoes / 2));
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <>
+      <PostHero post={post} minutes={minutes} publishedLabel={formatDate(post.published_at)} />
+      <div className="mx-auto max-w-6xl px-4 pb-10 pt-8">
       <div className="grid gap-12 lg:grid-cols-[1fr_300px]">
         <article>
-          {post.niche && (
-            <nav aria-label="Trilha de navegação" className="mb-3 text-xs text-muted-foreground">
-              <Link to="/" className="hover:text-primary">Início</Link>
-              <span className="mx-1.5">›</span>
-              <Link to="/nicho/$slug" params={{ slug: post.niche.slug }} className="hover:text-primary">{post.niche.name}</Link>
-            </nav>
-          )}
-          <NicheBadge post={post} />
-          <h1 className="mt-3 text-4xl font-black leading-[1.1] tracking-tight md:text-5xl">{post.title}</h1>
-          {post.excerpt && <p className="mt-4 font-serif text-xl text-muted-foreground">{post.excerpt}</p>}
-          <div className="mt-5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+            <span>Por</span>
             <PostByline post={post} />
-            <span>·</span>
-            <time dateTime={post.published_at ?? undefined}>{formatDate(post.published_at)}</time>
             {wasUpdated(post.published_at, post.updated_at) && (
               <>
                 <span>·</span>
@@ -223,10 +215,8 @@ function PostPage() {
                 </span>
               </>
             )}
-            <span>·</span>
-            <span>{minutes} min de leitura</span>
           </div>
-          <figure className="mt-8 rounded-2xl border border-border bg-muted/40 p-3 md:p-4">
+          <figure className="mt-6 rounded-2xl border border-border bg-muted/40 p-3 md:p-4">
             <Cover post={post} size="lg" full className="aspect-[21/9] rounded-xl" />
             {post.cover_url && (settings.cover_caption?.trim() || post.cover_credit?.trim()) && (
               <figcaption className="mt-3 flex flex-wrap items-baseline gap-x-3 px-1 text-xs text-muted-foreground">
@@ -300,6 +290,7 @@ function PostPage() {
           ))}
         </aside>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
