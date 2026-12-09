@@ -52,6 +52,9 @@ O robô tenta de novo com espera crescente e só pausa depois de 5 falhas em 24 
 ### Aprovei ou editei algo e o site não mudou
 A mudança entra no ar em até uns 20 minutos (a próxima rodada do robô pede a recriação). Saúde do robô → Site mostra se há mudanças esperando. Se passar muito disso, abra Actions → **Publicar site**: se estiver vermelho, o passo "Verificar o site gerado" diz o que faltou, e o site anterior continua no ar enquanto isso. Só como último recurso, crie a variável `VERIFY_BUILD` com o valor `off` para publicar sem a verificação.
 
+### Clico num post ou assunto e a página não muda (só abre recarregando)
+Isso aconteceu no site ao vivo em 09/12/2026 e a causa era o site publicado estar desatualizado: o rodapé da versão antiga dizia "Powered by Supabase & Next.js" e mostrava seções ("Mais lidas", "Também pode gostar") que não existem no código atual. O código atual usa `<Link>` do roteador em todos os links internos, com o prefixo da subpasta (`/Blog/`), e a navegação sem recarregar é coberta pelo teste `src/test/app-routing.test.tsx` (navega da home para um post e um nicho e volta). Se voltar a acontecer: abra Actions → **Publicar site** e veja se a última execução está verde — se estiver vermelha, o site antigo continua no ar e o passo "Verificar o site gerado" diz o motivo. Depois de um deploy verde, limpe o cache do navegador (ou abra em aba anônima) e clique de novo sem recarregar.
+
 ### Erros do Gemini
 - **429 / limite de uso:** a cota é da chave daquele nicho. O robô tenta aquele nicho de novo em 1 hora e segue para os outros, que têm chaves próprias. Se a cota do dia acabou, só volta quando ela renovar.
 - **403 ou "API key not valid":** a chave está errada ou foi revogada. Troque a chave daquele nicho (próximo item).
