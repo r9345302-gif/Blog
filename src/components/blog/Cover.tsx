@@ -1,1 +1,119 @@
-aW1wb3J0IHR5cGUgeyBQb3N0IH0gZnJvbSAiQC9saWIvdHlwZXMiOwppbXBvcnQgeyBjbiB9IGZyb20gIkAvbGliL3V0aWxzIjsKCi8qKgogKiBDYXBhIGRvIGFydGlnbzogYSBpbWFnZW0gZ2VyYWRhIHBvciBJQSwgcXVhbmRvIGV4aXN0aXIgKG1pbmlhdHVyYSBsZXZlIG5hcyBsaXN0YXM7IGBmdWxsYCB1c2EgYSBpbWFnZW0gZ3JhbmRlKSwKICogb3UsIHNlbSBpbWFnZW0sIHVtIGNhbXBvIGNvbSBhIGNvciBkbyBhc3N1bnRvLCB1bWEgaW5pY2lhbCBncmFuZGUgZSBsaXN0cmFzLgogKi8KLyoqCiAqIFZlcnPDo28gZG8gYXJxdWl2byBkZSBjYXBhIG5vIFN0b3JhZ2UuIFByZWNpc2Egc2VyIGEgbWVzbWEgZGUgYENPVkVSX1RBR2AgZW0KICogYHNjcmlwdHMvc291cmNlLWNvdmVycy50c2A6IGEgbWluaWF0dXJhIHBlcXVlbmEgc8OzIGV4aXN0ZSBwYXJhIGFzIGNhcGFzIGdlcmFkYXMgY29tIGVzdGEgdmVyc8Ojby4KICogTXVkYXIgYXF1aSAoZSBsw6EpIG11ZGEgbyBlbmRlcmXDp28gZSBkZXJydWJhIG8gY2FjaGUgZGUgMSBhbm8gZG8gbmF2ZWdhZG9yLgogKi8KY29uc3QgQ09WRVJfVEFHID0gImhkMiI7Ci8qKiBWZXJzw6NvIGV4dHJhIG5vIGVuZGVyZcOnbywgcGFyYSBmb3LDp2FyIG8gZG93bmxvYWQgcXVhbmRvIHPDsyBvIGFycXVpdm8gbXVkb3UgZGUgY29udGXDumRvLiAqLwpjb25zdCBUSFVNQl9WRVJTSU9OID0gIjIiOwpjb25zdCB2ZXJzaW9uZWQgPSAodXJsOiBzdHJpbmcpID0+IGAke3VybH0ke3VybC5pbmNsdWRlcygiPyIpID8gIiYiIDogIj8ifXY9JHtUSFVNQl9WRVJTSU9OfWA7CgovKioKICogRW5kZXJlw6dvcyBkYSBtaW5pYXR1cmEgZ3JhbmRlICg5NjAgcHgpIGUgZGEgcGVxdWVuYSAoMjQwIHB4KSwgasOhIGNvbSBhIHZlcnPDo28gbm8gZmltLgogKiBBIHBlcXVlbmEgc8OzIMOpIHVzYWRhIHF1YW5kbyBhIGNhcGEgw6kgZGEgdmVyc8OjbyBhdHVhbCDigJQgY2FwYXMgYW50aWdhcyBuw6NvIHTDqm0gZXNzZSBhcnF1aXZvIGUKICogcXVlYnJhcmlhbSBubyBjYXJ0w6NvLgogKi8KZXhwb3J0IGZ1bmN0aW9uIGNvdmVyU291cmNlcyhwb3N0OiBQb3N0KTogeyB0aHVtYjogc3RyaW5nOyBtaW5pOiBzdHJpbmcgfSB7CiAgY29uc3QgYXR1YWwgPQogICAgcG9zdC5jb3Zlcl90aHVtYl91cmwgJiYgcG9zdC5jb3Zlcl90aHVtYl91cmwuaW5jbHVkZXMoYC0ke0NPVkVSX1RBR30tdGh1bWJgKQogICAgICA/IHBvc3QuY292ZXJfdGh1bWJfdXJsCiAgICAgIDogIiI7CiAgaWYgKCFhdHVhbCkgcmV0dXJuIHsgdGh1bWI6IHBvc3QuY292ZXJfdGh1bWJfdXJsID8/ICIiLCBtaW5pOiAiIiB9OwogIHJldHVybiB7IHRodW1iOiB2ZXJzaW9uZWQoYXR1YWwpLCBtaW5pOiB2ZXJzaW9uZWQoYXR1YWwucmVwbGFjZSgvLXRodW1iXC53ZWJwJC8sICItbWluaS53ZWJwIikpIH07Cn0KCmV4cG9ydCBmdW5jdGlvbiBDb3Zlcih7CiAgcG9zdCwKICBjbGFzc05hbWUsCiAgc2l6ZSA9ICJtZCIsCiAgZnVsbCwKICBib3gsCn06IHsKICBwb3N0OiBQb3N0OwogIGNsYXNzTmFtZT86IHN0cmluZzsKICBzaXplPzogInNtIiB8ICJtZCIgfCAibGciOwogIGZ1bGw/OiBib29sZWFuOwogIC8qKiBMYXJndXJhIHJlYWwgZG8gY2FydMOjbyBuYSB0ZWxhOiBzZW0gaXNzbyBvIG5hdmVnYWRvciBiYWl4YSA5NjAgcHggcGFyYSB1bSBxdWFkcmFkbyBkZSA4MCBweC4gKi8KICBib3g/OiBzdHJpbmc7Cn0pIHsKICBjb25zdCB7IHRodW1iLCBtaW5pIH0gPSBjb3ZlclNvdXJjZXMocG9zdCk7CiAgY29uc3Qgc3JjID0gZnVsbCA/IHBvc3QuY292ZXJfdXJsIDogdGh1bWIgfHwgcG9zdC5jb3Zlcl91cmw7CiAgaWYgKHNyYykgewogICAgLy8gVHLDqnMgdGFtYW5ob3M6IG5vIGNhcnTDo28gcGVxdWVubyBvIG5hdmVnYWRvciBwZWdhIGEgZGUgMjQwIHB4IChuw610aWRhIGVtIHRlbGEgcmV0aW5hIGUgbGV2ZSksCiAgICAvLyBubyBjYXJ0w6NvIGdyYW5kZSBhIGRlIDk2MCBweCBlIG5vIHRvcG8gZG8gYXJ0aWdvIG8gYXJxdWl2byBncmFuZGUuIEFudGVzIHRvZG9zIHJlY2ViaWFtIGEKICAgIC8vIG1lc21hIGltYWdlbSwgZSBhIHBlcXVlbmEgc2HDrWEgYm9ycmFkYSBwb3Igc2VyIHJlZHV6aWRhIG5hIGhvcmEgZGUgcGludGFyLgogICAgY29uc3Qgc3JjU2V0ID0gWwogICAgICBtaW5pICYmIGAke21pbml9IDI0MHdgLAogICAgICB0aHVtYiAmJiBgJHt0aHVtYn0gOTYwd2AsCiAgICAgIHBvc3QuY292ZXJfdXJsICYmIGAke3Bvc3QuY292ZXJfdXJsfSAyMDQ4d2AsCiAgICBdCiAgICAgIC5maWx0ZXIoQm9vbGVhbikKICAgICAgLmpvaW4oIiwgIik7CiAgICBjb25zdCBzaXplcyA9CiAgICAgIGJveCA/PyAoZnVsbCA/ICIxMDB2dyIgOiAiKG1pbi13aWR0aDogMTAyNHB4KSA0MjBweCwgKG1pbi13aWR0aDogNjQwcHgpIDUwdncsIDEwMHZ3Iik7CiAgICByZXR1cm4gKAogICAgICA8ZGl2IGNsYXNzTmFtZT17Y24oInJlbGF0aXZlIG92ZXJmbG93LWhpZGRlbiBiZy1pbmsiLCBjbGFzc05hbWUpfT4KICAgICAgICA8aW1nCiAgICAgICAgICBzcmM9e3NyY30KICAgICAgICAgIHNyY1NldD17c3JjU2V0IHx8IHVuZGVmaW5lZH0KICAgICAgICAgIHNpemVzPXtzcmNTZXQgPyBzaXplcyA6IHVuZGVmaW5lZH0KICAgICAgICAgIGFsdD17cG9zdC5jb3Zlcl9hbHQ/LnRyaW0oKSB8fCBwb3N0LnRpdGxlfQogICAgICAgICAgd2lkdGg9e2Z1bGwgPyAyMDQ4IDogOTYwfQogICAgICAgICAgaGVpZ2h0PXtmdWxsID8gODc4IDogNTQwfQogICAgICAgICAgbG9hZGluZz17ZnVsbCA/ICJlYWdlciIgOiAibGF6eSJ9CiAgICAgICAgICBmZXRjaFByaW9yaXR5PXtmdWxsID8gImhpZ2giIDogImF1dG8ifQogICAgICAgICAgZGVjb2Rpbmc9e2Z1bGwgPyAic3luYyIgOiAiYXN5bmMifQogICAgICAgICAgY2xhc3NOYW1lPSJhYnNvbHV0ZSBpbnNldC0wIGgtZnVsbCB3LWZ1bGwgb2JqZWN0LWNvdmVyIgogICAgICAgIC8+CiAgICAgIDwvZGl2PgogICAgKTsKICB9CiAgLy8gU2VtIGltYWdlbSwgbyBjYW1wbyB1c2EgYSBjb3IgZG8gYXNzdW50by4gQSBjb3IgdmFpIHBhcmEgYSB2YXJpw6F2ZWwKICAvLyAtLWNvdmVyLWNvbG9yIHBvciBKYXZhU2NyaXB0IChDU1NPTSwgcXVlIGEgQ1NQIHBlcm1pdGUpIGUgbyBncmFkaWVudGUKICAvLyB2aXZlIG5hIGNsYXNzZSAuY292ZXItY29sb3ItZmllbGQgKHNyYy9zdHlsZXMvYXJ0aWNsZS5jc3MpIOKAlCBudW5jYSBwb3IKICAvLyBhdHJpYnV0byBzdHlsZS4gU8OzIHZhbGUgY29yIGhleGFkZWNpbWFsOyBxdWFscXVlciBvdXRybyB2YWxvciB2aW5kbyBkbwogIC8vIGJhbmNvIGNhaSBubyBsYXJhbmphIHBhZHLDo28uCiAgY29uc3QgcmF3Q29sb3IgPSBwb3N0Lm5pY2hlPy5jb2xvciA/PyAiI2Q5NDgwZiI7CiAgY29uc3QgY29sb3IgPSAvXiMoPzpbMC05YS1mQS1GXXszfXxbMC05YS1mQS1GXXs2fSkkLy50ZXN0KHJhd0NvbG9yKSA/IHJhd0NvbG9yIDogIiNkOTQ4MGYiOwogIGNvbnN0IGluaXRpYWwgPSBwb3N0LnRpdGxlCiAgICAucmVwbGFjZSgvW15ccHtMfVxwe059XS9ndSwgIiIpCiAgICAuY2hhckF0KDApCiAgICAudG9VcHBlckNhc2UoKTsKICByZXR1cm4gKAogICAgPGRpdgogICAgICByZWY9eyhlbCkgPT4gewogICAgICAgIGlmIChlbCkgZWwuc3R5bGUuc2V0UHJvcGVydHkoIi0tY292ZXItY29sb3IiLCBjb2xvcik7CiAgICAgIH19CiAgICAgIGNsYXNzTmFtZT17Y24oImNvdmVyLWNvbG9yLWZpZWxkIHJlbGF0aXZlIG92ZXJmbG93LWhpZGRlbiBiZy1pbmsiLCBjbGFzc05hbWUpfQogICAgICBhcmlhLWhpZGRlbgogICAgPgogICAgICA8c3BhbgogICAgICAgIGNsYXNzTmFtZT17Y24oCiAgICAgICAgICAiYWJzb2x1dGUgLWJvdHRvbS1bMC4xOGVtXSByaWdodC1bMC4wNmVtXSBmb250LWJsYWNrIGxlYWRpbmctbm9uZSB0ZXh0LWluay1mb3JlZ3JvdW5kLzI1IHNlbGVjdC1ub25lIiwKICAgICAgICAgIHNpemUgPT09ICJzbSIgJiYgInRleHQtNnhsIiwKICAgICAgICAgIHNpemUgPT09ICJtZCIgJiYgInRleHQtWzhyZW1dIiwKICAgICAgICAgIHNpemUgPT09ICJsZyIgJiYgInRleHQtWzE0cmVtXSIsCiAgICAgICAgKX0KICAgICAgPgogICAgICAgIHtpbml0aWFsfQogICAgICA8L3NwYW4+CiAgICAgIDxkaXYgY2xhc3NOYW1lPSJhYnNvbHV0ZSBpbnNldC0wIGJnLVtyZXBlYXRpbmctbGluZWFyLWdyYWRpZW50KDkwZGVnLHRyYW5zcGFyZW50XzAsdHJhbnNwYXJlbnRfMjNweCxva2xjaCgxXzBfMC8wLjA1KV8yNHB4KV0iIC8+CiAgICA8L2Rpdj4KICApOwp9CgpleHBvcnQgZnVuY3Rpb24gTmljaGVCYWRnZSh7IHBvc3QgfTogeyBwb3N0OiBQb3N0IH0pIHsKICBpZiAoIXBvc3QubmljaGUpIHJldHVybiBudWxsOwogIHJldHVybiAoCiAgICA8c3BhbiBjbGFzc05hbWU9ImlubGluZS1ibG9jayBiZy1pbmsgcHgtMiBweS0wLjUgdGV4dC1bMTBweF0gZm9udC1ib2xkIHVwcGVyY2FzZSB0cmFja2luZy13aWRlciB0ZXh0LWluay1mb3JlZ3JvdW5kIj4KICAgICAge3Bvc3QubmljaGUubmFtZX0KICAgIDwvc3Bhbj4KICApOwp9Cg==
+import type { Post } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+/**
+ * Capa do artigo: a imagem gerada por IA, quando existir (miniatura leve nas listas; `full` usa a imagem grande),
+ * ou, sem imagem, um campo com a cor do assunto, uma inicial grande e listras.
+ */
+/**
+ * Versão do arquivo de capa no Storage. Precisa ser a mesma de `COVER_TAG` em
+ * `scripts/source-covers.ts`: a miniatura pequena só existe para as capas geradas com esta versão.
+ * Mudar aqui (e lá) muda o endereço e derruba o cache de 1 ano do navegador.
+ */
+const COVER_TAG = "hd2";
+/** Versão extra no endereço, para forçar o download quando só o arquivo mudou de conteúdo. */
+const THUMB_VERSION = "2";
+const versioned = (url: string) => `${url}${url.includes("?") ? "&" : "?"}v=${THUMB_VERSION}`;
+
+/**
+ * Endereços da miniatura grande (960 px) e da pequena (240 px), já com a versão no fim.
+ * A pequena só é usada quando a capa é da versão atual — capas antigas não têm esse arquivo e
+ * quebrariam no cartão.
+ */
+export function coverSources(post: Post): { thumb: string; mini: string } {
+  const atual =
+    post.cover_thumb_url && post.cover_thumb_url.includes(`-${COVER_TAG}-thumb`)
+      ? post.cover_thumb_url
+      : "";
+  if (!atual) return { thumb: post.cover_thumb_url ?? "", mini: "" };
+  return { thumb: versioned(atual), mini: versioned(atual.replace(/-thumb\.webp$/, "-mini.webp")) };
+}
+
+export function Cover({
+  post,
+  className,
+  size = "md",
+  full,
+  box,
+}: {
+  post: Post;
+  className?: string;
+  size?: "sm" | "md" | "lg";
+  full?: boolean;
+  /** Largura real do cartão na tela: sem isso o navegador baixa 960 px para um quadrado de 80 px. */
+  box?: string;
+}) {
+  const { thumb, mini } = coverSources(post);
+  const src = full ? post.cover_url : thumb || post.cover_url;
+  if (src) {
+    // Três tamanhos: no cartão pequeno o navegador pega a de 240 px (nítida em tela retina e leve),
+    // no cartão grande a de 960 px e no topo do artigo o arquivo grande. Antes todos recebiam a
+    // mesma imagem, e a pequena saía borrada por ser reduzida na hora de pintar.
+    const srcSet = [
+      mini && `${mini} 240w`,
+      thumb && `${thumb} 960w`,
+      post.cover_url && `${post.cover_url} 2048w`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const sizes =
+      box ?? (full ? "100vw" : "(min-width: 1024px) 420px, (min-width: 640px) 50vw, 100vw");
+    return (
+      <div className={cn("relative overflow-hidden bg-ink", className)}>
+        <img
+          src={src}
+          srcSet={srcSet || undefined}
+          sizes={srcSet ? sizes : undefined}
+          alt={post.cover_alt?.trim() || post.title}
+          width={full ? 2048 : 960}
+          height={full ? 878 : 540}
+          loading={full ? "eager" : "lazy"}
+          fetchPriority={full ? "high" : "auto"}
+          decoding={full ? "sync" : "async"}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      </div>
+    );
+  }
+  // Sem imagem, o campo usa a cor do assunto. A cor vai para a variável
+  // --cover-color por JavaScript (CSSOM, que a CSP permite) e o gradiente
+  // vive na classe .cover-color-field (src/styles/article.css) — nunca por
+  // atributo style. Só vale cor hexadecimal; qualquer outro valor vindo do
+  // banco cai no laranja padrão.
+  const rawColor = post.niche?.color ?? "#d9480f";
+  const color = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(rawColor) ? rawColor : "#d9480f";
+  const initial = post.title
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .charAt(0)
+    .toUpperCase();
+  return (
+    <div
+      ref={(el) => {
+        if (el) el.style.setProperty("--cover-color", color);
+      }}
+      className={cn("cover-color-field relative overflow-hidden bg-ink", className)}
+      aria-hidden
+    >
+      <span
+        className={cn(
+          "absolute -bottom-[0.18em] right-[0.06em] font-black leading-none text-ink-foreground/25 select-none",
+          size === "sm" && "text-6xl",
+          size === "md" && "text-[8rem]",
+          size === "lg" && "text-[14rem]",
+        )}
+      >
+        {initial}
+      </span>
+      <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0,transparent_23px,oklch(1_0_0/0.05)_24px)]" />
+    </div>
+  );
+}
+
+export function NicheBadge({ post }: { post: Post }) {
+  if (!post.niche) return null;
+  return (
+    <span className="inline-block bg-ink px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-foreground">
+      {post.niche.name}
+    </span>
+  );
+}

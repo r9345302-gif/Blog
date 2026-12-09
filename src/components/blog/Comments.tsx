@@ -1,1 +1,169 @@
-aW1wb3J0IHsgdXNlUXVlcnksIHVzZVF1ZXJ5Q2xpZW50IH0gZnJvbSAiQHRhbnN0YWNrL3JlYWN0LXF1ZXJ5IjsKaW1wb3J0IHsgdXNlUmVmLCB1c2VTdGF0ZSB9IGZyb20gInJlYWN0IjsKaW1wb3J0IHsgdG9hc3QgfSBmcm9tICJzb25uZXIiOwppbXBvcnQgeyBjb21tZW50c1F1ZXJ5LCBmb3JtYXREYXRlLCBzZXNzaW9uSWQgfSBmcm9tICJAL2xpYi9hcGkiOwppbXBvcnQgeyBzdXBhYmFzZSB9IGZyb20gIkAvbGliL3N1cGFiYXNlIjsKaW1wb3J0IHR5cGUgeyBDb21tZW50IH0gZnJvbSAiQC9saWIvdHlwZXMiOwoKZnVuY3Rpb24gRm9ybSh7CiAgcG9zdElkLAogIHBhcmVudElkLAogIG9uRG9uZSwKfTogewogIHBvc3RJZDogc3RyaW5nOwogIHBhcmVudElkPzogc3RyaW5nOwogIG9uRG9uZT86ICgpID0+IHZvaWQ7Cn0pIHsKICBjb25zdCBxYyA9IHVzZVF1ZXJ5Q2xpZW50KCk7CiAgY29uc3QgW25hbWUsIHNldE5hbWVdID0gdXNlU3RhdGUoIiIpOwogIGNvbnN0IFtib2R5LCBzZXRCb2R5XSA9IHVzZVN0YXRlKCIiKTsKICBjb25zdCBbYnVzeSwgc2V0QnVzeV0gPSB1c2VTdGF0ZShmYWxzZSk7CiAgY29uc3QgW3RyYXAsIHNldFRyYXBdID0gdXNlU3RhdGUoIiIpOyAvLyBpc2NhIGFudGktcm9iw7Q6IHBlc3NvYXMgbsOjbyB2ZWVtIG5lbSBwcmVlbmNoZW0gZXN0ZSBjYW1wbwogIGNvbnN0IG9wZW5lZEF0ID0gdXNlUmVmKERhdGUubm93KCkpOwoKICBhc3luYyBmdW5jdGlvbiBzdWJtaXQoZTogUmVhY3QuRm9ybUV2ZW50KSB7CiAgICBlLnByZXZlbnREZWZhdWx0KCk7CiAgICBpZiAobmFtZS50cmltKCkubGVuZ3RoIDwgMiB8fCBib2R5LnRyaW0oKS5sZW5ndGggPCAyKSB7CiAgICAgIHRvYXN0LmVycm9yKCJQcmVlbmNoYSBub21lIGUgY29tZW50w6FyaW8uIik7CiAgICAgIHJldHVybjsKICAgIH0KICAgIGlmICghc3VwYWJhc2UpIHsKICAgICAgdG9hc3QuaW5mbygiQ29tZW50w6FyaW9zIGZ1bmNpb25hbSBhcMOzcyBjb25lY3RhciBvIGJhbmNvIGRlIGRhZG9zLiIpOwogICAgICByZXR1cm47CiAgICB9CiAgICBpZiAoRGF0ZS5ub3coKSAtIG9wZW5lZEF0LmN1cnJlbnQgPCAzMDAwKSB7CiAgICAgIHRvYXN0LmluZm8oIlVtIGluc3RhbnRlLi4uIHJldmlzZSBzZXUgY29tZW50w6FyaW8gZSBlbnZpZSBkZSBub3ZvLiIpOwogICAgICByZXR1cm47CiAgICB9CiAgICBzZXRCdXN5KHRydWUpOwogICAgY29uc3QgeyBkYXRhLCBlcnJvciB9ID0gYXdhaXQgc3VwYWJhc2UucnBjKCJhZGRfY29tbWVudCIsIHsKICAgICAgX3Bvc3RfaWQ6IHBvc3RJZCwKICAgICAgX2F1dGhvcjogbmFtZS50cmltKCkuc2xpY2UoMCwgNjApLAogICAgICBfYm9keTogYm9keS50cmltKCkuc2xpY2UoMCwgMzAwMCksCiAgICAgIF9wYXJlbnRfaWQ6IHBhcmVudElkID8/IG51bGwsCiAgICAgIF9ocDogdHJhcCwKICAgICAgX3Nlc3Npb246IHNlc3Npb25JZCgpLAogICAgfSk7CiAgICBzZXRCdXN5KGZhbHNlKTsKICAgIGNvbnN0IHN0YXR1cyA9IFN0cmluZyhkYXRhID8/ICIiKTsKICAgIGlmIChlcnJvciB8fCBzdGF0dXMgPT09ICJpbnZhbGlkIikgewogICAgICB0b2FzdC5lcnJvcigiTsOjbyBmb2kgcG9zc8OtdmVsIHB1YmxpY2FyIG8gY29tZW50w6FyaW8uIENvbmZpcmEgbyBub21lIGUgbyB0ZXh0by4iKTsKICAgICAgcmV0dXJuOwogICAgfQogICAgaWYgKHN0YXR1cyA9PT0gImxpbWl0ZWQiKSB7CiAgICAgIHRvYXN0LmVycm9yKCJNdWl0b3MgY29tZW50w6FyaW9zIGVtIHBvdWNvIHRlbXBvLiBUZW50ZSBkZSBub3ZvIG1haXMgdGFyZGUuIik7CiAgICAgIHJldHVybjsKICAgIH0KICAgIGxvY2FsU3RvcmFnZS5zZXRJdGVtKCJjb21tZW50X25hbWUiLCBuYW1lLnRyaW0oKSk7CiAgICBzZXRCb2R5KCIiKTsKICAgIGlmIChzdGF0dXMgPT09ICJwZW5kaW5nIikgdG9hc3Quc3VjY2VzcygiQ29tZW50w6FyaW8gZW52aWFkbyEgRWxlIGFwYXJlY2UgZGVwb2lzIGRlIGFwcm92YWRvLiIpOwogICAgcWMuaW52YWxpZGF0ZVF1ZXJpZXMoeyBxdWVyeUtleTogWyJjb21tZW50cyIsIHBvc3RJZF0gfSk7CiAgICBvbkRvbmU/LigpOwogIH0KCiAgY29uc3QgbmFtZUlkID0gYGNvbW1lbnQtbmFtZS0ke3BhcmVudElkID8/ICJyb290In1gOwogIGNvbnN0IGJvZHlJZCA9IGBjb21tZW50LWJvZHktJHtwYXJlbnRJZCA/PyAicm9vdCJ9YDsKCiAgcmV0dXJuICgKICAgIDxmb3JtIG9uU3VibWl0PXtzdWJtaXR9IGNsYXNzTmFtZT0ic3BhY2UteS0zIj4KICAgICAgPGlucHV0CiAgICAgICAgdHlwZT0idGV4dCIKICAgICAgICBuYW1lPSJ3ZWJzaXRlIgogICAgICAgIHZhbHVlPXt0cmFwfQogICAgICAgIG9uQ2hhbmdlPXsoZSkgPT4gc2V0VHJhcChlLnRhcmdldC52YWx1ZSl9CiAgICAgICAgdGFiSW5kZXg9ey0xfQogICAgICAgIGF1dG9Db21wbGV0ZT0ib2ZmIgogICAgICAgIGFyaWEtaGlkZGVuPSJ0cnVlIgogICAgICAgIGNsYXNzTmFtZT0iY29tbWVudC1ob25leXBvdCIKICAgICAgLz4KICAgICAgPGxhYmVsCiAgICAgICAgaHRtbEZvcj17bmFtZUlkfQogICAgICAgIGNsYXNzTmFtZT0iYmxvY2sgdGV4dC14cyBmb250LWJvbGQgdXBwZXJjYXNlIHRyYWNraW5nLXdpZGVyIHRleHQtbXV0ZWQtZm9yZWdyb3VuZCIKICAgICAgPgogICAgICAgIFNldSBub21lCiAgICAgIDwvbGFiZWw+CiAgICAgIDxpbnB1dAogICAgICAgIGlkPXtuYW1lSWR9CiAgICAgICAgdmFsdWU9e25hbWV9CiAgICAgICAgb25Gb2N1cz17KCkgPT4gIW5hbWUgJiYgc2V0TmFtZShsb2NhbFN0b3JhZ2UuZ2V0SXRlbSgiY29tbWVudF9uYW1lIikgPz8gIiIpfQogICAgICAgIG9uQ2hhbmdlPXsoZSkgPT4gc2V0TmFtZShlLnRhcmdldC52YWx1ZSl9CiAgICAgICAgcGxhY2Vob2xkZXI9IlNldSBub21lIgogICAgICAgIG1heExlbmd0aD17NjB9CiAgICAgICAgY2xhc3NOYW1lPSJoLTEwIHctZnVsbCBtYXgtdy14cyBib3JkZXIgYm9yZGVyLWlucHV0IGJnLWNhcmQgcHgtMyB0ZXh0LXNtIG91dGxpbmUtbm9uZSBmb2N1czpib3JkZXItcHJpbWFyeSIKICAgICAgLz4KICAgICAgPGxhYmVsCiAgICAgICAgaHRtbEZvcj17Ym9keUlkfQogICAgICAgIGNsYXNzTmFtZT0iYmxvY2sgdGV4dC14cyBmb250LWJvbGQgdXBwZXJjYXNlIHRyYWNraW5nLXdpZGVyIHRleHQtbXV0ZWQtZm9yZWdyb3VuZCIKICAgICAgPgogICAgICAgIENvbWVudMOhcmlvCiAgICAgIDwvbGFiZWw+CiAgICAgIDx0ZXh0YXJlYQogICAgICAgIGlkPXtib2R5SWR9CiAgICAgICAgdmFsdWU9e2JvZHl9CiAgICAgICAgb25DaGFuZ2U9eyhlKSA9PiBzZXRCb2R5KGUudGFyZ2V0LnZhbHVlKX0KICAgICAgICBwbGFjZWhvbGRlcj17CiAgICAgICAgICBwYXJlbnRJZCA/ICJFc2NyZXZhIHN1YSByZXNwb3N0YS4uLiIgOiAiTyBxdWUgdm9jw6ogYWNob3U/IFBhcnRpY2lwZSBkYSBjb252ZXJzYS4uLiIKICAgICAgICB9CiAgICAgICAgbWF4TGVuZ3RoPXszMDAwfQogICAgICAgIHJvd3M9e3BhcmVudElkID8gMyA6IDR9CiAgICAgICAgY2xhc3NOYW1lPSJ3LWZ1bGwgYm9yZGVyIGJvcmRlci1pbnB1dCBiZy1jYXJkIHAtMyB0ZXh0LXNtIG91dGxpbmUtbm9uZSBmb2N1czpib3JkZXItcHJpbWFyeSIKICAgICAgLz4KICAgICAgPGJ1dHRvbgogICAgICAgIGRpc2FibGVkPXtidXN5fQogICAgICAgIGNsYXNzTmFtZT0iYmctcHJpbWFyeSBweC01IHB5LTIgdGV4dC1zbSBmb250LWJvbGQgdGV4dC1wcmltYXJ5LWZvcmVncm91bmQgZGlzYWJsZWQ6b3BhY2l0eS01MCIKICAgICAgPgogICAgICAgIHtwYXJlbnRJZCA/ICJSZXNwb25kZXIiIDogIkNvbWVudGFyIn0KICAgICAgPC9idXR0b24+CiAgICA8L2Zvcm0+CiAgKTsKfQoKZnVuY3Rpb24gSXRlbSh7IGMsIGFsbCwgcG9zdElkIH06IHsgYzogQ29tbWVudDsgYWxsOiBDb21tZW50W107IHBvc3RJZDogc3RyaW5nIH0pIHsKICBjb25zdCBbcmVwbHlpbmcsIHNldFJlcGx5aW5nXSA9IHVzZVN0YXRlKGZhbHNlKTsKICBjb25zdCByZXBsaWVzID0gYWxsLmZpbHRlcigoeCkgPT4geC5wYXJlbnRfaWQgPT09IGMuaWQpOwogIHJldHVybiAoCiAgICA8bGkgY2xhc3NOYW1lPSJweS01Ij4KICAgICAgPGRpdiBjbGFzc05hbWU9ImZsZXggaXRlbXMtYmFzZWxpbmUgZ2FwLTIiPgogICAgICAgIDxzcGFuIGNsYXNzTmFtZT0iZm9udC1ib2xkIj57Yy5hdXRob3JfbmFtZX08L3NwYW4+CiAgICAgICAgPHNwYW4gY2xhc3NOYW1lPSJ0ZXh0LXhzIHRleHQtbXV0ZWQtZm9yZWdyb3VuZCI+e2Zvcm1hdERhdGUoYy5jcmVhdGVkX2F0KX08L3NwYW4+CiAgICAgIDwvZGl2PgogICAgICA8cCBjbGFzc05hbWU9Im10LTEgd2hpdGVzcGFjZS1wcmUtbGluZSB0ZXh0LVsxNXB4XSBsZWFkaW5nLXJlbGF4ZWQiPntjLmJvZHl9PC9wPgogICAgICA8YnV0dG9uCiAgICAgICAgb25DbGljaz17KCkgPT4gc2V0UmVwbHlpbmcoIXJlcGx5aW5nKX0KICAgICAgICBjbGFzc05hbWU9Im10LTIgdGV4dC14cyBmb250LWJvbGQgdXBwZXJjYXNlIHRleHQtcHJpbWFyeSIKICAgICAgPgogICAgICAgIFJlc3BvbmRlcgogICAgICA8L2J1dHRvbj4KICAgICAge3JlcGx5aW5nICYmICgKICAgICAgICA8ZGl2IGNsYXNzTmFtZT0ibXQtMyI+CiAgICAgICAgICA8Rm9ybSBwb3N0SWQ9e3Bvc3RJZH0gcGFyZW50SWQ9e2MuaWR9IG9uRG9uZT17KCkgPT4gc2V0UmVwbHlpbmcoZmFsc2UpfSAvPgogICAgICAgIDwvZGl2PgogICAgICApfQogICAgICB7cmVwbGllcy5sZW5ndGggPiAwICYmICgKICAgICAgICA8dWwgY2xhc3NOYW1lPSJtbC01IG10LTIgYm9yZGVyLWwtMiBwbC01Ij4KICAgICAgICAgIHtyZXBsaWVzLm1hcCgocikgPT4gKAogICAgICAgICAgICA8SXRlbSBrZXk9e3IuaWR9IGM9e3J9IGFsbD17YWxsfSBwb3N0SWQ9e3Bvc3RJZH0gLz4KICAgICAgICAgICkpfQogICAgICAgIDwvdWw+CiAgICAgICl9CiAgICA8L2xpPgogICk7Cn0KCmV4cG9ydCBmdW5jdGlvbiBDb21tZW50cyh7IHBvc3RJZCB9OiB7IHBvc3RJZDogc3RyaW5nIH0pIHsKICBjb25zdCB7IGRhdGEgPSBbXSB9ID0gdXNlUXVlcnkoeyAuLi5jb21tZW50c1F1ZXJ5KHBvc3RJZCksIGVuYWJsZWQ6ICEhc3VwYWJhc2UgfSk7CiAgY29uc3Qgcm9vdHMgPSBkYXRhLmZpbHRlcigoYykgPT4gIWMucGFyZW50X2lkKTsKICByZXR1cm4gKAogICAgPHNlY3Rpb24gY2xhc3NOYW1lPSJtdC0xMiI+CiAgICAgIDxoMiBjbGFzc05hbWU9InRleHQtMnhsIGZvbnQtYmxhY2siPkNvbWVudMOhcmlvcyAoe2RhdGEubGVuZ3RofSk8L2gyPgogICAgICA8ZGl2IGNsYXNzTmFtZT0ibXQtNSI+CiAgICAgICAgPEZvcm0gcG9zdElkPXtwb3N0SWR9IC8+CiAgICAgIDwvZGl2PgogICAgICA8dWwgY2xhc3NOYW1lPSJtdC02IGRpdmlkZS15Ij4KICAgICAgICB7cm9vdHMubWFwKChjKSA9PiAoCiAgICAgICAgICA8SXRlbSBrZXk9e2MuaWR9IGM9e2N9IGFsbD17ZGF0YX0gcG9zdElkPXtwb3N0SWR9IC8+CiAgICAgICAgKSl9CiAgICAgIDwvdWw+CiAgICA8L3NlY3Rpb24+CiAgKTsKfQo=
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { commentsQuery, formatDate, sessionId } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
+import type { Comment } from "@/lib/types";
+
+function Form({
+  postId,
+  parentId,
+  onDone,
+}: {
+  postId: string;
+  parentId?: string;
+  onDone?: () => void;
+}) {
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [trap, setTrap] = useState(""); // isca anti-robô: pessoas não veem nem preenchem este campo
+  const openedAt = useRef(Date.now());
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (name.trim().length < 2 || body.trim().length < 2) {
+      toast.error("Preencha nome e comentário.");
+      return;
+    }
+    if (!supabase) {
+      toast.info("Comentários funcionam após conectar o banco de dados.");
+      return;
+    }
+    if (Date.now() - openedAt.current < 3000) {
+      toast.info("Um instante... revise seu comentário e envie de novo.");
+      return;
+    }
+    setBusy(true);
+    const { data, error } = await supabase.rpc("add_comment", {
+      _post_id: postId,
+      _author: name.trim().slice(0, 60),
+      _body: body.trim().slice(0, 3000),
+      _parent_id: parentId ?? null,
+      _hp: trap,
+      _session: sessionId(),
+    });
+    setBusy(false);
+    const status = String(data ?? "");
+    if (error || status === "invalid") {
+      toast.error("Não foi possível publicar o comentário. Confira o nome e o texto.");
+      return;
+    }
+    if (status === "limited") {
+      toast.error("Muitos comentários em pouco tempo. Tente de novo mais tarde.");
+      return;
+    }
+    localStorage.setItem("comment_name", name.trim());
+    setBody("");
+    if (status === "pending") toast.success("Comentário enviado! Ele aparece depois de aprovado.");
+    qc.invalidateQueries({ queryKey: ["comments", postId] });
+    onDone?.();
+  }
+
+  const nameId = `comment-name-${parentId ?? "root"}`;
+  const bodyId = `comment-body-${parentId ?? "root"}`;
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <input
+        type="text"
+        name="website"
+        value={trap}
+        onChange={(e) => setTrap(e.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="comment-honeypot"
+      />
+      <label
+        htmlFor={nameId}
+        className="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
+      >
+        Seu nome
+      </label>
+      <input
+        id={nameId}
+        value={name}
+        onFocus={() => !name && setName(localStorage.getItem("comment_name") ?? "")}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Seu nome"
+        maxLength={60}
+        className="h-10 w-full max-w-xs border border-input bg-card px-3 text-sm outline-none focus:border-primary"
+      />
+      <label
+        htmlFor={bodyId}
+        className="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
+      >
+        Comentário
+      </label>
+      <textarea
+        id={bodyId}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        placeholder={
+          parentId ? "Escreva sua resposta..." : "O que você achou? Participe da conversa..."
+        }
+        maxLength={3000}
+        rows={parentId ? 3 : 4}
+        className="w-full border border-input bg-card p-3 text-sm outline-none focus:border-primary"
+      />
+      <button
+        disabled={busy}
+        className="bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50"
+      >
+        {parentId ? "Responder" : "Comentar"}
+      </button>
+    </form>
+  );
+}
+
+function Item({ c, all, postId }: { c: Comment; all: Comment[]; postId: string }) {
+  const [replying, setReplying] = useState(false);
+  const replies = all.filter((x) => x.parent_id === c.id);
+  return (
+    <li className="py-5">
+      <div className="flex items-baseline gap-2">
+        <span className="font-bold">{c.author_name}</span>
+        <span className="text-xs text-muted-foreground">{formatDate(c.created_at)}</span>
+      </div>
+      <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{c.body}</p>
+      <button
+        onClick={() => setReplying(!replying)}
+        className="mt-2 text-xs font-bold uppercase text-primary"
+      >
+        Responder
+      </button>
+      {replying && (
+        <div className="mt-3">
+          <Form postId={postId} parentId={c.id} onDone={() => setReplying(false)} />
+        </div>
+      )}
+      {replies.length > 0 && (
+        <ul className="ml-5 mt-2 border-l-2 pl-5">
+          {replies.map((r) => (
+            <Item key={r.id} c={r} all={all} postId={postId} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+export function Comments({ postId }: { postId: string }) {
+  const { data = [] } = useQuery({ ...commentsQuery(postId), enabled: !!supabase });
+  const roots = data.filter((c) => !c.parent_id);
+  return (
+    <section className="mt-12">
+      <h2 className="text-2xl font-black">Comentários ({data.length})</h2>
+      <div className="mt-5">
+        <Form postId={postId} />
+      </div>
+      <ul className="mt-6 divide-y">
+        {roots.map((c) => (
+          <Item key={c.id} c={c} all={data} postId={postId} />
+        ))}
+      </ul>
+    </section>
+  );
+}

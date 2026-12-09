@@ -1,1 +1,125 @@
-Ly8gVmVyaWZpY2HDp8OjbyBkZSBzZWdyZWRvcyBlbSBhcnF1aXZvcyB2ZXJzaW9uYWRvcy4KLy8KLy8gUm9kYSBuYSBDSSAoam9iICJzZWdyZWRvcyIgZW0gLmdpdGh1Yi93b3JrZmxvd3MvY2kueW1sKSBlIGxvY2FsbWVudGU6Ci8vICAgbm9kZSAtLWV4cGVyaW1lbnRhbC1zdHJpcC10eXBlcyBzY3JpcHRzL2NoZWNrLXNlY3JldHMudHMKLy8KLy8gUHJvY3VyYSBwYWRyw7VlcyBxdWUgcGFyZWNlbSBjaGF2ZSBkZSB2ZXJkYWRlIChKV1QgZG8gU3VwYWJhc2UsIGNoYXZlIGRvCi8vIEdvb2dsZSwgY2hhdmUgInNrLS4uLiIsIGF0cmlidWnDp8OjbyBkZSBzZWdyZWRvIGNvbSB2YWxvcikgbm9zIGFycXVpdm9zIHF1ZQovLyBvIGdpdCBhY29tcGFuaGEuIFJlZmVyw6puY2lhcyBhIHNlY3JldHMgKGV4LjogJHt7IHNlY3JldHMuWCB9fSBvdQovLyBwcm9jZXNzLmVudi5YKSBuw6NvIHPDo28gdmFsb3JlcyBlIG7Do28gZGlzcGFyYW0uIEFycXVpdm9zIC5lbnYqIGrDoSBzw6NvCi8vIGlnbm9yYWRvcyBwZWxvIGdpdCBlIHRhbWLDqW0gc8OjbyBwdWxhZG9zIGFxdWkuCi8vCi8vIE5VTkNBIGltcHJpbWUgbyB2YWxvciBlbmNvbnRyYWRvOiBzw7MgYXJxdWl2bywgbGluaGEgZSBvIG5vbWUgZG8gcGFkcsOjby4KLy8gU2HDrWRhOiAwID0gbGltcG8sIDEgPSBwb3Nzw612ZWlzIHNlZ3JlZG9zIGVuY29udHJhZG9zLgppbXBvcnQgeyBleGVjRmlsZVN5bmMgfSBmcm9tICJub2RlOmNoaWxkX3Byb2Nlc3MiOwppbXBvcnQgeyByZWFkRmlsZVN5bmMgfSBmcm9tICJub2RlOmZzIjsKaW1wb3J0IHsgZGlybmFtZSwgam9pbiB9IGZyb20gIm5vZGU6cGF0aCI7CmltcG9ydCB7IGZpbGVVUkxUb1BhdGggfSBmcm9tICJub2RlOnVybCI7CgpleHBvcnQgaW50ZXJmYWNlIFNlY3JldEZpbmRpbmcgewogIGZpbGU6IHN0cmluZzsKICBsaW5lOiBudW1iZXI7CiAgcGF0dGVybjogc3RyaW5nOwp9CgovLyBOb21lIGRvIHBhZHLDo28gLT4gZXhwcmVzc8OjbyBxdWUgY2FzYSBjb20gbyBWQUxPUiAobnVuY2EgY29tIHJlZmVyw6puY2lhcykuCmNvbnN0IFBBVFRFUk5TOiBSZWFkb25seUFycmF5PHJlYWRvbmx5IFtzdHJpbmcsIFJlZ0V4cF0+ID0gWwogIC8vIENoYXZlcyBkbyBTdXBhYmFzZSBzw6NvIEpXVHMgKHRyw6pzIHBhcnRlcyBlbSBiYXNlNjQgc2VwYXJhZGFzIHBvciBwb250bykuCiAgWyJqd3QiLCAvZXlKW0EtWmEtejAtOV8tXStcLltBLVphLXowLTlfLV0rXC5bQS1aYS16MC05Xy1dKy9dLAogIC8vIENoYXZlIGRlIEFQSSBkbyBHb29nbGUvR2VtaW5pOiAiQUl6YSIgKyAzNSBjYXJhY3RlcmVzLgogIFsiY2hhdmUtZ29vZ2xlIiwgL0FJemFbMC05QS1aYS16Xy1dezM1fS9dLAogIC8vIENoYXZlcyBlc3RpbG8gT3BlbkFJL0FudGhyb3BpYzogInNrLS4uLiIgLyAic2stYW50LS4uLiIuCiAgWyJjaGF2ZS1zayIsIC9cYnNrLSg/OmFudC0pP1tBLVphLXowLTldezE2LH0vXSwKICAvLyBBdHJpYnVpw6fDo28gZGUgdW0gc2VncmVkbyBjb25oZWNpZG8gY29tIHZhbG9yIGVudHJlIGFzcGFzLCBleC46CiAgLy8gU1VQQUJBU0VfU0VSVklDRV9ST0xFX0tFWSA9ICIuLi4uIiDigJQgcmVmZXLDqm5jaWFzIHNlbSB2YWxvciBuw6NvIGNhc2FtLgogIFsKICAgICJhdHJpYnVpY2FvLWRlLXNlZ3JlZG8iLAogICAgLyhTVVBBQkFTRV9TRVJWSUNFX1JPTEVfS0VZfEdFTUlOSV9BUElfS0VZfFBFWEVMU19BUElfS0VZfFVOU1BMQVNIX0FDQ0VTU19LRVl8Q0xPVURGTEFSRV9BSV9UT0tFTnxDTE9VREZMQVJFX0FDQ09VTlRfSUR8QUxFUlRfV0VCSE9PS19VUkwpXHMqWzo9XVxzKlsnIl1bXiciXXs4LH1bJyJdLywKICBdLAogIC8vIEF0cmlidWnDp8OjbyBnZW7DqXJpY2EgKCJhcGlfa2V5IjogInZhbG9yLWxvbmdvIikg4oCUIHBlZ2EgbyBxdWUgb3MgcGFkcsO1ZXMKICAvLyBhY2ltYSBuw6NvIGNvYnJlbS4gTyB2YWxvciBwcmVjaXNhIHRlciAxMisgY2FyYWN0ZXJlcyBwYXJhIG7Do28gcGVnYXIKICAvLyBwbGFjZWhvbGRlcnMgZSBleGVtcGxvcyBjdXJ0b3MuCiAgWwogICAgInNlZ3JlZG8tZ2VuZXJpY28iLAogICAgL1snIl0oPzphcGlbXy1dP2tleXxzZWNyZXR8cGFzc3dkfHBhc3N3b3JkKVsnIl1ccypbOj1dXHMqWyciXVteJyJdezEyLH1bJyJdL2ksCiAgXSwKXTsKCmNvbnN0IFNLSVBfRVhURU5TSU9OUyA9IG5ldyBTZXQoWwogICIucG5nIiwKICAiLmpwZyIsCiAgIi5qcGVnIiwKICAiLndlYnAiLAogICIuZ2lmIiwKICAiLmljbyIsCiAgIi53b2ZmIiwKICAiLndvZmYyIiwKICAiLnR0ZiIsCiAgIi5neiIsCiAgIi56aXAiLAogICIubG9jayIsCl0pOwoKZXhwb3J0IGZ1bmN0aW9uIGlzU2Nhbm5lZEZpbGUoZmlsZTogc3RyaW5nKTogYm9vbGVhbiB7CiAgY29uc3QgYmFzZSA9IGZpbGUuc3BsaXQoIi8iKS5wb3AoKSA/PyBmaWxlOwogIGlmIChiYXNlLnN0YXJ0c1dpdGgoIi5lbnYiKSkgcmV0dXJuIGZhbHNlOwogIGNvbnN0IGRvdCA9IGJhc2UubGFzdEluZGV4T2YoIi4iKTsKICBpZiAoZG90ID49IDAgJiYgU0tJUF9FWFRFTlNJT05TLmhhcyhiYXNlLnNsaWNlKGRvdCkudG9Mb3dlckNhc2UoKSkpIHJldHVybiBmYWxzZTsKICByZXR1cm4gdHJ1ZTsKfQoKZXhwb3J0IGZ1bmN0aW9uIGZpbmRTZWNyZXRzKGZpbGU6IHN0cmluZywgY29udGVudDogc3RyaW5nKTogU2VjcmV0RmluZGluZ1tdIHsKICBpZiAoIWlzU2Nhbm5lZEZpbGUoZmlsZSkpIHJldHVybiBbXTsKICBjb25zdCBmaW5kaW5nczogU2VjcmV0RmluZGluZ1tdID0gW107CiAgY29uc3QgbGluZXMgPSBjb250ZW50LnNwbGl0KCJcbiIpOwogIGZvciAobGV0IGkgPSAwOyBpIDwgbGluZXMubGVuZ3RoOyBpKyspIHsKICAgIGNvbnN0IGxpbmUgPSBsaW5lc1tpXSBhcyBzdHJpbmc7CiAgICBmb3IgKGNvbnN0IFtuYW1lLCBwYXR0ZXJuXSBvZiBQQVRURVJOUykgewogICAgICBpZiAocGF0dGVybi50ZXN0KGxpbmUpKSB7CiAgICAgICAgZmluZGluZ3MucHVzaCh7IGZpbGUsIGxpbmU6IGkgKyAxLCBwYXR0ZXJuOiBuYW1lIH0pOwogICAgICAgIHBhdHRlcm4ubGFzdEluZGV4ID0gMDsKICAgICAgfQogICAgICBwYXR0ZXJuLmxhc3RJbmRleCA9IDA7CiAgICB9CiAgfQogIHJldHVybiBmaW5kaW5nczsKfQoKZnVuY3Rpb24gbWFpbigpOiBudW1iZXIgewogIGNvbnN0IHJlcG9Sb290ID0gam9pbihkaXJuYW1lKGZpbGVVUkxUb1BhdGgoaW1wb3J0Lm1ldGEudXJsKSksICIuLiIpOwogIGxldCBmaWxlczogc3RyaW5nW107CiAgdHJ5IHsKICAgIGZpbGVzID0gZXhlY0ZpbGVTeW5jKCJnaXQiLCBbImxzLWZpbGVzIl0sIHsgZW5jb2Rpbmc6ICJ1dGY4IiwgY3dkOiByZXBvUm9vdCB9KQogICAgICAuc3BsaXQoIlxuIikKICAgICAgLm1hcCgoZikgPT4gZi50cmltKCkpCiAgICAgIC5maWx0ZXIoQm9vbGVhbik7CiAgfSBjYXRjaCB7CiAgICBjb25zb2xlLmVycm9yKCJjaGVjay1zZWNyZXRzOiBuw6NvIGZvaSBwb3Nzw612ZWwgbGlzdGFyIG9zIGFycXVpdm9zIGNvbSAnZ2l0IGxzLWZpbGVzJy4iKTsKICAgIHJldHVybiAyOwogIH0KICBjb25zdCBmaW5kaW5nczogU2VjcmV0RmluZGluZ1tdID0gW107CiAgZm9yIChjb25zdCBmaWxlIG9mIGZpbGVzKSB7CiAgICBpZiAoIWlzU2Nhbm5lZEZpbGUoZmlsZSkpIGNvbnRpbnVlOwogICAgbGV0IGNvbnRlbnQ6IHN0cmluZzsKICAgIHRyeSB7CiAgICAgIGNvbnRlbnQgPSByZWFkRmlsZVN5bmMoam9pbihyZXBvUm9vdCwgZmlsZSksICJ1dGY4Iik7CiAgICB9IGNhdGNoIHsKICAgICAgY29udGludWU7IC8vIGJpbsOhcmlvIG91IGlsZWfDrXZlbDogcHVsYSBlbSB2ZXogZGUgcXVlYnJhciBhIHZlcmlmaWNhw6fDo28uCiAgICB9CiAgICBmaW5kaW5ncy5wdXNoKC4uLmZpbmRTZWNyZXRzKGZpbGUsIGNvbnRlbnQpKTsKICB9CiAgaWYgKGZpbmRpbmdzLmxlbmd0aCA9PT0gMCkgewogICAgY29uc29sZS5sb2coYGNoZWNrLXNlY3JldHM6IGxpbXBvIOKAlCAke2ZpbGVzLmxlbmd0aH0gYXJxdWl2b3MgdmVyc2lvbmFkb3MgdmVyaWZpY2Fkb3MuYCk7CiAgICByZXR1cm4gMDsKICB9CiAgLy8gU8OzIGFycXVpdm8sIGxpbmhhIGUgcGFkcsOjbzogbyB2YWxvciBudW5jYSDDqSBpbXByZXNzby4KICBmb3IgKGNvbnN0IGYgb2YgZmluZGluZ3MpIGNvbnNvbGUubG9nKGAke2YuZmlsZX06JHtmLmxpbmV9ICgke2YucGF0dGVybn0pYCk7CiAgY29uc29sZS5sb2coCiAgICBgY2hlY2stc2VjcmV0czogJHtmaW5kaW5ncy5sZW5ndGh9IHBvc3PDrXZlbChpcykgc2VncmVkbyhzKSDigJQgcmVtb3ZhIGFudGVzIGRlIGVudmlhci5gLAogICk7CiAgcmV0dXJuIDE7Cn0KCmlmICgvXC9jaGVjay1zZWNyZXRzXC50cyQvLnRlc3QocHJvY2Vzcy5hcmd2WzFdID8/ICIiKSkgewogIHByb2Nlc3MuZXhpdChtYWluKCkpOwp9Cg==
+// Verificação de segredos em arquivos versionados.
+//
+// Roda na CI (job "segredos" em .github/workflows/ci.yml) e localmente:
+//   node --experimental-strip-types scripts/check-secrets.ts
+//
+// Procura padrões que parecem chave de verdade (JWT do Supabase, chave do
+// Google, chave "sk-...", atribuição de segredo com valor) nos arquivos que
+// o git acompanha. Referências a secrets (ex.: ${{ secrets.X }} ou
+// process.env.X) não são valores e não disparam. Arquivos .env* já são
+// ignorados pelo git e também são pulados aqui.
+//
+// NUNCA imprime o valor encontrado: só arquivo, linha e o nome do padrão.
+// Saída: 0 = limpo, 1 = possíveis segredos encontrados.
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export interface SecretFinding {
+  file: string;
+  line: number;
+  pattern: string;
+}
+
+// Nome do padrão -> expressão que casa com o VALOR (nunca com referências).
+const PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
+  // Chaves do Supabase são JWTs (três partes em base64 separadas por ponto).
+  ["jwt", /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/],
+  // Chave de API do Google/Gemini: "AIza" + 35 caracteres.
+  ["chave-google", /AIza[0-9A-Za-z_-]{35}/],
+  // Chaves estilo OpenAI/Anthropic: "sk-..." / "sk-ant-...".
+  ["chave-sk", /\bsk-(?:ant-)?[A-Za-z0-9]{16,}/],
+  // Atribuição de um segredo conhecido com valor entre aspas, ex.:
+  // SUPABASE_SERVICE_ROLE_KEY = "...." — referências sem valor não casam.
+  [
+    "atribuicao-de-segredo",
+    /(SUPABASE_SERVICE_ROLE_KEY|GEMINI_API_KEY|PEXELS_API_KEY|UNSPLASH_ACCESS_KEY|CLOUDFLARE_AI_TOKEN|CLOUDFLARE_ACCOUNT_ID|ALERT_WEBHOOK_URL)\s*[:=]\s*['"][^'"]{8,}['"]/,
+  ],
+  // Atribuição genérica ("api_key": "valor-longo") — pega o que os padrões
+  // acima não cobrem. O valor precisa ter 12+ caracteres para não pegar
+  // placeholders e exemplos curtos.
+  [
+    "segredo-generico",
+    /['"](?:api[_-]?key|secret|passwd|password)['"]\s*[:=]\s*['"][^'"]{12,}['"]/i,
+  ],
+];
+
+const SKIP_EXTENSIONS = new Set([
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+  ".gif",
+  ".ico",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".gz",
+  ".zip",
+  ".lock",
+]);
+
+export function isScannedFile(file: string): boolean {
+  const base = file.split("/").pop() ?? file;
+  if (base.startsWith(".env")) return false;
+  const dot = base.lastIndexOf(".");
+  if (dot >= 0 && SKIP_EXTENSIONS.has(base.slice(dot).toLowerCase())) return false;
+  return true;
+}
+
+export function findSecrets(file: string, content: string): SecretFinding[] {
+  if (!isScannedFile(file)) return [];
+  const findings: SecretFinding[] = [];
+  const lines = content.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] as string;
+    for (const [name, pattern] of PATTERNS) {
+      if (pattern.test(line)) {
+        findings.push({ file, line: i + 1, pattern: name });
+        pattern.lastIndex = 0;
+      }
+      pattern.lastIndex = 0;
+    }
+  }
+  return findings;
+}
+
+function main(): number {
+  const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+  let files: string[];
+  try {
+    files = execFileSync("git", ["ls-files"], { encoding: "utf8", cwd: repoRoot })
+      .split("\n")
+      .map((f) => f.trim())
+      .filter(Boolean);
+  } catch {
+    console.error("check-secrets: não foi possível listar os arquivos com 'git ls-files'.");
+    return 2;
+  }
+  const findings: SecretFinding[] = [];
+  for (const file of files) {
+    if (!isScannedFile(file)) continue;
+    let content: string;
+    try {
+      content = readFileSync(join(repoRoot, file), "utf8");
+    } catch {
+      continue; // binário ou ilegível: pula em vez de quebrar a verificação.
+    }
+    findings.push(...findSecrets(file, content));
+  }
+  if (findings.length === 0) {
+    console.log(`check-secrets: limpo — ${files.length} arquivos versionados verificados.`);
+    return 0;
+  }
+  // Só arquivo, linha e padrão: o valor nunca é impresso.
+  for (const f of findings) console.log(`${f.file}:${f.line} (${f.pattern})`);
+  console.log(
+    `check-secrets: ${findings.length} possível(is) segredo(s) — remova antes de enviar.`,
+  );
+  return 1;
+}
+
+if (/\/check-secrets\.ts$/.test(process.argv[1] ?? "")) {
+  process.exit(main());
+}

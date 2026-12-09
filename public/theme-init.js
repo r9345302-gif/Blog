@@ -1,1 +1,12 @@
-Ly8gQXBsaWNhIG8gdGVtYSBzYWx2byAob3UgZG8gc2lzdGVtYSkgYW50ZXMgZG8gQ1NTIGNhcnJlZ2FyLCBwYXJhIG7Do28KCi8vIHBpc2NhciBvIHRlbWEgY2xhcm8gZW0gcXVlbSB1c2EgZXNjdXJvLiBBcnF1aXZvIGV4dGVybm8gZGUgcHJvcMOzc2l0bzogbwovLyBzaXRlIG7Do28gdXNhIHNjcmlwdHMgaW5saW5lICh2ZXIgYSBDU1AgZW0gc3JjL3JvdXRlcy9fX3Jvb3QudHN4KS4gU2VtCi8vIGRlcGVuZMOqbmNpYXMgZSBzZW0gYWNlc3NvIMOgcmVkZS4KKGZ1bmN0aW9uICgpIHsKICB0cnkgewogICAgdmFyIHQgPSBsb2NhbFN0b3JhZ2UuZ2V0SXRlbSgiYmxvZy10aGVtZSIpOwogICAgaWYgKHQgPT09ICJkYXJrIiB8fCAoIXQgJiYgd2luZG93Lm1hdGNoTWVkaWEoIihwcmVmZXJzLWNvbG9yLXNjaGVtZTogZGFyaykiKS5tYXRjaGVzKSkgewogICAgICBkb2N1bWVudC5kb2N1bWVudEVsZW1lbnQuY2xhc3NMaXN0LmFkZCgiZGFyayIpOwogICAgfQogIH0gY2F0Y2ggKGUpIHt9Cn0pKCk7Cg==
+// Aplica o tema salvo (ou o do sistema) antes do CSS carregar, para não
+// piscar o tema claro em quem usa escuro. Arquivo externo de propósito: o
+// site não usa scripts inline (ver a CSP em src/routes/__root.tsx). Sem
+// dependências e sem acesso à rede.
+(function () {
+  try {
+    var t = localStorage.getItem("blog-theme");
+    if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+      document.documentElement.classList.add("dark");
+    }
+  } catch (e) {}
+})();
