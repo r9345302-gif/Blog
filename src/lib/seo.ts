@@ -51,7 +51,7 @@ interface SeoInput {
 const isUrl = (u: string) => /^https?:\/\//i.test(u);
 
 /** Título, descrição, canonical e Open Graph/Twitter de uma página, usando o nome e o idioma configurados no admin. */
-export function seoHead(i: SeoInput): { meta: MetaTag[]; links: { rel: string; href: string }[] } {
+export function seoHead(i: SeoInput): { meta: MetaTag[]; links: { rel: string; href: string; type?: string; title?: string }[] } {
   const site = i.site;
   const name = site?.name ?? "";
   const title = buildTitle(i.title, name, i.bareTitle);
@@ -76,5 +76,12 @@ export function seoHead(i: SeoInput): { meta: MetaTag[]; links: { rel: string; h
   for (const t of i.articleTags ?? []) if (t) meta.push({ property: "article:tag", content: t });
   if (i.noindex) meta.push({ name: "robots", content: "noindex" });
   else if (i.robots) meta.push({ name: "robots", content: i.robots });
-  return { meta, links: url ? [{ rel: "canonical", href: url }] : [] };
+  const links: { rel: string; href: string; type?: string; title?: string }[] = [];
+  if (url) links.push({ rel: "canonical", href: url });
+  // Leitores de feed acham o RSS/Atom sozinhos pelo <link rel="alternate"> de qualquer página.
+  if (site?.origin) {
+    links.push({ rel: "alternate", type: "application/rss+xml", title: `${name || "Blog"} — RSS`, href: `${site.origin}/feed.xml` });
+    links.push({ rel: "alternate", type: "application/atom+xml", title: `${name || "Blog"} — Atom`, href: `${site.origin}/atom.xml` });
+  }
+  return { meta, links };
 }
