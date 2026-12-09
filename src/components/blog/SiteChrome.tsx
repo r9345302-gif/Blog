@@ -181,6 +181,7 @@ export function SiteFooter() {
             <Link to="/arquivo" className="hover:text-primary">Todos os artigos</Link>
             <Link to="/sobre" className="hover:text-primary">Sobre</Link>
             <Link to="/privacidade" className="hover:text-primary">Privacidade</Link>
+            <a href={withBase("feed.xml")} className="hover:text-primary">RSS</a>
           </nav>
         </div>
       </div>
