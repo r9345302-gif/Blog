@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Menu, Search, X } from "lucide-react";
 import { useState } from "react";
@@ -8,7 +8,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { groupNiches, navLabel } from "@/lib/niche-groups";
@@ -46,61 +45,47 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const navigate = useNavigate();
-  // Oito assuntos não cabem lado a lado: dois ficam no menu e o resto abre em "Assuntos".
-  const primary = niches.slice(0, 2);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // As seções (Casa, Cabeça, Renda e situação) ficam no topo; cada uma abre os seus assuntos.
   const groups = groupNiches(niches);
+  const sectionActive = (g: { niches: { slug: string }[] }) => g.niches.some((n) => pathname === `/nicho/${n.slug}`);
   return (
     <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
         <Logo name={settings?.site_name ?? "Pauta"} />
-        <nav className="hidden flex-1 items-center justify-end gap-6 md:flex">
-          {primary.map((n) => (
-            <Link
-              key={n.id}
-              to="/nicho/$slug"
-              params={{ slug: n.slug }}
-              className="text-sm font-semibold hover:text-primary"
-              activeProps={{ className: "text-primary" }}
-            >
-              {navLabel(n)}
-            </Link>
-          ))}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" className="flex items-center gap-1 text-sm font-semibold outline-none hover:text-primary">
-                Assuntos
-                <ChevronDown className="h-4 w-4" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-[70vh] w-[460px] overflow-y-auto rounded-2xl p-5">
-              <div className="grid grid-cols-2 gap-x-6 gap-y-5">
-                {groups.map((g) => (
-                  <div key={g.label}>
-                    <DropdownMenuLabel className="px-2 py-1 text-[11px] uppercase tracking-widest text-muted-foreground">
-                      {g.label}
-                    </DropdownMenuLabel>
-                    {g.niches.map((n) => (
-                      <DropdownMenuItem key={n.id} asChild>
-                        <Link
-                          to="/nicho/$slug"
-                          params={{ slug: n.slug }}
-                          className="block w-full rounded-md px-2 py-1.5 text-sm font-semibold"
-                        >
-                          {navLabel(n)}
-                        </Link>
-                      </DropdownMenuItem>
-                    ))}
-                  </div>
+        <nav className="hidden flex-1 items-center justify-end gap-5 md:flex lg:gap-6">
+          {groups.map((g) => (
+            <DropdownMenu key={g.label}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={`flex items-center gap-1 text-sm font-semibold outline-none hover:text-primary ${sectionActive(g) ? "text-primary" : ""}`}
+                >
+                  {g.label}
+                  <ChevronDown className="h-4 w-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60 rounded-2xl p-3">
+                <DropdownMenuLabel className="px-2 py-1 text-[11px] uppercase tracking-widest text-muted-foreground">
+                  {g.label}
+                </DropdownMenuLabel>
+                {g.niches.map((n) => (
+                  <DropdownMenuItem key={n.id} asChild>
+                    <Link
+                      to="/nicho/$slug"
+                      params={{ slug: n.slug }}
+                      className="block w-full rounded-md px-2 py-1.5 text-sm font-semibold"
+                    >
+                      {navLabel(n)}
+                    </Link>
+                  </DropdownMenuItem>
                 ))}
-              </div>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link to="/sobre" className="block w-full px-2 py-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-                  Sobre o Pauta →
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ))}
+          <Link to="/sobre" className="hidden text-sm font-semibold hover:text-primary lg:inline-block" activeProps={{ className: "text-primary" }}>
+            Sobre
+          </Link>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -134,6 +119,9 @@ export function SiteHeader() {
               ))}
             </div>
           ))}
+          <Link to="/sobre" className="block py-2 font-semibold" onClick={() => setOpen(false)}>
+            Sobre
+          </Link>
           <Link to="/busca" search={{ q: "" }} className="block py-2 font-semibold" onClick={() => setOpen(false)}>
             Buscar
           </Link>
