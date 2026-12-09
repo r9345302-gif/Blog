@@ -5,7 +5,6 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { formatDate, postQuery, postsQuery, settingsQuery, authorQuery, postNavigationQuery } from "@/lib/api";
 import { PostByline, AboutAuthor } from "@/components/blog/PostAuthor";
-import { Cover } from "@/components/blog/Cover";
 import { PostHero } from "@/components/blog/PostHero";
 import { InlineRelated } from "@/components/blog/InlineRelated";
 import { SectionTitle, SideCard } from "@/components/blog/PostCards";
@@ -200,7 +199,12 @@ function PostPage() {
 
   return (
     <>
-      <PostHero post={post} minutes={minutes} publishedLabel={formatDate(post.published_at)} />
+      <PostHero
+        post={post}
+        minutes={minutes}
+        publishedLabel={formatDate(post.published_at)}
+        coverCaption={[settings.cover_caption?.trim(), post.cover_credit?.trim()].filter(Boolean).join(" — ")}
+      />
       <div className="mx-auto max-w-6xl px-4 pb-10 pt-8">
       <div className="grid gap-12 lg:grid-cols-[1fr_300px]">
         <article>
@@ -216,16 +220,7 @@ function PostPage() {
               </>
             )}
           </div>
-          <figure className="mt-6 rounded-2xl border border-border bg-muted/40 p-3 md:p-4">
-            <Cover post={post} size="lg" full className="aspect-[21/9] rounded-xl" />
-            {post.cover_url && (settings.cover_caption?.trim() || post.cover_credit?.trim()) && (
-              <figcaption className="mt-3 flex flex-wrap items-baseline gap-x-3 px-1 text-xs text-muted-foreground">
-                {settings.cover_caption?.trim() && <span>{settings.cover_caption}</span>}
-                {post.cover_credit?.trim() && <span>{post.cover_credit}</span>}
-              </figcaption>
-            )}
-          </figure>
-          <div className="prose-article mt-10">
+          <div className="prose-article mt-8">
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
               {secoes[0] ?? post.content}
             </ReactMarkdown>
