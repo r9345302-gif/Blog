@@ -191,6 +191,8 @@ function PostPage() {
     .filter((candidate) => !sidebarIds.has(candidate.id))
     .slice(0, 3);
   const minutes = Math.max(1, Math.round((post.word_count || post.content.split(/\s+/).length) / 220));
+  const words = post.word_count || post.content.split(/\s+/).filter(Boolean).length;
+  const nf = new Intl.NumberFormat("pt-BR");
   // O texto é dividido por seção (##) só para encaixar o bloco de imagens no meio. A divisão é
   // conservadora: nada de tabela/lista atravessa um H2 no que o robô escreve.
   const secoes = post.content.split(/(?=^## )/m);
@@ -201,8 +203,6 @@ function PostPage() {
     <>
       <PostHero
         post={post}
-        minutes={minutes}
-        publishedLabel={formatDate(post.published_at)}
         coverCaption={[settings.cover_caption?.trim(), post.cover_credit?.trim()].filter(Boolean).join(" — ")}
       />
       <div className="mx-auto max-w-6xl px-4 pb-10 pt-8">
@@ -212,7 +212,17 @@ function PostPage() {
             <span>Por</span>
             <PostByline post={post} />
             <span>·</span>
+            <span>{nf.format(words)} palavras</span>
+            <span>·</span>
             <span>{minutes} min de leitura</span>
+            {post.published_at && (
+              <>
+                <span>·</span>
+                <span>
+                  Publicado em <time dateTime={post.published_at}>{formatDate(post.published_at)}</time>
+                </span>
+              </>
+            )}
             {wasUpdated(post.published_at, post.updated_at) && (
               <>
                 <span>·</span>
