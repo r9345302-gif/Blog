@@ -933,3 +933,9 @@ commit;
 begin;
 alter table public.source_items add column if not exists image_url text not null default '';
 commit;
+
+-- ---- Patch 010: dados da head (números e curiosidades com fonte)
+begin;
+alter table public.posts add column if not exists hero_facts jsonb not null default '[]'::jsonb;
+commit;
+-- DESFAZER: alter table public.posts drop column if exists hero_facts;
