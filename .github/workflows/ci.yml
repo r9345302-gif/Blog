@@ -1,4 +1,3 @@
----
 name: Verificações (CI)
 
 # Roda a cada envio para a main e em pull requests.
@@ -71,4 +70,3 @@ jobs:
         run: bunx tsc --noEmit
       - name: Testes do site
         run: bun run test
----
