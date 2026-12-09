@@ -11,7 +11,7 @@ export const NICHE_GROUPS: { label: string; slugs: string[] }[] = [
     slugs: ["financas-para-quem-mora-sozinho", "financas-para-casais", "financas-para-familias"],
   },
   {
-    label: "Cabeça",
+    label: "Mente",
     slugs: ["financas-para-neurodivergentes", "financas-para-introvertidos"],
   },
   {
