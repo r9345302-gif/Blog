@@ -156,16 +156,17 @@ Rode antes de enviar mudanças em `scripts/` ou em `src/lib/pipeline-core.ts`. A
 A estrutura padrão fica em **Configurações gerais → Estrutura padrão de todos os posts** e é copiada literalmente no pedido enviado ao Gemini. Cada nicho pode substituí-la. A estrutura atual foi montada a partir do que os blogs de referência usam para segurar o leitor:
 
 1. abertura com uma lacuna de curiosidade (sem entregar a resposta);
-2. "O essencial em 30 segundos" (lista com 3 a 5 fatos);
-3. seções em forma de pergunta, respondidas na primeira frase;
-4. um bloco de comparação (tabela ou antes/depois);
-5. uma citação com a frase mais forte;
-6. erro comum ou mito, com título específico do assunto (nada de "O que ninguém te conta");
-7. passo a passo ou checklist;
-8. perguntas frequentes;
-9. fechamento que amarra o fio da abertura, linka um artigo interno e abre os comentários — **sem** título "Conclusão", "Considerações finais" ou "Próximos passos".
+2. seções em forma de pergunta, respondidas na primeira frase;
+3. um bloco de comparação (tabela ou antes/depois);
+4. uma citação com a frase mais forte;
+5. erro comum ou mito, com título específico do assunto (nada de "O que ninguém te conta");
+6. passo a passo ou checklist;
+7. perguntas frequentes;
+8. fechamento que amarra o fio da abertura, linka um artigo interno e abre os comentários — **sem** título "Conclusão", "Considerações finais" ou "Próximos passos".
 
 Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cada 200-300 palavras e números apenas quando estiverem nas fontes. A conta fecha em **6 a 8 seções `h2`** no total; o modelo antigo somava 9 e misturava títulos vagos com os novos.
+
+**Dados na head.** A faixa de abertura do artigo (a capa ao fundo, com título e resumo) mostra três dados do tema — número curto, explicação e fonte, como "19,1% / dos lares têm só uma pessoa / IBGE, Censo 2022". Eles ficam na coluna `hero_facts` do post e substituem o antigo trio palavras/minutos/ano; o tempo de leitura passou para a linha do autor. O robô pede os três dados ao Gemini e só aceita o que o artigo sustenta: o número precisa aparecer no texto e a fonte só é exibida se o órgão também for citado nele (`normalizeFacts`, em `src/lib/pipeline-core.ts`). Sem dado confiável, a faixa volta ao trio antigo. O bloco "O essencial em 30 segundos" saiu da estrutura.
 
 **Checagens automáticas de estrutura (viram aviso no log, não bloqueiam quando a revisão está desligada):**
 - no mínimo **4 seções `h2`**, com subtítulo em forma de pergunta ou afirmação que alguém pesquisaria ("Em qual episódio…", "Quem é mais forte…"); títulos genéricos como "Introdução", "Conclusão" e "Saiba mais" são proibidos e a estrutura pede de 6 a 8;
