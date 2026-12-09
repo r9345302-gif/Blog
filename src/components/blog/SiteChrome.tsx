@@ -59,15 +59,17 @@ export function SiteHeader() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className={`flex h-16 items-center gap-1 text-sm font-semibold outline-none hover:text-primary ${sectionActive(g) ? "text-primary" : ""}`}
+                  className={`flex h-16 cursor-pointer items-center gap-1 border-b-2 text-sm font-semibold outline-none transition-colors hover:text-primary ${
+                    sectionActive(g) ? "border-primary text-primary" : "border-transparent"
+                  }`}
                 >
-                  {g.label}
+                  {g.short}
                   <ChevronDown className="h-4 w-4" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" sideOffset={8} className="w-60 rounded-2xl p-3">
                 <DropdownMenuLabel className="px-2 py-1 text-[11px] uppercase tracking-widest text-muted-foreground">
-                  {g.label}
+                  {g.short}
                 </DropdownMenuLabel>
                 {g.niches.map((n) => (
                   <DropdownMenuItem key={n.id} asChild>
@@ -111,7 +113,7 @@ export function SiteHeader() {
         <div className="max-h-[75vh] overflow-y-auto border-t px-4 py-3 md:hidden">
           {groups.map((g) => (
             <div key={g.label} className="py-2">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{g.label}</p>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{g.short}</p>
               {g.niches.map((n) => (
                 <Link key={n.id} to="/nicho/$slug" params={{ slug: n.slug }} className="block py-1.5 font-semibold" onClick={() => setOpen(false)}>
                   {navLabel(n)}
