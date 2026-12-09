@@ -39,11 +39,11 @@ export function PostHero({
         />
       )}
       {/* Escurece o suficiente para o texto branco ler bem, sem apagar a foto. */}
-      <div className="absolute inset-0 -z-10 bg-ink/50" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/75 to-ink/25" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/95 via-ink/20 to-transparent" />
+      <div className="absolute inset-0 -z-10 bg-ink/30" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink/95 via-ink/55 to-transparent" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/85 via-transparent to-transparent" />
 
-      <div className="mx-auto flex max-w-6xl flex-col justify-between px-4 pb-6 pt-10 md:min-h-[520px] md:pb-7 md:pt-14">
+      <div className="mx-auto flex max-w-6xl flex-col justify-between px-4 pb-5 pt-10 md:min-h-[490px] md:pb-6 md:pt-12">
         <div>
           {post.niche && (
             <Link
