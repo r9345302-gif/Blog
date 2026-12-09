@@ -59,7 +59,7 @@ export function SiteHeader() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className={`flex h-16 cursor-pointer items-center gap-1 border-b-2 text-sm font-semibold outline-none transition-colors hover:text-primary ${
+                  className={`flex h-16 cursor-pointer items-center gap-1 border-b-2 text-sm font-semibold outline-none transition-colors hover:border-primary/40 hover:text-primary ${
                     sectionActive(g) ? "border-primary text-primary" : "border-transparent"
                   }`}
                 >
