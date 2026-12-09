@@ -76,6 +76,27 @@ jobs:
             echo "${name}: chave de ${tam} caracteres, teste no Google = ${code}"
           done < <(jq -r '.[] | [.id, .name, .slug] | @tsv' /tmp/niches.json)
 
+          repetidas=$(jq -r --slurpfile n /tmp/niches.json '
+            ($n[0] | map({ key: .id, value: .name }) | from_entries) as $names
+            | group_by(.api_key)
+            | map(select(length > 1) | [ .[].niche_id | $names[.] // . ])
+            | map(join("  =  "))
+            | join(" ; ")
+          ' /tmp/keys.json)
+          if [ -n "$repetidas" ]; then
+            {
+              echo ""
+              echo "### Chaves repetidas"
+              echo ""
+              echo "Estes nichos usam a **mesma chave** (dividem a cota):"
+              echo ""
+              echo '```'
+              echo "$repetidas"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "REPETIDAS: $repetidas"
+          fi
+
           if [ "$com_chave" -ne "$total_nichos" ]; then
             echo "::error::Há nicho sem chave própria: $((total_nichos - com_chave))"
             exit 1
