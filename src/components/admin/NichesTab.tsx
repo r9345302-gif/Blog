@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Lightbulb, Plus, Sparkles, Split, PenLine, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,10 @@ export function NichesTab() {
       return c;
     },
   });
+  const { data: keyedNiches = [] } = useQuery({
+    queryKey: ["admin-niche-keys"],
+    queryFn: async () => ((await db().from("niche_api_keys").select("niche_id")).data ?? []).map((r) => r.niche_id as string),
+  });
 
   async function create() {
     const name = prompt("Nome do novo nicho:");
@@ -78,6 +82,9 @@ export function NichesTab() {
               {n.paused_reason && <span className="ml-auto text-xs font-bold text-destructive">PAUSADO</span>}
             </div>
             <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{n.description || "Sem descrição"}</p>
+            {!keyedNiches.includes(n.id) && (
+              <p className="mt-2 text-xs font-bold text-destructive">Sem chave do Gemini — este nicho não publica</p>
+            )}
             <div className="mt-4 grid grid-cols-3 gap-2 text-xs">
               <Stat label="Publicados" v={counts[n.id]?.pub ?? 0} />
               <Stat label="Revisão" v={counts[n.id]?.pend ?? 0} />
@@ -174,6 +181,8 @@ function NicheDetail({ niche, tz, onBack, onChange }: { niche: Niche; tz: string
 
       <Pipeline niche={niche} onChange={onChange} />
 
+      <GeminiKey niche={niche} />
+
       <Panel title="Configurações do projeto" actions={<button className={btnCls} onClick={save}>Salvar</button>}>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Nome"><input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} /></Field>
@@ -239,6 +248,104 @@ function NicheDetail({ niche, tz, onBack, onChange }: { niche: Niche; tz: string
 
       <Runs nicheId={niche.id} tz={tz} />
     </div>
+  );
+}
+
+/** Chave do Gemini deste nicho: cada assunto tem a própria cota (tabela niche_api_keys). */
+function GeminiKey({ niche }: { niche: Niche }) {
+  const qc = useQueryClient();
+  const [apiKey, setApiKey] = useState("");
+  const [model, setModel] = useState("");
+  const [showKey, setShowKey] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { data, error, isPending, refetch } = useQuery({
+    queryKey: ["admin-niche-key", niche.id],
+    queryFn: async () => {
+      const { data: row, error: err } = await db().from("niche_api_keys").select("api_key,model,updated_at").eq("niche_id", niche.id).maybeSingle();
+      if (err) throw err;
+      return row as { api_key: string; model: string; updated_at: string } | null;
+    },
+  });
+
+  useEffect(() => {
+    setApiKey(data?.api_key ?? "");
+    setModel(data?.model ?? "");
+  }, [data]);
+
+  async function save() {
+    const chave = apiKey.trim();
+    if (!chave) { toast.error("Cole a chave do Gemini deste nicho."); return; }
+    setBusy(true);
+    const { error: err } = await db().from("niche_api_keys").upsert(
+      { niche_id: niche.id, api_key: chave, model: model.trim(), updated_at: new Date().toISOString() },
+      { onConflict: "niche_id" },
+    );
+    setBusy(false);
+    if (err) { toast.error(err.message); return; }
+    await refetch();
+    qc.invalidateQueries({ queryKey: ["admin-niche-keys"] });
+    toast.success(`Chave do Gemini salva para ${niche.name}`);
+  }
+  async function remove() {
+    if (!confirm(`Remover a chave do Gemini de "${niche.name}"? O nicho para de publicar até cadastrar outra.`)) return;
+    setBusy(true);
+    const { error: err } = await db().from("niche_api_keys").delete().eq("niche_id", niche.id);
+    setBusy(false);
+    if (err) { toast.error(err.message); return; }
+    setApiKey("");
+    setModel("");
+    await refetch();
+    qc.invalidateQueries({ queryKey: ["admin-niche-keys"] });
+    toast.success("Chave removida");
+  }
+  async function test() {
+    const chave = apiKey.trim();
+    if (!chave) { toast.error("Cole a chave para testar."); return; }
+    setBusy(true);
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.trim() || "gemini-2.5-flash")}`, {
+        headers: { "x-goog-api-key": chave },
+      });
+      if (r.ok) toast.success("Chave válida e modelo disponível!");
+      else toast.error(`Falhou (${r.status}): ${(await r.text()).slice(0, 160)}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel
+      title="Inteligência artificial (Gemini)"
+      actions={
+        <div className="flex gap-2">
+          <button className="text-sm font-semibold text-primary" onClick={test} disabled={busy}>Testar</button>
+          <button className={btnCls} onClick={save} disabled={busy || isPending}>Salvar chave</button>
+        </div>
+      }
+    >
+      <p className="mb-4 text-sm text-muted-foreground">
+        Chave exclusiva deste assunto: o limite de uso do Gemini é contado por chave, então um nicho não consome a cota do outro.{" "}
+        <span className="font-semibold text-foreground">Sem chave aqui, este nicho não publica.</span>
+      </p>
+      {error && <p className="mb-4 text-sm text-destructive">{error.message} — se a tabela não existe, rode o patch 011.</p>}
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="Chave de API do Gemini" hint="aistudio.google.com → Get API key. Visível só para administradores.">
+          <div className="flex gap-2">
+            <input type={showKey ? "text" : "password"} className={inputCls} value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="AIza..." autoComplete="off" />
+            <button type="button" className="text-xs font-semibold" onClick={() => setShowKey(!showKey)}>{showKey ? "Ocultar" : "Mostrar"}</button>
+          </div>
+        </Field>
+        <Field label="Modelo" hint="Vazio = gemini-2.5-flash. Ex.: gemini-2.5-pro (melhor qualidade).">
+          <input className={inputCls} value={model} onChange={(e) => setModel(e.target.value)} placeholder="gemini-2.5-flash" />
+        </Field>
+      </div>
+      {data?.updated_at && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <span>Chave cadastrada em {siteTime(data.updated_at, "America/Sao_Paulo")}</span>
+          <button className="font-semibold text-destructive hover:underline" onClick={remove} disabled={busy}>Remover chave</button>
+        </div>
+      )}
+    </Panel>
   );
 }
 

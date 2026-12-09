@@ -22,13 +22,10 @@ export function SettingsTab() {
     queryKey: ["admin-settings"],
     queryFn: async () => {
       const [s, k] = await Promise.all([db().from("site_settings").select("*").eq("id", 1).single(), db().from("secret_settings").select("*").eq("id", 1).single()]);
-      return { site: { ...defaultSettings, ...s.data } as SiteSettings, secret: k.data as { gemini_api_key: string | null; gemini_model: string; pexels_api_key?: string | null; unsplash_access_key?: string | null; pagespeed_api_key?: string | null } };
+      return { site: { ...defaultSettings, ...s.data } as SiteSettings, secret: k.data as { pexels_api_key?: string | null; unsplash_access_key?: string | null; pagespeed_api_key?: string | null } };
     },
   });
   const [site, setSite] = useState<SiteSettings | null>(null);
-  const [apiKey, setApiKey] = useState("");
-  const [model, setModel] = useState("gemini-2.5-flash");
-  const [showKey, setShowKey] = useState(false);
   const [pexels, setPexels] = useState("");
   const [unsplash, setUnsplash] = useState("");
   const [pagespeed, setPagespeed] = useState("");
@@ -36,8 +33,6 @@ export function SettingsTab() {
   useEffect(() => {
     if (!data) return;
     setSite(data.site);
-    setApiKey(data.secret?.gemini_api_key ?? "");
-    setModel(data.secret?.gemini_model ?? "gemini-2.5-flash");
     setPexels(data.secret?.pexels_api_key ?? "");
     setUnsplash(data.secret?.unsplash_access_key ?? "");
     setPagespeed(data.secret?.pagespeed_api_key ?? "");
@@ -56,11 +51,6 @@ export function SettingsTab() {
     if (error) { toast.error(error.message); return; }
     toast.success("Configurações salvas. O site público é atualizado automaticamente em até ~20 minutos.");
   }
-  async function saveKey() {
-    const { error } = await db().from("secret_settings").update({ gemini_api_key: apiKey.trim() || null, gemini_model: model.trim(), updated_at: new Date().toISOString() }).eq("id", 1);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Chave salva");
-  }
   async function savePhotoKeys() {
     const { error } = await db().from("secret_settings").update({ pexels_api_key: pexels.trim() || null, unsplash_access_key: unsplash.trim() || null, updated_at: new Date().toISOString() }).eq("id", 1);
     if (error) { toast.error(error.message); return; }
@@ -75,11 +65,6 @@ export function SettingsTab() {
     const alvo = (site?.site_url?.trim() || "https://r9345302-gif.github.io/Blog/");
     const r = await fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(alvo)}&strategy=mobile&category=performance&key=${encodeURIComponent(pagespeed.trim())}`);
     if (r.ok) toast.success("Chave válida (teste rodou com a página inicial).");
-    else toast.error(`Falhou (${r.status}): ${(await r.text()).slice(0, 160)}`);
-  }
-  async function testKey() {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`, { headers: { "x-goog-api-key": apiKey.trim() } });
-    if (r.ok) toast.success("Chave válida e modelo disponível!");
     else toast.error(`Falhou (${r.status}): ${(await r.text()).slice(0, 160)}`);
   }
   function move(i: number, d: -1 | 1) {
@@ -116,20 +101,6 @@ export function SettingsTab() {
         <Field label="Chave da API PageSpeed" hint="AIza... — fica visível só para administradores">
           <input type="password" className={inputCls} value={pagespeed} onChange={(e) => setPagespeed(e.target.value)} placeholder="AIza..." autoComplete="off" />
         </Field>
-      </Panel>
-
-      <Panel title="Inteligência artificial (Gemini)" actions={<div className="flex gap-2"><button className="text-sm font-semibold text-primary" onClick={testKey}>Testar</button><button className={btnCls} onClick={saveKey}>Salvar chave</button></div>}>
-        <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Chave de API do Gemini" hint="Obtenha em aistudio.google.com → Get API key. Fica visível só para administradores.">
-            <div className="flex gap-2">
-              <input type={showKey ? "text" : "password"} className={inputCls} value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="AIza..." autoComplete="off" />
-              <button className="text-xs font-semibold" onClick={() => setShowKey(!showKey)}>{showKey ? "Ocultar" : "Mostrar"}</button>
-            </div>
-          </Field>
-          <Field label="Modelo" hint="Ex.: gemini-2.5-flash (rápido/barato) ou gemini-2.5-pro (melhor qualidade)">
-            <input className={inputCls} value={model} onChange={(e) => setModel(e.target.value)} />
-          </Field>
-        </div>
       </Panel>
 
       <Panel title="Site" actions={<button className={btnCls} onClick={saveSite}>Salvar</button>}>
