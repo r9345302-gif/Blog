@@ -64,7 +64,25 @@ function NicheContent({ niche }: { niche: Niche }) {
       )}
       <div className="mt-12">
         <SectionTitle>Artigos</SectionTitle>
-        <LoadMoreList key={niche.id} initial={posts} pageSize={12} filter={{ nicheId: niche.id }} />
+        {posts.length === 0 ? (
+          <div className="border border-border bg-card px-6 py-10 text-center">
+            <p className="text-lg font-bold">Ainda não há artigos sobre este assunto.</p>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+              O robô ainda está preparando os primeiros textos deste nicho. Enquanto isso, explore
+              todos os artigos ou busque outro assunto.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link to="/arquivo" className="inline-flex items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+                Ver todos os artigos
+              </Link>
+              <Link to="/busca" search={{ q: "" }} className="inline-flex items-center justify-center border border-input bg-background px-4 py-2 text-sm font-medium hover:border-primary hover:text-primary">
+                Buscar artigos
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <LoadMoreList key={niche.id} initial={posts} pageSize={12} filter={{ nicheId: niche.id }} />
+        )}
       </div>
       {others.length > 0 && (
         <section aria-labelledby="other-niches-title" className="mt-16 border-t border-border pt-8">

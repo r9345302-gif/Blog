@@ -232,3 +232,10 @@ Os arquivos ficam em `public/`: `favicon.ico` (16 a 256 px), `icon-32.png`, `ico
 O `head` declara os ícones e o `site.webmanifest` em `src/routes/__root.tsx`. A imagem de compartilhamento padrão é `site_settings.og_image_url`; cada artigo usa a própria capa quando existe.
 
 Para trocar a marca, exporte o PNG com fundo transparente, gere os tamanhos e substitua os arquivos em `public/`. Manter os mesmos nomes evita mexer no código.
+
+## Tema escuro, menu mobile e estados vazios (dezembro/2026)
+
+- **Tema escuro:** botão de sol/lua no cabeçalho (sempre visível, inclusive no celular). A escolha é salva no navegador do visitante; sem escolha, vale a preferência do sistema.
+- **Menu mobile:** o botão hambúrguer anuncia se está aberto ou fechado, fecha com Escape e ao trocar de página, e o painel traz um campo de busca.
+- **Home sem repetição:** quando não há artigos fora do destaque, a seção "Últimas publicações" mostra um convite para ver todos os artigos, em vez de repetir os destaques.
+- **Nicho sem artigos:** a página do assunto explica que ainda não há artigos e oferece os botões "Ver todos os artigos" e "Buscar artigos".

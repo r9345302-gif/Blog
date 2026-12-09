@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Menu, Search, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { nichesQuery, settingsQuery } from "@/lib/api";
 import {
   DropdownMenu,
@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { groupNiches, navLabel } from "@/lib/niche-groups";
 import { withBase } from "@/lib/utils";
+import { ThemeToggle } from "./ThemeToggle";
 
 /** No rodapé, só o primeiro parágrafo do "Sobre nós", resumido (o texto completo fica na página Sobre). */
 function footerAbout(about?: string) {
@@ -46,6 +47,18 @@ export function SiteHeader() {
   const [q, setQ] = useState("");
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Fecha o menu mobile ao trocar de página e com Escape; o foco volta para o botão.
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
   // As seções (Casa, Cabeça, Renda e situação) ficam no topo; cada uma abre os seus assuntos.
   const groups = groupNiches(niches);
   const sectionActive = (g: { niches: { slug: string }[] }) => g.niches.some((n) => pathname === `/nicho/${n.slug}`);
@@ -113,12 +126,38 @@ export function SiteHeader() {
             <Search className="absolute left-0 top-2.5 h-4 w-4 text-muted-foreground" />
           </form>
         </nav>
-        <button className="ml-auto md:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
-          {open ? <X /> : <Menu />}
-        </button>
+        <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
+          <ThemeToggle />
+          <button
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-controls="menu-mobile"
+            aria-label={open ? "Fechar menu" : "Abrir menu"}
+          >
+            {open ? <X aria-hidden /> : <Menu aria-hidden />}
+          </button>
+        </div>
       </div>
       {open && (
-        <div className="max-h-[75vh] overflow-y-auto border-t px-4 py-3 md:hidden">
+        <div id="menu-mobile" className="max-h-[75vh] overflow-y-auto border-t px-4 py-3 md:hidden">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setOpen(false);
+              navigate({ to: "/busca", search: { q } });
+            }}
+            className="relative mb-2"
+          >
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar artigos"
+              aria-label="Buscar artigos"
+              className="h-10 w-full border border-input bg-card pl-9 pr-3 text-sm outline-none focus:border-primary"
+            />
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden />
+          </form>
           {groups.map((g) => (
             <div key={g.label} className="py-2">
               <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{g.label}</p>

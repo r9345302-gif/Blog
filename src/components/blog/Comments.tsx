@@ -38,6 +38,9 @@ function Form({ postId, parentId, onDone }: { postId: string; parentId?: string;
     onDone?.();
   }
 
+  const nameId = `comment-name-${parentId ?? "root"}`;
+  const bodyId = `comment-body-${parentId ?? "root"}`;
+
   return (
     <form onSubmit={submit} className="space-y-3">
       <input
@@ -50,7 +53,11 @@ function Form({ postId, parentId, onDone }: { postId: string; parentId?: string;
         aria-hidden="true"
         style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }}
       />
+      <label htmlFor={nameId} className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        Seu nome
+      </label>
       <input
+        id={nameId}
         value={name}
         onFocus={() => !name && setName(localStorage.getItem("comment_name") ?? "")}
         onChange={(e) => setName(e.target.value)}
@@ -58,7 +65,11 @@ function Form({ postId, parentId, onDone }: { postId: string; parentId?: string;
         maxLength={60}
         className="h-10 w-full max-w-xs border border-input bg-card px-3 text-sm outline-none focus:border-primary"
       />
+      <label htmlFor={bodyId} className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        Comentário
+      </label>
       <textarea
+        id={bodyId}
         value={body}
         onChange={(e) => setBody(e.target.value)}
         placeholder={parentId ? "Escreva sua resposta..." : "O que você achou? Participe da conversa..."}

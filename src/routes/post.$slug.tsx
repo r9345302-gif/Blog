@@ -26,6 +26,9 @@ const markdownComponents: Components = {
         {children}
       </a>
     ),
+  // Tabelas do Markdown: o cabeçalho precisa de scope="col" para leitores
+  // de tela anunciarem a coluna; o estilo fica em src/styles/article.css.
+  th: ({ children }) => <th scope="col">{children}</th>,
   // Imagem do corpo: mesma moldura suave da capa, com a legenda (que já traz o crédito) embaixo.
   img: ({ src, alt, title }) => (
     <span className="my-8 block rounded-2xl border border-border bg-muted/40 p-3 md:p-4">

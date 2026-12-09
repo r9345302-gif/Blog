@@ -27,7 +27,9 @@ export function PostHero({
           src={post.cover_url}
           srcSet={post.cover_thumb_url ? `${post.cover_thumb_url} 960w, ${post.cover_url} 1600w` : undefined}
           sizes="100vw"
-          alt={post.cover_alt?.trim() || ""}
+          alt={post.cover_alt?.trim() || post.title}
+          width={2048}
+          height={878}
           loading="eager"
           fetchPriority="high"
           decoding="async"
@@ -65,7 +67,7 @@ export function PostHero({
         <div className="mt-9 md:mt-12">
           {facts.length > 0 && (
             <>
-              <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.22em] text-ink-foreground/55">
+              <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.22em] text-ink-foreground/80">
                 O tema em números
               </p>
               <dl className="grid gap-5 border-t border-ink-foreground/25 pt-5 sm:grid-cols-3 sm:gap-8">
@@ -74,7 +76,7 @@ export function PostHero({
                     <dt className="text-2xl font-black tracking-tight md:text-[1.75rem]">{f.value}</dt>
                     <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/80">{f.label}</dd>
                     {f.source?.trim() && (
-                      <dd className="mt-1.5 text-[11px] leading-snug tracking-wide text-ink-foreground/55">{f.source}</dd>
+                      <dd className="mt-1.5 text-[11px] leading-snug tracking-wide text-ink-foreground/80">{f.source}</dd>
                     )}
                   </div>
                 ))}
@@ -82,7 +84,7 @@ export function PostHero({
             </>
           )}
           {coverCaption && (
-            <p className={`${facts.length > 0 ? "mt-4" : ""} text-right text-[11px] leading-snug text-ink-foreground/60`}>
+            <p className={`${facts.length > 0 ? "mt-4" : ""} text-right text-[11px] leading-snug text-ink-foreground/80`}>
               {coverCaption}
             </p>
           )}

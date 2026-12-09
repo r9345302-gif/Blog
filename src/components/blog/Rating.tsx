@@ -48,18 +48,22 @@ export function Rating({ postId }: { postId: string }) {
         <p className="mt-4 text-sm font-semibold text-primary">Você já avaliou este artigo. Obrigado!</p>
       ) : (
         <div className="mt-4 space-y-4">
-          <div className="flex gap-1" onMouseLeave={() => setHover(0)}>
-            {[1, 2, 3, 4, 5].map((i) => (
-              <button key={i} onMouseEnter={() => setHover(i)} onClick={() => setStars(i)} aria-label={`${i} estrelas`}>
-                <Star className={`h-8 w-8 ${(hover || stars) >= i ? "fill-primary text-primary" : "text-border"}`} />
-              </button>
-            ))}
-          </div>
+          <fieldset>
+            <legend className="sr-only">Avaliação de 1 a 5 estrelas</legend>
+            <div className="flex gap-1" onMouseLeave={() => setHover(0)}>
+              {[1, 2, 3, 4, 5].map((i) => (
+                <button key={i} onMouseEnter={() => setHover(i)} onClick={() => setStars(i)} aria-label={`${i} estrelas`} aria-pressed={stars === i}>
+                  <Star className={`h-8 w-8 ${(hover || stars) >= i ? "fill-primary text-primary" : "text-border"}`} />
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <div className="flex flex-wrap gap-2">
             {reactions.map((r) => (
               <button
                 key={r.id}
                 onClick={() => setReaction(reaction === r.id ? null : r.id)}
+                aria-pressed={reaction === r.id}
                 className={`border px-3 py-1.5 text-sm ${reaction === r.id ? "border-primary bg-accent text-accent-foreground" : "hover:border-primary"}`}
               >
                 {r.label}
