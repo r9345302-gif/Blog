@@ -11,6 +11,7 @@
 - No final das configurações de cada nicho estão os perfis permitidos e seus pesos. O modo padrão **fixo** mantém a assinatura do nicho. No modo **rodar**, o robô sorteia um perfil ativo a cada publicação, respeitando os pesos e evitando repetir o autor do último post do nicho; se não houver perfil ativo, volta à assinatura do nicho.
 - Excluir um perfil não exclui seus posts: o vínculo vira nulo. Desativar retira a página e devolve a assinatura antiga nos posts; o site estático reflete isso somente após nova publicação.
 - Salvar nichos continua preservando `next_run_at` e `paused_reason`, salvo mudança proposital da próxima publicação.
+- O texto de **Sobre nós** (Configurações gerais → Sobre) usa uma regra simples: parágrafos separados por linha em branco e subtítulos em linhas que começam com `## `. O primeiro parágrafo é o que aparece no rodapé, então precisa se sustentar sozinho em até 200 caracteres.
 
 ### Arquivos e testes da Fase 2
 Patch/schema: `supabase/patches/008-autores.sql`, `supabase/schema.sql`.
