@@ -53,15 +53,15 @@ O robô tenta de novo com espera crescente e só pausa depois de 5 falhas em 24 
 A mudança entra no ar em até uns 20 minutos (a próxima rodada do robô pede a recriação). Saúde do robô → Site mostra se há mudanças esperando. Se passar muito disso, abra Actions → **Publicar site**: se estiver vermelho, o passo "Verificar o site gerado" diz o que faltou, e o site anterior continua no ar enquanto isso. Só como último recurso, crie a variável `VERIFY_BUILD` com o valor `off` para publicar sem a verificação.
 
 ### Erros do Gemini
-- **429 / limite de uso:** o robô tenta aquele nicho de novo em 1 hora. Se a cota do dia acabou, só volta quando ela renovar.
-- **403 ou "API key not valid":** a chave está errada ou foi revogada. Troque a chave (próximo item).
+- **429 / limite de uso:** a cota é da chave daquele nicho. O robô tenta aquele nicho de novo em 1 hora e segue para os outros, que têm chaves próprias. Se a cota do dia acabou, só volta quando ela renovar.
+- **403 ou "API key not valid":** a chave está errada ou foi revogada. Troque a chave daquele nicho (próximo item).
 - **503 / sobrecarga:** passageiro; o robô repete até 5 vezes no mesmo modelo (cerca de 2 minutos) e, se o pico continuar, escreve com o modelo reserva (`gemini-3.5-flash-lite` e, depois, `gemini-flash-lite-latest`). Só falha a rodada se todos estiverem fora.
 
-### Quero trocar a chave do Gemini
-1. Crie uma chave nova no Google AI Studio.
-2. GitHub → Settings → Secrets and variables → Actions → atualize `GEMINI_API_KEY`.
-3. Admin → Configurações gerais → cole a chave nova (é a que os botões manuais do painel usam).
-4. Revogue a chave antiga no Google.
+### Quero trocar a chave do Gemini de um nicho
+1. Crie uma chave nova no Google AI Studio (uma por assunto).
+2. Admin → Nichos → abra o nicho → **Inteligência artificial (Gemini)** → cole a chave (e o modelo, se quiser) → **Testar** → **Salvar chave**.
+3. Revogue a chave antiga no Google.
+4. Não existe chave geral: um nicho sem chave própria não publica, e a cota de um assunto não consome a do outro. As tarefas gerais (capas, imagens no corpo, artigos antigos) alternam entre as chaves cadastradas.
 
 ### As capas com IA não aparecem
 1. Configurações gerais → "Imagens de capa (IA)": a opção está marcada?
