@@ -108,6 +108,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { name: "twitter:card", content: "summary" },
         // Cor da marca na barra do celular/desktop e do tema do navegador.
         { name: "theme-color", content: "#d9480f" },
+        { name: "theme-color", media: "(prefers-color-scheme: dark)", content: "#1a1712" },
       ],
       links: rootLinks,
     };
@@ -122,6 +123,15 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">
       <head>
+        {/* Aplica o tema salvo (ou o do sistema) antes do CSS carregar, para
+            não piscar o tema claro em quem usa escuro. O botão em
+            ThemeToggle.tsx só lê e alterna essa mesma classe. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var t=localStorage.getItem('blog-theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}}catch(e){}})();",
+          }}
+        />
         <HeadContent />
       </head>
       <body>

@@ -2,10 +2,20 @@
 
 Sistema de blogs por assunto ("nichos") que se escreve e se publica sozinho.
 
-- **Site:** React + TanStack Start, publicado como site estático (uma página HTML por artigo) no GitHub Pages.
+- **Site:** React 19 + TanStack Start 1.168, publicado como site estático (uma página HTML por artigo) no GitHub Pages.
+- **Estilo:** Tailwind CSS 4.2.1 + shadcn/ui (Radix). Os tokens de cor vivem em `src/styles/tokens.css` (`:root` claro, `.dark` escuro) e a tipografia do artigo em `src/styles/article.css`.
 - **Dados, login e imagens:** Supabase (banco, autenticação e Storage).
 - **Robô:** GitHub Actions (`.github/workflows/generate.yml`, a cada ~15 minutos). Usa o Gemini para criar ideias, tópicos, artigo, SEO e capa, e publica.
 - **Painel:** `/admin` — nichos, posts, comentários, estatísticas, saúde do robô e configurações gerais.
+- **SEO:** pré-render estático (`STATIC_EXPORT=1`, `vite.config.ts`) das páginas principais; o `crawlLinks` alcança os artigos e nichos linkados. O workflow de deploy (`.github/workflows/deploy.yml`) já chama `scripts/build-sitemap.ts`, que gera `sitemap.xml`, `robots.txt`, `feed.xml` e `atom.xml` na pasta de saída. Próximo passo, se quiser: listar explicitamente `/post/*` e `/nicho/*` no pré-render, em vez de depender só dos links rastreados.
+
+## Tema escuro
+
+O botão de sol/lua no cabeçalho alterna entre claro e escuro e salva a escolha em `localStorage` (`blog-theme`). Sem escolha salva, vale a preferência do sistema. Um script inline no `<head>` (`src/routes/__root.tsx`) aplica a classe `.dark` antes do CSS carregar, para não piscar o tema claro. Os valores escuros estão no bloco `.dark` de `src/styles/tokens.css`.
+
+## Posts de exemplo (prévia sem banco)
+
+Sem as variáveis do Supabase, o site usa `src/lib/sample-data.ts`: 4 nichos (Finanças, Tecnologia, Saúde, Viagens) e 10 posts de exemplo — os dois últimos, de 2026-12-09, cobrem mente (Saúde) e bolso (Finanças) com textos práticos e sem estatísticas inventadas. Eles somem sozinhos quando o banco estiver conectado; a publicação real é feita no `/admin` ou direto no Supabase, nunca em Markdown no repositório.
 
 ## Como o robô trabalha
 

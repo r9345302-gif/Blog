@@ -70,8 +70,12 @@ function Home() {
         .map((block, i) => {
           if (block.type === "featured") return <Featured key={i} posts={featured} />;
           if (block.type === "latest")
-            return (
-              <Latest key={i} title={block.title ?? "Últimas publicações"} sidebarTitle={block.sidebar_title ?? "Mais recentes"} posts={rest.length ? rest : posts} />
+            return rest.length ? (
+              <Latest key={i} title={block.title ?? "Últimas publicações"} sidebarTitle={block.sidebar_title ?? "Mais recentes"} posts={rest} />
+            ) : (
+              // Sem artigos fora do destaque, não repete os mesmos posts: mostra
+              // só um convite para explorar os assuntos.
+              <LatestEmpty key={i} title={block.title ?? "Últimas publicações"} />
             );
           if (block.type === "niches") return <NicheRows key={i} niches={niches} posts={posts} />;
           return null;
@@ -90,6 +94,22 @@ function Featured({ posts }: { posts: Post[] }) {
         {c && <FeaturedTile post={c} />}
         {d && <FeaturedTile post={d} />}
       </div>
+    </section>
+  );
+}
+
+function LatestEmpty({ title }: { title: string }) {
+  return (
+    <section className="mt-14">
+      <SectionTitle>{title}</SectionTitle>
+      <p className="max-w-xl text-muted-foreground">
+        Você já viu os destaques acima — por enquanto, não há outros artigos para listar aqui.
+      </p>
+      <p className="mt-4">
+        <Link to="/arquivo" className="inline-flex items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          Ver todos os artigos
+        </Link>
+      </p>
     </section>
   );
 }

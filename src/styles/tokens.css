@@ -1,0 +1,98 @@
+/*
+ * Tokens de cor e tipografia do BlogFlow AI.
+ *
+ * Os valores reais vivem aqui, em :root (claro) e .dark (escuro); o bloco
+ * @theme inline em src/styles.css só mapeia essas variáveis para as
+ * utilidades do Tailwind (ex.: --color-primary -> bg-primary).
+ *
+ * Todas as cores usam oklch. O primário é o laranja da marca (#d9480f no
+ * claro); no escuro ele fica mais claro (0.65) para manter contraste sobre
+ * fundo escuro, e o texto sobre ele passa a ser escuro.
+ *
+ * Contraste: --muted-foreground claro é 0.42 (não 0.48) e o escuro é 0.75,
+ * para o texto secundário passar em AA sobre o fundo. --ink continua
+ * escuro nos dois temas: é a superfície do rodapé e do hero, não o fundo
+ * da página.
+ */
+
+:root {
+  --radius: 0.25rem;
+  --background: oklch(0.985 0.004 85);
+  --foreground: oklch(0.18 0.01 60);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.01 60);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.01 60);
+  --primary: oklch(0.57 0.2 38);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.94 0.008 85);
+  --secondary-foreground: oklch(0.2 0.01 60);
+  --muted: oklch(0.94 0.008 85);
+  --muted-foreground: oklch(0.42 0.012 60);
+  --accent: oklch(0.94 0.03 45);
+  --accent-foreground: oklch(0.3 0.08 38);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.88 0.008 85);
+  --input: oklch(0.86 0.008 85);
+  --ring: oklch(0.6 0.2 38);
+  --ink: oklch(0.16 0.008 60);
+  --ink-foreground: oklch(0.93 0.005 85);
+  --ink-muted: oklch(0.72 0.008 85);
+  --chart-1: oklch(0.6 0.2 38);
+  --chart-2: oklch(0.55 0.12 240);
+  --chart-3: oklch(0.6 0.13 150);
+  --chart-4: oklch(0.7 0.15 85);
+  --chart-5: oklch(0.55 0.15 310);
+  --sidebar: oklch(0.97 0.005 85);
+  --sidebar-foreground: oklch(0.18 0.01 60);
+  --sidebar-primary: oklch(0.6 0.2 38);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.94 0.008 85);
+  --sidebar-accent-foreground: oklch(0.2 0.01 60);
+  --sidebar-border: oklch(0.88 0.008 85);
+  --sidebar-ring: oklch(0.6 0.2 38);
+  --font-display: "Archivo", system-ui, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+}
+
+.dark {
+  --radius: 0.25rem;
+  --background: oklch(0.21 0.01 60);
+  --foreground: oklch(0.95 0.005 85);
+  --card: oklch(0.26 0.01 60);
+  --card-foreground: oklch(0.95 0.005 85);
+  --popover: oklch(0.26 0.01 60);
+  --popover-foreground: oklch(0.95 0.005 85);
+  --primary: oklch(0.68 0.19 38);
+  --primary-foreground: oklch(0.18 0.01 60);
+  --secondary: oklch(0.3 0.01 60);
+  --secondary-foreground: oklch(0.95 0.005 85);
+  --muted: oklch(0.28 0.01 60);
+  --muted-foreground: oklch(0.75 0.01 85);
+  --accent: oklch(0.32 0.03 45);
+  --accent-foreground: oklch(0.95 0.005 85);
+  --destructive: oklch(0.65 0.22 27.325);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.36 0.008 85);
+  --input: oklch(0.36 0.008 85);
+  --ring: oklch(0.68 0.19 38);
+  --ink: oklch(0.13 0.008 60);
+  --ink-foreground: oklch(0.93 0.005 85);
+  --ink-muted: oklch(0.72 0.008 85);
+  --chart-1: oklch(0.68 0.19 38);
+  --chart-2: oklch(0.65 0.12 240);
+  --chart-3: oklch(0.68 0.13 150);
+  --chart-4: oklch(0.75 0.15 85);
+  --chart-5: oklch(0.65 0.15 310);
+  --sidebar: oklch(0.24 0.01 60);
+  --sidebar-foreground: oklch(0.95 0.005 85);
+  --sidebar-primary: oklch(0.68 0.19 38);
+  --sidebar-primary-foreground: oklch(0.18 0.01 60);
+  --sidebar-accent: oklch(0.3 0.01 60);
+  --sidebar-accent-foreground: oklch(0.95 0.005 85);
+  --sidebar-border: oklch(0.36 0.008 85);
+  --sidebar-ring: oklch(0.68 0.19 38);
+  --font-display: "Archivo", system-ui, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+}
