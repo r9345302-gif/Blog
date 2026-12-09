@@ -34,7 +34,7 @@ Settings → Secrets and variables → Actions.
 | Nome | Obrigatório | Para quê |
 |---|---|---|
 | `SUPABASE_SERVICE_ROLE_KEY` | sim | O robô e o backup escrevem no banco. Nunca mostre nem cole essa chave em lugar nenhum |
-| `GEMINI_API_KEY` | não | Chave do Gemini do robô. Sem ela, o robô usa a chave salva em Admin → Configurações gerais |
+| `GEMINI_API_KEY` | não | Não é mais usada: a chave do Gemini é cadastrada por nicho, em Admin → Nichos → Inteligência artificial. Pode apagar o secret |
 | `SUPABASE_URL` | não | Se não existir, usa a variável `VITE_SUPABASE_URL` |
 | `ALERT_WEBHOOK_URL` | não | Aviso (Discord, Slack ou Telegram) quando um nicho é pausado |
 
@@ -55,7 +55,7 @@ Settings → Secrets and variables → Actions.
 1. Actions → **Publicar site** → Run workflow.
 2. Abra `/admin` no endereço do site e entre. Em Configurações gerais → "Segurança da conta", ative a verificação em duas etapas.
 3. Em Configurações gerais, preencha o nome, o **endereço do site** (com a subpasta, ex.: `https://usuario.github.io/Blog`), o idioma, o fuso horário e os textos.
-4. Cole a chave do Gemini (ou use o secret `GEMINI_API_KEY`).
+4. Abra **Nichos → (nicho) → Inteligência artificial (Gemini)** e cole a chave daquele assunto (uma por nicho; sem chave, o nicho não publica).
 5. Crie um nicho e clique em "Gerar post agora" para testar. Esse botão conta como o post do dia desse nicho.
 6. Actions → **Robô de posts** → Run workflow. A partir daí ele roda sozinho a cada ~15 minutos.
 
@@ -73,6 +73,9 @@ O `schema.sql` completo só serve para projetos novos. Num projeto antigo, rode 
 | `006-fontes-de-referencia.sql` | Fontes por nicho, créditos de capa e itens de origem | Antes de subir o código |
 | `007-apagar-posts-com-nicho.sql` | Apaga os posts quando o nicho é apagado diretamente no banco | Antes de subir o código |
 | `008-autores.sql` | Perfis editoriais, vínculos e assinatura opcional dos posts | **Antes de publicar o código da Fase 2 ou posterior** |
+| `009-imagens-das-fontes.sql` | Imagem principal da página de referência | Antes de subir o código |
+| `010-dados-da-head.sql` | Os três dados com fonte na faixa da head | Antes de subir o código |
+| `011-chave-por-nicho.sql` | Uma chave do Gemini por nicho (tabela fechada para visitantes) | **Antes de subir o código desta versão** |
 
 ## 6. Segurança
 
