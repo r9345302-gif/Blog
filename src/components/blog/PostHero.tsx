@@ -42,7 +42,7 @@ export function PostHero({
       <div className="absolute inset-0 -z-10 bg-ink/20" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink/90 via-ink/50 to-transparent" />
       {/* Base mais escura só onde ficam os números e o crédito. */}
-      <div className="absolute inset-x-0 bottom-0 -z-10 h-1/2 bg-gradient-to-t from-ink/90 via-ink/40 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 -z-10 h-1/2 bg-gradient-to-t from-ink via-ink/55 to-transparent" />
 
       <div className="mx-auto flex max-w-6xl flex-col justify-between px-4 pb-5 pt-10 md:min-h-[490px] md:pb-6 md:pt-12">
         <div>
