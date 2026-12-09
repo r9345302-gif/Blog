@@ -2,6 +2,7 @@ import { createFileRoute, notFound, Link } from "@tanstack/react-router";
 import { authorQuery, postsQuery } from "@/lib/api";
 import { LoadMoreList } from "@/components/blog/LoadMoreList";
 import { loadSite, seoHead } from "@/lib/seo";
+import { authorSubtitle } from "@/lib/author-label";
 
 export const Route = createFileRoute("/autor/$slug")({
   loader: async ({ context: { queryClient }, params }) => {
@@ -35,7 +36,7 @@ function AuthorPage() {
     <div className="mt-6 flex items-start gap-5">
       {a.avatar_url && /^https:\/\//i.test(a.avatar_url) && <img src={a.avatar_url} alt={a.name} width={96} height={96} className="h-24 w-24 shrink-0 rounded-md object-cover" />}
       <div className="min-w-0"><h1 className="break-words text-4xl font-black">{a.name}</h1>
-        <p className="mt-2 text-muted-foreground">{a.kind === "pessoa" ? "Pessoa" : a.kind === "assistente_ia" ? "Assistente de IA" : "Equipe editorial"}{a.role_label ? ` · ${a.role_label}` : ""}</p>
+        <p className="mt-2 text-muted-foreground">{authorSubtitle(a)}</p>
       </div>
     </div>
     {a.bio && <p className="mt-6 whitespace-pre-line leading-relaxed">{a.bio}</p>}
