@@ -39,9 +39,9 @@ export function PostHero({
         />
       )}
       {/* Escurece o suficiente para o texto branco ler bem, sem apagar a foto. */}
-      <div className="absolute inset-0 -z-10 bg-ink/30" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink/95 via-ink/55 to-transparent" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/85 via-transparent to-transparent" />
+      <div className="absolute inset-0 -z-10 bg-ink/20" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink/90 via-ink/50 to-transparent" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/80 via-transparent to-transparent" />
 
       <div className="mx-auto flex max-w-6xl flex-col justify-between px-4 pb-5 pt-10 md:min-h-[490px] md:pb-6 md:pt-12">
         <div>
