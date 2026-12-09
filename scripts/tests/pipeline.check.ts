@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  blocksToMarkdown, callGemini, depthIssues, imageTextIssue, isFlatMarkdown, mixedTitle, nextRun, QuotaError, reformatFlatContent, runNiche, slugify, titleYear, TransientError, validTimeZone,
+  blocksToMarkdown, callGemini, depthIssues, imageTextIssue, isFlatMarkdown, mixedTitle, nextRun, normalizeFacts, QuotaError, reformatFlatContent, runNiche, slugify, titleYear, TransientError, validTimeZone,
 } from "../../src/lib/pipeline-core.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
@@ -74,6 +74,33 @@ test("profundidade: acusa poucas seções, falta de lista/tabela e poucos links"
     "título vago vira aviso mesmo com o resto certo",
   );
   assert.deepEqual(depthIssues("## O que ninguém te conta\n\n## Conclusão\n\n## C\n\n## D\n\n- item\n\n[a](/post/a) [b](/post/b) [c](/post/c)"), ["títulos genéricos (2)"]);
+});
+
+test("normalizeFacts: só passa número que aparece no texto e fonte que o texto cita", () => {
+  const md =
+    "O aluguel médio em São Paulo é R$ 65,78 por m², segundo o FipeZap. Cerca de 19,1% dos lares têm uma só pessoa, diz o IBGE, e a moradia deve caber em 30% da renda.";
+  assert.deepEqual(
+    normalizeFacts(
+      [
+        { value: "R$ 65,78", label: "o metro quadrado em São Paulo", source: "FipeZap, 2026" },
+        { value: "19,1%", label: "dos lares têm só uma pessoa", source: "IBGE, Censo 2022" },
+        { value: "19,1%", label: "repetido, fica de fora" },
+        { value: "99%", label: "número que não está no texto" },
+        { value: "30%", label: "é o teto da moradia sobre a renda", source: "Instituto X" },
+      ],
+      md,
+    ),
+    [
+      { value: "R$ 65,78", label: "o metro quadrado em São Paulo", source: "FipeZap, 2026" },
+      { value: "19,1%", label: "dos lares têm só uma pessoa", source: "IBGE, Censo 2022" },
+      // número conferido, mas o órgão não é citado no texto: fica sem a fonte
+      { value: "30%", label: "é o teto da moradia sobre a renda" },
+    ],
+  );
+  assert.deepEqual(normalizeFacts("nada", md), []);
+  assert.deepEqual(normalizeFacts([{ value: "", label: "x" }, null], md), []);
+  const muitos = Array.from({ length: 6 }, (_, i) => ({ value: `${30 + i}%`, label: `dado ${i}` }));
+  assert.equal(normalizeFacts(muitos, "30% 31% 32% 33% 34% 35%").length, 3, "no máximo três dados");
 });
 
 test("isFlatMarkdown: só artigo longo e sem quebras de linha conta como achatado", () => {
