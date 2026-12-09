@@ -1,7 +1,7 @@
 /**
  * Backup dos dados do blog (SEM segredos) em um balde PRIVADO do Supabase Storage chamado "backups".
- * Guarda os 8 mais recentes (um por semana ≈ 2 meses). Não entram: a chave do Gemini (secret_settings),
- * as visitas (page_views) e o histórico do robô (pipeline_runs).
+ * Guarda os 8 mais recentes (um por semana ≈ 2 meses). Não entram: as chaves do Gemini (secret_settings
+ * e niche_api_keys), as visitas (page_views) e o histórico do robô (pipeline_runs).
  *
  * Rodar: node --experimental-strip-types scripts/backup.ts   (precisa de SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY)
  * Restaurar: veja scripts/restore.ts e docs/OPERACAO.md.

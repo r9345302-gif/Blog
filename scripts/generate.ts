@@ -1,7 +1,7 @@
 /**
  * Robô executado pelo GitHub Actions a cada 15 minutos.
  * Rodar: node --experimental-strip-types scripts/generate.ts
- * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY (opcional),
+ * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
  *      MAX_POSTS_PER_RUN (nichos por rodada, padrão 2), RUN_BUDGET_MINUTES (padrão 10),
  *      ALERT_WEBHOOK_URL (opcional: aviso no Discord/Slack/Telegram quando um nicho é pausado)
  *
@@ -10,6 +10,8 @@
  *  - antes de começar, o nicho é "reservado" (next_run_at +45 min): se a execução travar ou for cancelada,
  *    ele volta sozinho mais tarde e os outros não ficam esperando;
  *  - a falha de um nicho nunca impede os demais da rodada;
+ *  - cada nicho pode ter a própria chave do Gemini (tabela niche_api_keys): a cota é contada
+ *    por chave, então um assunto não consome o limite do outro; sem chave própria, vale a geral;
  *  - falha passageira reagenda com espera crescente; só pausa após várias falhas em 24 h,
  *    e qualquer pausa se desfaz sozinha quando chega a hora marcada (12 h depois).
  *
@@ -47,7 +49,6 @@ const NOTHING_NEW_RETRY_MIN = 180; // modo fontes sem página nova: confere de n
 const HEAL_PER_RUN = 2; // artigos antigos sem quebras de linha reestruturados por rodada
 
 const inMinutes = (m: number) => new Date(Date.now() + m * MIN).toISOString();
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function output(name: string, value: string) {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
@@ -164,16 +165,36 @@ async function main() {
   try {
     await beat({ last_run_at: new Date().toISOString() });
     const { data: secret } = await db.from("secret_settings").select("*").eq("id", 1).single();
-    const apiKey = process.env.GEMINI_API_KEY || secret?.gemini_api_key;
-    if (!apiKey) {
-      console.log("Nenhuma chave Gemini cadastrada. Cadastre em Admin → Configurações gerais.");
-      summary = "Sem chave do Gemini cadastrada.";
+    const { data: settings } = await db.from("site_settings").select("*").eq("id", 1).single();
+    // Cada nicho usa a própria chave do Gemini: a cota é contada por chave, então um assunto
+    // não consome o limite do outro. Sem chave cadastrada no nicho, ele espera (não usa a de outro).
+    const { data: keyRows, error: keyErr } = await db.from("niche_api_keys").select("niche_id,api_key,model");
+    if (keyErr) console.warn(`(chaves por nicho indisponíveis — rode o patch 011: ${keyErr.message})`);
+    const keysByNiche = new Map<string, { apiKey: string; model: string }>();
+    for (const k of keyRows ?? []) {
+      const apiKey = String(k.api_key ?? "").trim();
+      if (k.niche_id && apiKey) keysByNiche.set(k.niche_id, { apiKey, model: String(k.model ?? "").trim() || "gemini-2.5-flash" });
+    }
+    if (!keysByNiche.size) {
+      console.log("Nenhuma chave do Gemini por nicho cadastrada. Cadastre em Admin → Nichos → (nicho) → Inteligência artificial.");
+      summary = "Sem chave do Gemini cadastrada nos nichos.";
       return;
     }
-    const { data: settings } = await db.from("site_settings").select("*").eq("id", 1).single();
-    const textModel = secret?.gemini_model || "gemini-2.5-flash";
+    // Tarefas gerais (capas, imagens no corpo, artigos antigos) não pertencem a um nicho:
+    // alternam entre as chaves cadastradas para não pesar sempre na mesma.
+    const keyList = [...keysByNiche.values()];
+    let keyTurn = 0;
+    const nextKey = () => keyList[keyTurn++ % keyList.length]!;
+    const checkers = new Map<string, ReturnType<typeof makePhotoChecker>>();
     // Revisor de visão: capa e foto do corpo não podem ter texto, marca nem ano diferente do atual.
-    const checkPhoto = makePhotoChecker({ apiKey, language: settings?.language || "pt-BR", model: textModel });
+    const checkPhotoFor = (gemini: { apiKey: string; model: string }) => {
+      let checker = checkers.get(gemini.apiKey);
+      if (!checker) {
+        checker = makePhotoChecker({ apiKey: gemini.apiKey, language: settings?.language || "pt-BR", model: gemini.model });
+        checkers.set(gemini.apiKey, checker);
+      }
+      return checker;
+    };
     const housekeeping = async () => {
       // Tarefas de manutenção (depois dos posts): capas com IA e reestruturação de artigos antigos.
       // Primeiro a imagem da própria fonte (grátis e fiel ao artigo original); depois banco/IA.
@@ -188,10 +209,11 @@ async function main() {
         if (inline) summary += ` ${inline} artigo(s) com imagens no corpo.`;
       }
       if (Date.now() - startedAt < budgetMs) {
+        const hk = nextKey();
         const covers = await makeCovers({
           db,
-          apiKey,
-          textModel,
+          apiKey: hk.apiKey,
+          textModel: hk.model,
           imageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image",
           settings,
           maxPerRun: 2,
@@ -201,18 +223,20 @@ async function main() {
         if (covers) summary += ` ${covers} capa(s) gerada(s).`;
       }
       if (Date.now() - startedAt < budgetMs) {
+        const hk = nextKey();
         const photos = await addStockPhotos({
           db,
           pexelsKey: process.env.PEXELS_API_KEY || secret?.pexels_api_key,
           unsplashKey: process.env.UNSPLASH_ACCESS_KEY || secret?.unsplash_access_key,
           maxPerRun: 3,
           hasTime: () => Date.now() - startedAt < budgetMs,
-          checkPhoto,
+          checkPhoto: checkPhotoFor(hk),
         });
         if (photos) summary += ` ${photos} foto(s) de banco gratuito.`;
       }
       if (Date.now() - startedAt < budgetMs) {
-        const healed = await healFlatPosts(apiKey, textModel);
+        const hk = nextKey();
+        const healed = await healFlatPosts(hk.apiKey, hk.model);
         if (healed) summary += ` ${healed} artigo(s) reestruturado(s).`;
       }
     };
@@ -260,9 +284,16 @@ async function main() {
         console.log("Tempo da rodada esgotado; os nichos restantes ficam para a próxima rodada.");
         break;
       }
+      const gemini = keysByNiche.get(niche.id);
+      if (!gemini) {
+        // Sem chave própria: não usa a de outro assunto (misturaria as cotas e esconderia a falta).
+        console.log(`  · ${niche.name}: sem chave do Gemini cadastrada; confere de novo em ${NOTHING_NEW_RETRY_MIN / 60} h.`);
+        await db.from("niches").update({ next_run_at: inMinutes(NOTHING_NEW_RETRY_MIN) }).eq("id", niche.id);
+        continue;
+      }
       // Reserva o nicho: se esta execução travar ou for cancelada, ele volta sozinho e não bloqueia os outros.
       await db.from("niches").update({ next_run_at: inMinutes(LEASE_MIN) }).eq("id", niche.id);
-      const ctx = { db, gemini: { apiKey, model: secret?.gemini_model || "gemini-2.5-flash" }, niche, settings, source: "robot" as const, fetchSources: fetchSourcesFor, pexels: process.env.PEXELS_API_KEY || secret?.pexels_api_key, checkPhoto };
+      const ctx = { db, gemini, niche, settings, source: "robot" as const, fetchSources: fetchSourcesFor, pexels: process.env.PEXELS_API_KEY || secret?.pexels_api_key, checkPhoto: checkPhotoFor(gemini) };
       attempted++;
       try {
         console.log(`▶ ${niche.name}`);
@@ -286,14 +317,14 @@ async function main() {
         console.error(`  ✗ ${msg}`);
         await db.from("pipeline_runs").insert({ niche_id: niche.id, step: "run", status: "error", message: msg.slice(0, 2000), source: "robot" });
         if (e instanceof QuotaError) {
-          // Limite de uso do Gemini: este nicho tenta de novo mais tarde; o próximo da fila ainda tem a sua chance.
+          // Limite de uso é da chave deste nicho: reagenda só ele e segue para o próximo,
+          // que tem a própria chave e a própria cota.
           await db.from("niches").update({ next_run_at: inMinutes(QUOTA_RETRY_MIN) }).eq("id", niche.id);
-          if (++quotaHits >= 2) {
-            console.log("Limite do Gemini atingido de novo; encerrando a rodada.");
+          if (++quotaHits >= 3) {
+            console.log("Três nichos com o limite da própria chave atingido; encerrando a rodada.");
             break;
           }
-          console.log("  Limite do Gemini: nicho reagendado; tentando o próximo da fila em 60 s.");
-          await sleep(60_000);
+          console.log("  Limite do Gemini nesta chave: nicho reagendado; seguindo para o próximo.");
           continue;
         }
         await handleFailure(niche, msg);
