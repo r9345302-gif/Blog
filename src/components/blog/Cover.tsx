@@ -21,7 +21,10 @@ const versioned = (url: string) => `${url}${url.includes("?") ? "&" : "?"}v=${TH
  * quebrariam no cartão.
  */
 export function coverSources(post: Post): { thumb: string; mini: string } {
-  const atual = post.cover_thumb_url && post.cover_thumb_url.includes(`-${COVER_TAG}-thumb`) ? post.cover_thumb_url : "";
+  const atual =
+    post.cover_thumb_url && post.cover_thumb_url.includes(`-${COVER_TAG}-thumb`)
+      ? post.cover_thumb_url
+      : "";
   if (!atual) return { thumb: post.cover_thumb_url ?? "", mini: "" };
   return { thumb: versioned(atual), mini: versioned(atual.replace(/-thumb\.webp$/, "-mini.webp")) };
 }
@@ -46,10 +49,15 @@ export function Cover({
     // Três tamanhos: no cartão pequeno o navegador pega a de 240 px (nítida em tela retina e leve),
     // no cartão grande a de 960 px e no topo do artigo o arquivo grande. Antes todos recebiam a
     // mesma imagem, e a pequena saía borrada por ser reduzida na hora de pintar.
-    const srcSet = [mini && `${mini} 240w`, thumb && `${thumb} 960w`, post.cover_url && `${post.cover_url} 2048w`]
+    const srcSet = [
+      mini && `${mini} 240w`,
+      thumb && `${thumb} 960w`,
+      post.cover_url && `${post.cover_url} 2048w`,
+    ]
       .filter(Boolean)
       .join(", ");
-    const sizes = box ?? (full ? "100vw" : "(min-width: 1024px) 420px, (min-width: 640px) 50vw, 100vw");
+    const sizes =
+      box ?? (full ? "100vw" : "(min-width: 1024px) 420px, (min-width: 640px) 50vw, 100vw");
     return (
       <div className={cn("relative overflow-hidden bg-ink", className)}>
         <img
@@ -67,12 +75,23 @@ export function Cover({
       </div>
     );
   }
-  const color = post.niche?.color ?? "#d9480f";
-  const initial = post.title.replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase();
+  // Sem imagem, o campo usa a cor do assunto. A cor vai para a variável
+  // --cover-color por JavaScript (CSSOM, que a CSP permite) e o gradiente
+  // vive na classe .cover-color-field (src/styles/article.css) — nunca por
+  // atributo style. Só vale cor hexadecimal; qualquer outro valor vindo do
+  // banco cai no laranja padrão.
+  const rawColor = post.niche?.color ?? "#d9480f";
+  const color = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(rawColor) ? rawColor : "#d9480f";
+  const initial = post.title
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .charAt(0)
+    .toUpperCase();
   return (
     <div
-      className={cn("relative overflow-hidden bg-ink", className)}
-      style={{ backgroundImage: `radial-gradient(circle at 80% 20%, ${color} 0%, transparent 60%), linear-gradient(135deg, ${color}cc, ${color}33)` }}
+      ref={(el) => {
+        if (el) el.style.setProperty("--cover-color", color);
+      }}
+      className={cn("cover-color-field relative overflow-hidden bg-ink", className)}
       aria-hidden
     >
       <span

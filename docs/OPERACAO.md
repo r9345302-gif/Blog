@@ -105,6 +105,42 @@ Cada arquivo de `supabase/patches/` termina com um bloco "DESFAZER". Rode só o 
 - Cada nicho publica no máximo 1 artigo por dia (o intervalo mínimo é 1 dia).
 - O site em subpasta do `github.io` tem limites de SEO (por exemplo, o `robots.txt` do site é ignorado). Envie o `sitemap.xml` ao Google Search Console.
 
+## Segurança
+
+Checklist (confirmado em 09/12/2026, salvo o último item):
+
+- [x] Patch `003b` rodado no Supabase: visitantes leem só as colunas públicas dos nichos; comentários e avaliações só entram pelas funções `add_comment` e `rate_post`.
+- [x] Cadastro público desligado (Supabase → Authentication → Sign In / Providers → "Allow new users to sign up" desligado).
+- [x] Verificação em duas etapas (MFA/TOTP) ligada na conta admin.
+- [x] Backup semanal num balde **privado** (`backups`); não inclui a chave do Gemini.
+- [ ] **Pendente — só no painel do GitHub:** Settings → Code security → ligar **Secret scanning** e **Push protection**; Settings → Secrets and variables → Actions → apagar o secret **`GEMINI_API_KEY`** (não é mais usada: a chave do Gemini hoje é uma por nicho, em Admin → Nichos → Inteligência artificial). A API do GitHub não permite verificar esses itens por aqui — confira no painel.
+
+### O que a CI verifica (e o que ainda não bloqueia)
+
+- **Bloqueiam o merge:** testes do robô (`scripts/tests/*.check.ts`), testes do site (Vitest), verificação de segredos (`scripts/check-secrets.ts`) e lint **só dos arquivos alterados** no PR.
+- **Ainda informativos:** `tsc --noEmit` (9 erros pré-existentes: 8 em `src/lib/pipeline-core.ts`, 1 em `src/routes/post.$slug.tsx`) e o lint do repositório inteiro (1.312 problemas, a maioria Prettier). Não rode formatação no repo inteiro para limpar isso: o diff ficaria enorme. Quando esses erros forem corrigidos, tire o `continue-on-error` do passo "Tipos" em `.github/workflows/ci.yml`.
+- **Dependabot:** atualizações semanais de GitHub Actions e npm (`.github/dependabot.yml`, inclui `scripts/`). Revise os PRs dele como qualquer outro PR.
+
+### Verificação de segredos
+
+`scripts/check-secrets.ts` procura padrões de chave de verdade (JWT do Supabase, chave do Google, `sk-...`, atribuição de segredo com valor) nos arquivos versionados. Referências como `${{ secrets.X }}` e `process.env.X` não disparam. **Nunca imprime valores** — só arquivo, linha e o nome do padrão. Para rodar local:
+
+```sh
+node --experimental-strip-types scripts/check-secrets.ts
+```
+
+### Política de segurança do site (CSP)
+
+O GitHub Pages não permite cabeçalhos HTTP, então a proteção vai por meta tag em `src/routes/__root.tsx`: nada de plugins, nada de `<base>` externo, formulários só para o próprio site, estilos e fontes só do próprio site, imagens do próprio site/`data:`/https, e rede só para o próprio site, o Supabase e as APIs do Google usadas pelo painel (teste da chave do Gemini e PageSpeed). Por isso o script do tema é um arquivo externo (`public/theme-init.js`), o campo-isca dos comentários é uma classe CSS (`.comment-honeypot`) e a cor da capa sem imagem vai por variável CSS via JavaScript (`.cover-color-field`).
+
+O que a meta **não** cobre, de propósito: não há `script-src` — o HTML pré-renderizado do TanStack Start embute scripts inline de inicialização (hidratação e rolagem) que um `script-src 'self'` bloquearia e quebraria a navegação, e o Pages não entrega nonce nem cabeçalho por resposta. `frame-ancestors` e `X-Content-Type-Options` também não funcionam por meta. O componente de gráficos (`src/components/ui/chart.tsx`) injeta um bloco `<style>` que uma CSP estrita bloquearia — hoje ele não é usado por nenhum código do site; se voltar a ser usado, converta as variáveis para CSSOM como em `Cover.tsx`.
+
+### Se uma chave vazar
+
+1. Revogue a chave na origem (Supabase → Project Settings → API → girar a chave; Google AI Studio → apagar a chave do Gemini).
+2. Atualize o secret no GitHub (Settings → Secrets and variables → Actions) — nunca cole a chave nova em conversa, print ou arquivo.
+3. Se a chave chegou a entrar num commit, avise antes de reescrever o histórico: o projeto é conectado ao Lovable e reescrever commits publicados pode perder o histórico de lá.
+
 ## Para quem altera o código
 
 ```sh

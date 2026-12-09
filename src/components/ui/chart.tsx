@@ -62,6 +62,12 @@ const ChartContainer = React.forwardRef<
 ChartContainer.displayName = "Chart";
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+  // ATENÇÃO (CSP): este componente injeta um bloco <style> com as cores do
+  // gráfico, o que uma CSP style-src 'self' bloquearia. Hoje nenhum código
+  // do site importa ChartContainer (verificado em 09/12/2026), então o bloco
+  // nunca é renderizado; se o gráfico voltar a ser usado, converta estas
+  // variáveis para CSSOM (el.style.setProperty) como em Cover.tsx, em vez
+  // de reativar estilo embutido. Ver src/routes/__root.tsx.
   const colorConfig = Object.entries(config).filter(([, config]) => config.theme || config.color);
 
   if (!colorConfig.length) {

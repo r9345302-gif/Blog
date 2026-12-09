@@ -2,8 +2,14 @@ name: Verificações (CI)
 
 # Roda a cada envio para a main e em pull requests.
 # - "Testes do robô": bloqueiam (se falharem, algo que funcionava deixou de funcionar). Não usam internet nem chaves.
-# - "Site": lint, tipos e testes do site aparecem como informativos por enquanto; depois de limpar os avisos
-#   que já existiam, troque continue-on-error para false para eles também passarem a bloquear.
+# - "Testes do site": bloqueiam.
+# - "Tipos" (tsc) e o lint do repositório inteiro ainda NÃO bloqueiam: a main tem 9 erros de tipos
+#   pré-existentes (8 em src/lib/pipeline-core.ts, 1 em src/routes/post.$slug.tsx) e 1.312 problemas
+#   de lint (a maioria Prettier). Bloquear o repositório inteiro agora travaria qualquer PR até
+#   alguém corrigir esses arquivos fora do escopo. Em vez disso, o lint bloqueia só nos arquivos
+#   alterados do PR (passo "Lint (arquivos alterados)"), e os erros pré-existentes ficam
+#   documentados em docs/OPERACAO.md até serem limpos — sem rodar formatação no repo inteiro.
+# - "Segredos": bloqueia se algum arquivo versionado parecer conter uma chave (nunca imprime valores).
 
 on:
   push:
@@ -30,20 +36,37 @@ jobs:
       - name: Rodar os testes (banco, Gemini e relógio falsos)
         run: node --experimental-strip-types --test scripts/tests/*.check.ts
 
+  segredos:
+    name: Verificação de segredos
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Procurar chaves em arquivos versionados
+        run: node --experimental-strip-types scripts/check-secrets.ts
+
   site:
     name: Site (lint, tipos e testes)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - name: Lint
-        continue-on-error: true
-        run: bun run lint
+      - name: Lint (arquivos alterados)
+        if: github.event_name == 'pull_request'
+        run: |
+          files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD -- '*.ts' '*.tsx' '*.js' '*.mjs' | tr '\n' ' ')
+          if [ -z "$files" ]; then echo "Nenhum arquivo JS/TS alterado."; exit 0; fi
+          echo "Arquivos alterados: $files"
+          bunx eslint $files
       - name: Tipos
         continue-on-error: true
         run: bunx tsc --noEmit
       - name: Testes do site
-        continue-on-error: true
         run: bun run test

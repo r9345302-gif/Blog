@@ -82,6 +82,13 @@ O `schema.sql` completo só serve para projetos novos. Num projeto antigo, rode 
 - Nunca coloque a `service_role` em arquivo do projeto, print ou conversa. Ela só existe como secret do GitHub.
 - Mantenha o cadastro público desligado e a verificação em duas etapas ativada.
 - O backup semanal fica num balde **privado** (Supabase → Storage → `backups`). Não inclui a chave do Gemini.
+- **Checklist completo e o que a CI verifica:** [docs/OPERACAO.md](docs/OPERACAO.md#segurança).
+
+### Conferir no painel do GitHub (não dá para verificar por API)
+
+1. Settings → Code security → ligue **Secret scanning** e **Push protection** (avisam e bloqueiam se uma chave for enviada por acidente).
+2. Settings → Secrets and variables → Actions → apague o secret **`GEMINI_API_KEY`**: ele não é mais usado (a chave do Gemini hoje é uma por nicho, em Admin → Nichos → Inteligência artificial). Não apague `SUPABASE_SERVICE_ROLE_KEY` — o robô e o backup precisam dele.
+3. Confira que não há outros secrets antigos ou sem uso na mesma página.
 
 ### Atualização: fontes de referência e imagens grátis
 1. Rode `supabase/patches/006-fontes-de-referencia.sql` no SQL Editor **antes** de subir o código novo.

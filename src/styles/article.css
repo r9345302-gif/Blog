@@ -69,3 +69,28 @@
     background-color: var(--color-muted);
   }
 }
+
+/* Campo-isca anti-robô do formulário de comentários (Comments.tsx): pessoas
+   nunca veem nem preenchem este campo; robôs preenchem. É uma classe, não
+   estilo inline, para o site não depender de estilo embutido (ver a CSP em
+   src/routes/__root.tsx). */
+.comment-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* Capa sem imagem (Cover.tsx): campo com a cor do assunto. A cor vem da
+   variável --cover-color, definida por JavaScript no elemento (CSSOM, que a
+   CSP permite) — nunca por atributo style. Sem a variável, vale o laranja. */
+.cover-color-field {
+  background-image:
+    radial-gradient(circle at 80% 20%, var(--cover-color, #d9480f) 0%, transparent 60%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--cover-color, #d9480f) 80%, transparent),
+      color-mix(in srgb, var(--cover-color, #d9480f) 20%, transparent)
+    );
+}
