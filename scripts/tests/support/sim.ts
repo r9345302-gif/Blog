@@ -31,6 +31,7 @@ export function niche(name: string, extra: Record<string, unknown> = {}) {
 export function freshDb(settings: Record<string, unknown> = {}, withoutNewTables = false): Record<string, any[]> {
   const db: Record<string, any[]> = {
     niches: [], ideas: [], subtopics: [], posts: [], tags: [], post_tags: [], pipeline_runs: [], comments: [], ratings: [],
+    niche_api_keys: [],
     secret_settings: [{ id: 1, gemini_api_key: "k", gemini_model: null }],
     site_settings: [{ id: 1, language: "pt-BR", region: "BR", post_structure: "1. Introdução", site_name: "Pauta", site_url: "", ...settings }],
     robot_status: [{ id: 1, last_run_at: null, last_result: "", last_publish_at: null, last_error: "", last_error_at: null }],
@@ -68,8 +69,11 @@ export class Sim {
   /** Acontecimentos fora do robô (ex.: um nicho novo, uma edição no admin) */
   events: { at: number; run: (st: any) => void; done?: boolean }[] = [];
   ticks: TickResult[] = [];
+  /** false = os nichos criados no teste NÃO ganham chave automática (para testar a falta de chave). */
+  private autoKeys: boolean;
 
-  constructor(db: Record<string, any[]>, startAt = D(0, 8, 55)) {
+  constructor(db: Record<string, any[]>, startAt = D(0, 8, 55), opts: { autoKeys?: boolean } = {}) {
+    this.autoKeys = opts.autoKeys ?? true;
     writeFileSync(this.file, JSON.stringify({ now: startAt, db, idc: 0, lock: 0, calls: 0 }));
   }
 
@@ -87,6 +91,13 @@ export class Sim {
   tick(at: number, gem: Record<string, string> = {}, env: Record<string, string> = {}): TickResult {
     this.edit((st) => {
       st.now = Math.max(at + 30_000, st.now);
+      // O robô só usa a chave do próprio nicho: nos testes, cada nicho já nasce com uma.
+      st.db.niche_api_keys ??= [];
+      if (this.autoKeys) for (const n of st.db.niches ?? []) {
+        if (!st.db.niche_api_keys.some((k: { niche_id: string }) => k.niche_id === n.id)) {
+          st.db.niche_api_keys.push({ niche_id: n.id, api_key: "k", model: "" });
+        }
+      }
     });
     if (existsSync(this.outFile)) unlinkSync(this.outFile);
     const r = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--import", REGISTER, "scripts/generate.ts"], {
