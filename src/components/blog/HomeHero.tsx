@@ -38,35 +38,35 @@ export function HomeHero({ tagline }: { tagline?: string }) {
         className="absolute inset-0 -z-10 h-full w-full object-cover"
       />
       {/* Escurece a esquerda (onde fica o texto) e a base (onde ficam os números), sem apagar a cena. */}
-      <div className="absolute inset-0 -z-10 bg-ink/55" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/75 to-transparent" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
+      <div className="absolute inset-0 -z-10 bg-ink/35" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/60 to-ink/10" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/85 via-transparent to-transparent" />
 
-      <div className="mx-auto flex min-h-[560px] max-w-6xl flex-col justify-between px-4 pb-9 pt-14 md:min-h-[68vh] md:pb-11 md:pt-20">
-        <div className="max-w-3xl">
+      <div className="mx-auto flex min-h-[520px] max-w-6xl flex-col justify-between px-4 pb-8 pt-12 md:min-h-[68vh] md:pb-10 md:pt-16">
+        <div className="max-w-4xl">
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">Casa · Cabeça · Renda</p>
           <h1
             id="home-hero"
-            className="mt-4 max-w-3xl text-4xl font-black leading-[1.02] tracking-tight sm:text-5xl md:text-[3.75rem]"
+            className="mt-3 max-w-4xl text-4xl font-black leading-[1.02] tracking-tight sm:text-5xl md:text-[3.25rem]"
           >
             {tagline || "Dinheiro, casa e cabeça: cada assunto no seu lugar"}
           </h1>
-          <p className="mt-5 max-w-xl font-serif text-lg leading-snug text-ink-foreground/85 md:text-xl">
+          <p className="mt-4 max-w-xl text-base leading-snug text-ink-foreground/85 md:text-lg">
             Finanças pessoais sem jargão: aluguel, dívida, família e cabeça tratados como partes do mesmo problema — o seu.
           </p>
           <Link
             to="/arquivo"
-            className="mt-6 inline-block text-sm font-bold text-ink-foreground underline decoration-primary decoration-2 underline-offset-4 hover:text-primary"
+            className="mt-5 inline-block text-sm font-bold text-ink-foreground underline decoration-primary decoration-2 underline-offset-4 hover:text-primary"
           >
             Ver todos os artigos →
           </Link>
         </div>
 
-        <dl className="mt-12 grid gap-6 border-t border-ink-foreground/25 pt-6 sm:grid-cols-3 sm:gap-8 md:mt-16">
+        <dl className="mt-10 grid gap-5 border-t border-ink-foreground/25 pt-5 sm:grid-cols-3 sm:gap-8">
           {NUMEROS.map((n) => (
             <div key={n.valor}>
-              <dt className="text-2xl font-black tracking-tight md:text-3xl">{n.valor}</dt>
-              <dd className="mt-1.5 max-w-xs text-sm leading-snug text-ink-foreground/75">{n.texto}</dd>
+              <dt className="text-2xl font-black tracking-tight md:text-[1.75rem]">{n.valor}</dt>
+              <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/75">{n.texto}</dd>
             </div>
           ))}
         </dl>
