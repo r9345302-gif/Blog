@@ -13,7 +13,7 @@ let sampleLoad: Promise<SampleData> | null = null;
 const loadSample = () => (sampleLoad ??= import("./sample-data"));
 
 const POST_COLS =
-  "id,niche_id,title,slug,excerpt,meta_description,author_name,author_id,author:authors(slug,name,kind,role_label,avatar_url),status,featured,word_count,published_at,created_at,updated_at,cover_url,cover_thumb_url,cover_alt,cover_credit,niche:niches(id,name,slug,color),post_tags(tags(id,name,slug))";
+  "id,niche_id,title,slug,excerpt,meta_description,author_name,author_id,author:authors(slug,name,kind,role_label,avatar_url),status,featured,word_count,published_at,created_at,updated_at,cover_url,cover_thumb_url,cover_alt,cover_credit,hero_facts,niche:niches(id,name,slug,color),post_tags(tags(id,name,slug))";
 
 type RawPost = Omit<Post, "tags"> & { post_tags?: { tags: Tag | null }[]; content?: string };
 

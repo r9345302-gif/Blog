@@ -247,6 +247,8 @@ interface Draft {
   blocks?: Block[];
   /** Busca da foto de capa, em inglês. */
   photoKeyword?: string;
+  /** Dados da faixa da head (números com fonte). */
+  facts?: HeroFact[];
 }
 
 /** Bloco de artigo devolvido pelo Gemini. O texto vem em BLOCOS (e não numa string só) porque o Gemini, no modo JSON,
@@ -270,6 +272,41 @@ interface RawDraft {
   blocks?: Block[];
   /** Busca da foto de capa, em inglês (modo pauta própria). */
   photo_keyword?: string;
+  facts?: unknown;
+}
+
+/** Dado da faixa da head: número curto, explicação e fonte (ex.: "19,1%" / "dos lares têm só uma pessoa" / "IBGE, Censo 2022"). */
+export interface HeroFact {
+  value: string;
+  label: string;
+  source?: string;
+}
+
+/**
+ * Só deixam de passar fatos que o próprio artigo sustenta: o número precisa aparecer no texto
+ * e a fonte só fica se o órgão também for citado nele. Assim a head não exibe estatística
+ * inventada nem fonte que o texto não assume.
+ */
+export function normalizeFacts(raw: unknown, content: string): HeroFact[] {
+  if (!Array.isArray(raw)) return [];
+  const numbers = new Set((content.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/[.,]/g, "")));
+  const haystack = content.toLowerCase();
+  const out: HeroFact[] = [];
+  for (const item of raw as Record<string, unknown>[]) {
+    if (!item || typeof item !== "object") continue;
+    const value = String(item.value ?? "").replace(/\s+/g, " ").trim();
+    const label = String(item.label ?? "").replace(/\s+/g, " ").trim();
+    if (!value || !label || value.length > 22) continue;
+    const nums = value.match(/\d+(?:[.,]\d+)*/g) ?? [];
+    if (!nums.every((n) => numbers.has(n.replace(/[.,]/g, "")))) continue;
+    const source = String(item.source ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    const word = source.split(/[\s,;:()/]+/).find((w) => w.length > 2) ?? "";
+    const keepSource = !!word && haystack.includes(word.toLowerCase());
+    if (out.some((f) => f.value === value)) continue;
+    out.push({ value, label: label.slice(0, 90), ...(keepSource ? { source } : {}) });
+    if (out.length === 3) break;
+  }
+  return out;
 }
 
 const blocksSchema = {
@@ -287,6 +324,19 @@ const blocksSchema = {
       caption: { type: "string" },
     },
     required: ["type"],
+  },
+};
+
+const factsSchema = {
+  type: "array",
+  items: {
+    type: "object",
+    properties: {
+      value: { type: "string" },
+      label: { type: "string" },
+      source: { type: "string" },
+    },
+    required: ["value", "label"],
   },
 };
 
@@ -570,18 +620,25 @@ Regras:
 - No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}).
 - "excerpt": 1 a 2 frases instigantes (até 200 caracteres).
 - "photo_keyword": 1 a 3 palavras em INGLÊS para buscar a foto de capa que combine com o tema, SEM texto, letras, placas, cartazes, calendários, documentos legíveis, telas com texto ou moeda estrangeira; prefira ambientes, objetos e pessoas sem palavras.
+- "facts": os 3 dados da abertura (a faixa da head): "value" (número curto, ex.: "19,1%", "R$ 65,78/m²", "30%"), "label" (até 70 caracteres explicando o número) e "source" (órgão e ano, ex.: "IBGE, Censo 2022"). Use SOMENTE números que já aparecem no texto do artigo e o órgão que o próprio texto cita; sem número confiável, use uma regra prática do texto (ex.: "30%" do aluguel sobre a renda). Nunca invente estatística nem fonte.
 
 Artigos existentes (para links internos):
 ${recent.map((r) => `- ${r.title} → /post/${r.slug}`).join("\n") || "(nenhum)"}`;
   const draftSchema = {
     type: "object",
-    properties: { title: { type: "string" }, excerpt: { type: "string" }, blocks: blocksSchema, photo_keyword: { type: "string" } },
-    required: ["title", "excerpt", "blocks"],
+    properties: {
+      title: { type: "string" },
+      excerpt: { type: "string" },
+      blocks: blocksSchema,
+      photo_keyword: { type: "string" },
+      facts: factsSchema,
+    },
+    required: ["title", "excerpt", "blocks", "facts"],
   };
   const toDraft = (r: RawDraft): Draft => {
     const content = blocksToMarkdown(r.blocks ?? []);
     if (!content) throw new TransientError("O Gemini não devolveu o texto do artigo.");
-    return { title: r.title, excerpt: r.excerpt, content, blocks: r.blocks ?? [], photoKeyword: r.photo_keyword ?? "" };
+    return { title: r.title, excerpt: r.excerpt, content, blocks: r.blocks ?? [], photoKeyword: r.photo_keyword ?? "", facts: normalizeFacts(r.facts, content) };
   };
   const words = wordCount;
   let draft = toDraft(await callGemini<RawDraft>(c.gemini, writePrompt, draftSchema));
@@ -683,6 +740,7 @@ ${draft.content.slice(0, 3500)}`;
         ...(c.author ? { author_id: c.author.id } : {}),
         status,
         word_count: words(content),
+        hero_facts: draft.facts ?? [],
         published_at: status === "published" ? new Date().toISOString() : null,
         ...(extra.sourceUrls ? { source_urls: extra.sourceUrls } : {}),
         ...(extra.coverHint ? { cover_hint: extra.coverHint.slice(0, 600) } : {}),
@@ -894,6 +952,7 @@ Diretrizes estritas:
 12. Inclua pelo menos uma lista OU uma tabela. Quando comparar 3 ou mais personagens, jutsus, arcos ou obras, use uma tabela.
 13. Inclua de 3 a 5 links internos distribuídos ao longo do texto (não só no fim), no formato [texto](/post/slug), usando SOMENTE os artigos listados abaixo; a âncora descreve o destino, nunca "clique aqui". Nunca invente slug.
 14. No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}).${feedback}
+15. "facts": os 3 dados da abertura (a faixa da head): "value" (número curto), "label" (até 70 caracteres explicando) e "source" (órgão e ano). Use SOMENTE números que já aparecem no artigo e que venham dos textos de referência; nunca invente estatística nem fonte.
 
 Artigos já publicados neste blog (para os links internos):
 ${existing.map((r) => `- ${r.title} → /post/${r.slug}`).join("\n") || "(nenhum ainda)"}
@@ -913,8 +972,9 @@ const sourceSchema = {
     photo_keyword: { type: "string" },
     cover_description: { type: "string" },
     related_topics: { type: "array", items: { type: "string" } },
+    facts: factsSchema,
   },
-  required: ["used_sources", "title", "excerpt", "blocks"],
+  required: ["used_sources", "title", "excerpt", "blocks", "facts"],
 };
 
 interface SourceDraft extends RawDraft {
@@ -988,7 +1048,7 @@ export async function runFromSources(c: Ctx) {
     "ok",
     `"${out.r.title}" — ${wordCount(content)} palavras, a partir de ${out.used.length} fonte(s)${reasons.length ? ` | revisão: ${reasons.join("; ")}` : ""}${out.r.related_topics?.length ? ` | temas relacionados: ${out.r.related_topics.join(", ")}` : ""}`,
   );
-  const r = await finishPost(c, { title: out.r.title, excerpt: out.r.excerpt, content }, {
+  const r = await finishPost(c, { title: out.r.title, excerpt: out.r.excerpt, content, facts: normalizeFacts(out.r.facts, content) }, {
     sourceUrls: out.used.map((u) => u.url),
     coverHint: out.r.cover_description ?? "",
     photoKeyword: out.r.photo_keyword ?? "",

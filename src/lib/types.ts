@@ -71,6 +71,13 @@ export interface Author {
   sort_order: number;
 }
 
+/** Dado da abertura do artigo: número curto + explicação + fonte (ex.: "19,1%", "dos lares têm só uma pessoa", "IBGE, Censo 2022"). */
+export interface PostFact {
+  value: string;
+  label: string;
+  source?: string;
+}
+
 export interface Post {
   id: string;
   niche_id: string | null;
@@ -92,6 +99,8 @@ export interface Post {
   cover_thumb_url?: string;
   cover_alt?: string;
   cover_credit?: string;
+  /** Dados/curiosidades que aparecem na faixa da head, no lugar das palavras e do tempo de leitura. */
+  hero_facts?: PostFact[] | null;
   niche?: Pick<Niche, "id" | "name" | "slug" | "color"> | null;
   tags?: Tag[];
 }
