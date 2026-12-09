@@ -3,8 +3,10 @@ import type { Post } from "@/lib/types";
 
 /**
  * Head interna do artigo: a capa ocupa a largura toda como fundo, com olho (assunto),
- * manchete grande, resumo e três dados do próprio texto na base. O crédito da foto
- * fica dentro da faixa, discretamente.
+ * manchete grande, resumo e, na base, três dados sobre o tema — números com fonte que
+ * puxam a leitura. O crédito da foto fica dentro da faixa, discretamente.
+ *
+ * Sem dados cadastrados, a base mostra o antigo trio palavras/minutos/ano.
  */
 const nf = new Intl.NumberFormat("pt-BR");
 
@@ -23,6 +25,9 @@ export function PostHero({
   const words = post.word_count || post.content.split(/\s+/).filter(Boolean).length;
   const published = post.published_at ? new Date(post.published_at) : null;
   const ano = published && !Number.isNaN(published.getTime()) ? String(published.getFullYear()) : "";
+  const facts = (post.hero_facts ?? [])
+    .filter((f) => f && f.value?.trim() && f.label?.trim())
+    .slice(0, 3);
 
   return (
     <section aria-labelledby="post-hero" className="relative isolate w-full overflow-hidden bg-ink text-ink-foreground">
@@ -67,23 +72,40 @@ export function PostHero({
         </div>
 
         <div className="mt-9 md:mt-12">
+          {facts.length > 0 && (
+            <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.22em] text-ink-foreground/55">
+              O tema em números
+            </p>
+          )}
           <dl className="grid gap-5 border-t border-ink-foreground/25 pt-5 sm:grid-cols-3 sm:gap-8">
-            <div>
-              <dt className="text-2xl font-black tracking-tight md:text-[1.75rem]">{nf.format(words)} palavras</dt>
-              <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/75">no texto do artigo.</dd>
-            </div>
-            <div>
-              <dt className="text-2xl font-black tracking-tight md:text-[1.75rem]">{minutes} min</dt>
-              <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/75">de leitura em ritmo médio.</dd>
-            </div>
-            {ano && (
-              <div>
-                <dt className="text-2xl font-black tracking-tight md:text-[1.75rem]">{ano}</dt>
-                <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/75">
-                  publicado em {publishedLabel || "—"}.
-                </dd>
-              </div>
-            )}
+            {facts.length > 0
+              ? facts.map((f) => (
+                  <div key={`${f.value}-${f.label}`}>
+                    <dt className="text-2xl font-black tracking-tight md:text-[1.75rem]">{f.value}</dt>
+                    <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/80">{f.label}</dd>
+                    {f.source?.trim() && (
+                      <dd className="mt-1.5 text-[11px] leading-snug tracking-wide text-ink-foreground/55">{f.source}</dd>
+                    )}
+                  </div>
+                ))
+              : [
+                  <div key="palavras">
+                    <dt className="text-2xl font-black tracking-tight md:text-[1.75rem]">{nf.format(words)} palavras</dt>
+                    <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/75">no texto do artigo.</dd>
+                  </div>,
+                  <div key="minutos">
+                    <dt className="text-2xl font-black tracking-tight md:text-[1.75rem]">{minutes} min</dt>
+                    <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/75">de leitura em ritmo médio.</dd>
+                  </div>,
+                  ano ? (
+                    <div key="ano">
+                      <dt className="text-2xl font-black tracking-tight md:text-[1.75rem]">{ano}</dt>
+                      <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/75">
+                        publicado em {publishedLabel || "—"}.
+                      </dd>
+                    </div>
+                  ) : null,
+                ]}
           </dl>
           {coverCaption && (
             <p className="mt-4 text-right text-[11px] leading-snug text-ink-foreground/60">{coverCaption}</p>
