@@ -59,11 +59,19 @@ export function SiteHeader() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className={`flex h-16 cursor-pointer items-center gap-1 border-b-2 text-sm font-semibold outline-none transition-colors hover:border-primary/40 hover:text-primary ${
-                    sectionActive(g) ? "border-primary text-primary" : "border-transparent"
+                  className={`group flex h-16 cursor-pointer items-center gap-1 text-sm font-semibold outline-none transition-colors hover:text-primary ${
+                    sectionActive(g) ? "text-primary" : ""
                   }`}
                 >
-                  {g.label}
+                  <span className="relative flex h-16 items-center">
+                    {g.label}
+                    <span
+                      aria-hidden
+                      className={`pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-primary transition-opacity ${
+                        sectionActive(g) ? "opacity-100" : "opacity-0 group-hover:opacity-40"
+                      }`}
+                    />
+                  </span>
                   <ChevronDown className="h-4 w-4" />
                 </button>
               </DropdownMenuTrigger>
