@@ -25,7 +25,10 @@ function SearchPage() {
   const { q } = Route.useSearch();
   const [value, setValue] = useState(q);
   const navigate = useNavigate();
-  const { data, isLoading } = useQuery({ ...postsQuery({ search: q, limit: 30 }), enabled: q.trim().length > 1 });
+  const { data, isLoading } = useQuery({
+    ...postsQuery({ search: q, limit: 30 }),
+    enabled: q.trim().length > 1,
+  });
   const resultados = data ?? [];
 
   return (
@@ -68,13 +71,20 @@ function SearchPage() {
       </p>
 
       <div className="mt-6">
-        {q.trim().length >= 2 && !isLoading && resultados.length > 0 && <PostList posts={resultados} />}
+        {q.trim().length >= 2 && !isLoading && resultados.length > 0 && (
+          <PostList posts={resultados} />
+        )}
 
         {q.trim().length >= 2 && !isLoading && resultados.length === 0 && (
           <div className="mt-4 space-y-6">
             <div>
-              <p className="text-sm text-muted-foreground">Tente outra palavra ou explore os assuntos do blog:</p>
-              <Link to="/assuntos" className="mt-2 inline-block text-sm font-bold text-primary hover:underline">
+              <p className="text-sm text-muted-foreground">
+                Tente outra palavra ou explore os assuntos do blog:
+              </p>
+              <Link
+                to="/assuntos"
+                className="mt-2 inline-block text-sm font-bold text-primary hover:underline"
+              >
                 Ver todos os assuntos →
               </Link>
             </div>

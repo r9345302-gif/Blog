@@ -27,9 +27,14 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-black text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
-        <p className="mt-2 text-sm text-muted-foreground">O conteúdo que você procura não existe ou foi movido.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          O conteúdo que você procura não existe ou foi movido.
+        </p>
         <div className="mt-6">
-          <Link to="/" className="inline-flex items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <Link
+            to="/"
+            className="inline-flex items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
             Voltar ao início
           </Link>
         </div>
@@ -48,8 +53,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-[60vh] items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">Esta página não carregou</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Algo deu errado. Tente novamente ou volte ao início.</p>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          Esta página não carregou
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Algo deu errado. Tente novamente ou volte ao início.
+        </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -60,7 +69,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           >
             Tentar novamente
           </button>
-          <a href={withBase("")} className="inline-flex items-center justify-center border border-input bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-accent">
+          <a
+            href={withBase("")}
+            className="inline-flex items-center justify-center border border-input bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
+          >
             Início
           </a>
         </div>
@@ -76,17 +88,31 @@ const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
 // As fontes agora vêm do próprio site (src/fonts.css). Preload só do recorte `latin`, que é o que
 // o texto em português usa: sem ele, o navegador só descobre a fonte depois de baixar o CSS.
 const rootLinks = [
-    { rel: "preload", href: archivoLatin, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const },
-    { rel: "preload", href: newsreaderLatin, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const },
-    ...(supabaseUrl ? [{ rel: "preconnect", href: supabaseUrl, crossOrigin: "anonymous" as const }] : []),
-    { rel: "stylesheet", href: appCss },
-    // Marca do site na aba: o .ico cobre navegador antigo, o PNG de 32 px fica nítido na aba
-    // retina, o 192/512 serve para atalho e o apple-touch para a tela inicial do iPhone.
-    { rel: "icon", href: withBase("favicon.ico"), type: "image/x-icon", sizes: "any" },
-    { rel: "icon", href: withBase("icon-32.png"), type: "image/png", sizes: "32x32" },
-    { rel: "icon", href: withBase("icon-192.png"), type: "image/png", sizes: "192x192" },
-    { rel: "apple-touch-icon", href: withBase("apple-touch-icon.png"), sizes: "180x180" },
-    { rel: "manifest", href: withBase("site.webmanifest") },
+  {
+    rel: "preload",
+    href: archivoLatin,
+    as: "font",
+    type: "font/woff2",
+    crossOrigin: "anonymous" as const,
+  },
+  {
+    rel: "preload",
+    href: newsreaderLatin,
+    as: "font",
+    type: "font/woff2",
+    crossOrigin: "anonymous" as const,
+  },
+  ...(supabaseUrl
+    ? [{ rel: "preconnect", href: supabaseUrl, crossOrigin: "anonymous" as const }]
+    : []),
+  { rel: "stylesheet", href: appCss },
+  // Marca do site na aba: o .ico cobre navegador antigo, o PNG de 32 px fica nítido na aba
+  // retina, o 192/512 serve para atalho e o apple-touch para a tela inicial do iPhone.
+  { rel: "icon", href: withBase("favicon.ico"), type: "image/x-icon", sizes: "any" },
+  { rel: "icon", href: withBase("icon-32.png"), type: "image/png", sizes: "32x32" },
+  { rel: "icon", href: withBase("icon-192.png"), type: "image/png", sizes: "192x192" },
+  { rel: "apple-touch-icon", href: withBase("apple-touch-icon.png"), sizes: "180x180" },
+  { rel: "manifest", href: withBase("site.webmanifest") },
 ];
 
 // Aplica o tema escolhido antes da primeira pintura (evita o flash branco em quem usa o
@@ -95,7 +121,10 @@ const themeScript = `try{var t=localStorage.getItem('tema');if(t==='escuro'||(!t
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context: { queryClient } }) => {
-    await Promise.all([queryClient.ensureQueryData(settingsQuery()), queryClient.ensureQueryData(nichesQuery())]);
+    await Promise.all([
+      queryClient.ensureQueryData(settingsQuery()),
+      queryClient.ensureQueryData(nichesQuery()),
+    ]);
     return { site: await loadSite(queryClient) };
   },
   // Padrões do site; cada página sobrescreve título, descrição e canonical (veja src/lib/seo.ts).

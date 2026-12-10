@@ -31,12 +31,20 @@ export const Route = createFileRoute("/")({
     if (!site?.name) return seo;
     const url = site.origin ? `${site.origin}/` : undefined;
     const logo = /^https?:\/\//i.test(site.ogImage) ? site.ogImage : undefined;
-    const ld = (o: object) => ({ type: "application/ld+json", children: JSON.stringify({ "@context": "https://schema.org", ...o }) });
+    const ld = (o: object) => ({
+      type: "application/ld+json",
+      children: JSON.stringify({ "@context": "https://schema.org", ...o }),
+    });
     return {
       ...seo,
       scripts: [
         ld({ "@type": "WebSite", name: site.name, ...(url ? { url } : {}), inLanguage: site.lang }),
-        ld({ "@type": "Organization", name: site.name, ...(url ? { url } : {}), ...(logo ? { logo } : {}) }),
+        ld({
+          "@type": "Organization",
+          name: site.name,
+          ...(url ? { url } : {}),
+          ...(logo ? { logo } : {}),
+        }),
       ],
     };
   },
@@ -60,9 +68,19 @@ function Home() {
         pitch={blogConfig.pitch}
         grupos={grupos.map((g) => g.nome)}
         numeros={[
-          { valor: `${niches.length} assuntos`, texto: "cada conversa no seu lugar, do aluguel à saída das dívidas." },
-          { valor: "1.500+ palavras", texto: "mínimo por artigo, com tabela, links e fontes. Nada de texto raso para preencher espaço." },
-          { valor: "0 cadastro", texto: "leitura livre: sem login, sem paywall e sem empurrar produto no meio do texto." },
+          {
+            valor: `${niches.length} assuntos`,
+            texto: "cada conversa no seu lugar, do aluguel à saída das dívidas.",
+          },
+          {
+            valor: "1.500+ palavras",
+            texto:
+              "mínimo por artigo, com tabela, links e fontes. Nada de texto raso para preencher espaço.",
+          },
+          {
+            valor: "0 cadastro",
+            texto: "leitura livre: sem login, sem paywall e sem empurrar produto no meio do texto.",
+          },
         ]}
       />
 
@@ -73,7 +91,10 @@ function Home() {
             <h2 id="pitch-home" className="max-w-2xl font-serif text-lg leading-snug md:text-xl">
               {blogConfig.pitchLongo}
             </h2>
-            <Link to="/sobre" className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">
+            <Link
+              to="/sobre"
+              className="mt-2 inline-block text-sm font-semibold text-primary hover:underline"
+            >
               Como o {settings.site_name} escolhe e escreve os assuntos →
             </Link>
           </div>
@@ -110,7 +131,8 @@ function EmptyHome() {
     <section className="py-16">
       <h2 className="text-3xl font-black tracking-tight">Os primeiros artigos estão a caminho</h2>
       <p className="mt-3 max-w-xl text-muted-foreground">
-        Ainda não há nada publicado por aqui. Assine o RSS ou deixe seu e-mail para saber quando o primeiro artigo sair.
+        Ainda não há nada publicado por aqui. Assine o RSS ou deixe seu e-mail para saber quando o
+        primeiro artigo sair.
       </p>
       <div className="mt-6 max-w-xl">
         <EmailSignup variante="faixa" />
@@ -149,7 +171,10 @@ function Featured({ posts }: { posts: Post[] }) {
   }
 
   return (
-    <section aria-label="Destaques" className="mt-6 grid gap-1 md:h-[480px] md:grid-cols-2 md:grid-rows-2">
+    <section
+      aria-label="Destaques"
+      className="mt-6 grid gap-1 md:h-[480px] md:grid-cols-2 md:grid-rows-2"
+    >
       <div className="md:row-span-2">
         <FeaturedTile post={a} large />
       </div>
@@ -170,7 +195,10 @@ function Latest({ posts }: { posts: Post[] }) {
           </div>
         ))}
       </div>
-      <Link to="/arquivo" className="mt-8 inline-block text-xs font-bold uppercase tracking-wider text-primary hover:underline">
+      <Link
+        to="/arquivo"
+        className="mt-8 inline-block text-xs font-bold uppercase tracking-wider text-primary hover:underline"
+      >
         Ver todos os artigos →
       </Link>
     </section>
@@ -191,10 +219,14 @@ function NicheRows({
   const blocos = grupos
     .map((g) => {
       const doGrupo = g.assuntos.filter((a) => a.total > 0);
-      const recentes = posts.filter((p) => doGrupo.some((a) => a.id === p.niche_id) && !mostrados.has(p.id));
+      const recentes = posts.filter(
+        (p) => doGrupo.some((a) => a.id === p.niche_id) && !mostrados.has(p.id),
+      );
       const ultima = Math.max(
         0,
-        ...posts.filter((p) => doGrupo.some((a) => a.id === p.niche_id)).map((p) => Date.parse(p.published_at ?? "") || 0),
+        ...posts
+          .filter((p) => doGrupo.some((a) => a.id === p.niche_id))
+          .map((p) => Date.parse(p.published_at ?? "") || 0),
       );
       return { grupo: g, recentes, ultima };
     })
@@ -210,7 +242,10 @@ function NicheRows({
           <div className="grid gap-8 md:grid-cols-3">
             {recentes.slice(0, 3).map((p) => (
               <div key={p.id} className="[&_article]:grid-cols-1">
-                <ListCard post={p} box="(min-width: 1152px) 352px, (min-width: 768px) 33vw, 100vw" />
+                <ListCard
+                  post={p}
+                  box="(min-width: 1152px) 352px, (min-width: 768px) 33vw, 100vw"
+                />
               </div>
             ))}
           </div>
@@ -224,13 +259,18 @@ function NicheRows({
 function AllSubjects({ grupos }: { grupos: ReturnType<typeof gruposDeAssuntos> }) {
   return (
     <section aria-labelledby="all-subjects-title" className="mt-16 border-t border-border pt-8">
-      <h2 id="all-subjects-title" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+      <h2
+        id="all-subjects-title"
+        className="text-xs font-bold uppercase tracking-widest text-muted-foreground"
+      >
         Todos os assuntos
       </h2>
       <div className="mt-4 grid gap-8 md:grid-cols-3">
         {grupos.map((g) => (
           <div key={g.slug}>
-            <h3 className="text-[11px] font-bold uppercase tracking-widest text-primary">{g.nome}</h3>
+            <h3 className="text-[11px] font-bold uppercase tracking-widest text-primary">
+              {g.nome}
+            </h3>
             <ul className="mt-2">
               {g.assuntos.map((a) => (
                 <li key={a.id}>
@@ -242,10 +282,15 @@ function AllSubjects({ grupos }: { grupos: ReturnType<typeof gruposDeAssuntos> }
                     <span>
                       {a.nomeCurto}
                       {a.emBreve && (
-                        <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">em breve</span>
+                        <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                          em breve
+                        </span>
                       )}
                     </span>
-                    <span aria-hidden className="shrink-0 text-xs font-normal text-muted-foreground group-hover:text-primary">
+                    <span
+                      aria-hidden
+                      className="shrink-0 text-xs font-normal text-muted-foreground group-hover:text-primary"
+                    >
                       {a.total > 0 ? a.total : "—"}
                     </span>
                   </Link>
@@ -255,7 +300,10 @@ function AllSubjects({ grupos }: { grupos: ReturnType<typeof gruposDeAssuntos> }
           </div>
         ))}
       </div>
-      <Link to="/assuntos" className="mt-6 inline-block text-xs font-bold uppercase tracking-wider text-primary hover:underline">
+      <Link
+        to="/assuntos"
+        className="mt-6 inline-block text-xs font-bold uppercase tracking-wider text-primary hover:underline"
+      >
         Ver a página de assuntos →
       </Link>
     </section>

@@ -14,15 +14,22 @@ export const Route = createFileRoute("/arquivo")({
     pagina: z.number().int().min(1).catch(1),
   }),
   loader: async ({ context: { queryClient } }) => {
-    const [site, niches] = await Promise.all([loadSite(queryClient), queryClient.ensureQueryData(nichesQuery())]);
-    await Promise.all([queryClient.ensureQueryData(postsQuery({ limit: 1000 })), queryClient.ensureQueryData(nicheCountsQuery(niches))]);
+    const [site, niches] = await Promise.all([
+      loadSite(queryClient),
+      queryClient.ensureQueryData(nichesQuery()),
+    ]);
+    await Promise.all([
+      queryClient.ensureQueryData(postsQuery({ limit: 1000 })),
+      queryClient.ensureQueryData(nicheCountsQuery(niches)),
+    ]);
     return { site };
   },
   head: ({ loaderData }) =>
     seoHead({
       site: loaderData?.site,
       title: "Todos os artigos",
-      description: "Arquivo completo do blog, com filtro por assunto e todos os textos publicados em ordem de data.",
+      description:
+        "Arquivo completo do blog, com filtro por assunto e todos os textos publicados em ordem de data.",
       path: "/arquivo",
     }),
   component: Archive,
@@ -56,24 +63,30 @@ function Archive() {
           onClick={() => navigate({ search: { assunto: undefined, pagina: 1 } })}
           aria-pressed={!assunto}
           className={`border px-3 py-1 text-xs font-semibold transition hover:border-primary hover:text-primary ${
-            !assunto ? "border-primary bg-primary text-primary-foreground hover:text-primary-foreground" : ""
+            !assunto
+              ? "border-primary bg-primary text-primary-foreground hover:text-primary-foreground"
+              : ""
           }`}
         >
           Todos
         </button>
-        {grupos.flatMap((g) => g.assuntos).map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            onClick={() => navigate({ search: { assunto: a.slug, pagina: 1 } })}
-            aria-pressed={assunto === a.slug}
-            className={`border px-3 py-1 text-xs font-semibold transition hover:border-primary hover:text-primary ${
-              assunto === a.slug ? "border-primary bg-primary text-primary-foreground hover:text-primary-foreground" : ""
-            }`}
-          >
-            {a.nomeCurto}
-          </button>
-        ))}
+        {grupos
+          .flatMap((g) => g.assuntos)
+          .map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => navigate({ search: { assunto: a.slug, pagina: 1 } })}
+              aria-pressed={assunto === a.slug}
+              className={`border px-3 py-1 text-xs font-semibold transition hover:border-primary hover:text-primary ${
+                assunto === a.slug
+                  ? "border-primary bg-primary text-primary-foreground hover:text-primary-foreground"
+                  : ""
+              }`}
+            >
+              {a.nomeCurto}
+            </button>
+          ))}
       </nav>
 
       {visiveis.length === 0 ? (
@@ -82,17 +95,26 @@ function Archive() {
         <ul className="mt-8 divide-y">
           {visiveis.map((p) => (
             <li key={p.id} className="flex items-baseline justify-between gap-4 py-3">
-              <Link to="/post/$slug" params={{ slug: p.slug }} className="font-semibold hover:text-primary">
+              <Link
+                to="/post/$slug"
+                params={{ slug: p.slug }}
+                className="font-semibold hover:text-primary"
+              >
                 {p.title}
               </Link>
-              <span className="shrink-0 text-xs text-muted-foreground">{formatDate(p.published_at)}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {formatDate(p.published_at)}
+              </span>
             </li>
           ))}
         </ul>
       )}
 
       {paginas > 1 && (
-        <nav aria-label="Paginação do arquivo" className="mt-8 flex items-center justify-between gap-4 border-t border-border pt-4">
+        <nav
+          aria-label="Paginação do arquivo"
+          className="mt-8 flex items-center justify-between gap-4 border-t border-border pt-4"
+        >
           <button
             type="button"
             disabled={atual === 1}

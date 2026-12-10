@@ -1,7 +1,14 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { formatDate, postQuery, postsQuery, settingsQuery, authorQuery, postNavigationQuery } from "@/lib/api";
+import {
+  formatDate,
+  postQuery,
+  postsQuery,
+  settingsQuery,
+  authorQuery,
+  postNavigationQuery,
+} from "@/lib/api";
 import { PostByline, AboutAuthor } from "@/components/blog/PostAuthor";
 import { PostHero, PostCoverCredit, PostFacts } from "@/components/blog/PostHero";
 import { SectionTitle, SideCard } from "@/components/blog/PostCards";
@@ -25,7 +32,10 @@ export const Route = createFileRoute("/post/$slug")({
       queryClient.ensureQueryData(relatedQuery),
       queryClient.ensureQueryData(postNavigationQuery(post)),
     ]);
-    const authorProfile = post.author_id && post.author ? await queryClient.ensureQueryData(authorQuery(post.author.slug)) : null;
+    const authorProfile =
+      post.author_id && post.author
+        ? await queryClient.ensureQueryData(authorQuery(post.author.slug))
+        : null;
     return {
       slug: post.slug,
       title: post.title,
@@ -44,7 +54,8 @@ export const Route = createFileRoute("/post/$slug")({
     };
   },
   head: ({ loaderData: d }) => {
-    if (!d) return { meta: [{ title: "Artigo não encontrado" }, { name: "robots", content: "noindex" }] };
+    if (!d)
+      return { meta: [{ title: "Artigo não encontrado" }, { name: "robots", content: "noindex" }] };
     const seo = seoHead({
       site: d.site,
       title: d.title,
@@ -89,13 +100,20 @@ export const Route = createFileRoute("/post/$slug")({
     };
     const crumbs = [
       { name: "Início", item: origin ? `${origin}/` : "" },
-      ...(d.nicheSlug ? [{ name: d.nicheName, item: origin ? `${origin}/nicho/${d.nicheSlug}/` : "" }] : []),
+      ...(d.nicheSlug
+        ? [{ name: d.nicheName, item: origin ? `${origin}/nicho/${d.nicheSlug}/` : "" }]
+        : []),
       { name: d.title, item: url },
     ];
     const breadcrumbLd = {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
-      itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, ...(c.item ? { item: c.item } : {}) })),
+      itemListElement: crumbs.map((c, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: c.name,
+        ...(c.item ? { item: c.item } : {}),
+      })),
     };
     return {
       meta: [
@@ -103,7 +121,9 @@ export const Route = createFileRoute("/post/$slug")({
         { name: "author", content: d.author },
         { property: "og:type", content: "article" },
         { property: "article:published_time", content: d.published ?? "" },
-        ...(updated && d.modified ? [{ property: "article:modified_time", content: d.modified }] : []),
+        ...(updated && d.modified
+          ? [{ property: "article:modified_time", content: d.modified }]
+          : []),
       ],
       links: [
         ...seo.links,
@@ -114,7 +134,9 @@ export const Route = createFileRoute("/post/$slug")({
                 rel: "preload",
                 as: "image",
                 href: image,
-                ...(d.image2 ? { imageSrcSet: `${d.image2} 960w, ${image} 2048w`, imageSizes: "100vw" } : {}),
+                ...(d.image2
+                  ? { imageSrcSet: `${d.image2} 960w, ${image} 2048w`, imageSizes: "100vw" }
+                  : {}),
                 fetchPriority: "high" as const,
               },
             ]
@@ -133,9 +155,13 @@ function PostPage() {
   const { authorProfile } = Route.useLoaderData();
   const { slug } = Route.useParams();
   const { data: post } = useSuspenseQuery(postQuery(slug));
-  const { data: nicheCandidates } = useSuspenseQuery(postsQuery({ nicheId: post?.niche_id ?? undefined, limit: 12 }));
+  const { data: nicheCandidates } = useSuspenseQuery(
+    postsQuery({ nicheId: post?.niche_id ?? undefined, limit: 12 }),
+  );
   const tagSlug = post?.tags?.[0]?.slug;
-  const { data: taggedCandidates } = useSuspenseQuery(tagSlug ? postsQuery({ tagSlug, limit: 12 }) : postsQuery({ limit: 12 }));
+  const { data: taggedCandidates } = useSuspenseQuery(
+    tagSlug ? postsQuery({ tagSlug, limit: 12 }) : postsQuery({ limit: 12 }),
+  );
   const { data: navigation } = useSuspenseQuery(
     postNavigationQuery({
       id: post?.id ?? "",
@@ -156,8 +182,13 @@ function PostPage() {
   const moreToRead = relatedPosts(post, relatedCandidates, { limit: relatedCandidates.length })
     .filter((candidate) => !sidebarIds.has(candidate.id))
     .slice(0, 3);
-  const minutes = Math.max(1, Math.round((post.word_count || post.content.split(/\s+/).length) / 220));
-  const capa = [settings.cover_caption?.trim(), post.cover_credit?.trim()].filter(Boolean).join(" — ");
+  const minutes = Math.max(
+    1,
+    Math.round((post.word_count || post.content.split(/\s+/).length) / 220),
+  );
+  const capa = [settings.cover_caption?.trim(), post.cover_credit?.trim()]
+    .filter(Boolean)
+    .join(" — ");
 
   return (
     <>
@@ -177,7 +208,8 @@ function PostPage() {
                 <>
                   <span aria-hidden>·</span>
                   <span>
-                    Publicado em <time dateTime={post.published_at}>{formatDate(post.published_at)}</time>
+                    Publicado em{" "}
+                    <time dateTime={post.published_at}>{formatDate(post.published_at)}</time>
                   </span>
                 </>
               )}
@@ -185,7 +217,10 @@ function PostPage() {
                 <>
                   <span aria-hidden>·</span>
                   <span>
-                    Atualizado em <time dateTime={post.updated_at ?? undefined}>{formatDate(post.updated_at ?? null)}</time>
+                    Atualizado em{" "}
+                    <time dateTime={post.updated_at ?? undefined}>
+                      {formatDate(post.updated_at ?? null)}
+                    </time>
                   </span>
                 </>
               )}
@@ -223,21 +258,34 @@ function PostPage() {
 
             {authorProfile && <AboutAuthor author={authorProfile} />}
             {settings.ai_disclosure?.trim() && (
-              <p className="mt-8 border-l-4 border-border pl-4 text-sm text-muted-foreground">{settings.ai_disclosure}</p>
+              <p className="mt-8 border-l-4 border-border pl-4 text-sm text-muted-foreground">
+                {settings.ai_disclosure}
+              </p>
             )}
 
             {moreToRead.length > 0 && (
-              <section aria-labelledby="related-posts-title" className="mt-10 border-t border-border pt-7">
+              <section
+                aria-labelledby="related-posts-title"
+                className="mt-10 border-t border-border pt-7"
+              >
                 <h2 id="related-posts-title" className="text-xl font-bold">
                   Leia também
                 </h2>
                 <ul className="mt-4 space-y-4">
                   {moreToRead.map((item) => (
                     <li key={item.id}>
-                      <Link to="/post/$slug" params={{ slug: item.slug }} className="font-semibold hover:text-primary">
+                      <Link
+                        to="/post/$slug"
+                        params={{ slug: item.slug }}
+                        className="font-semibold hover:text-primary"
+                      >
                         {item.title}
                       </Link>
-                      {item.excerpt && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.excerpt}</p>}
+                      {item.excerpt && (
+                        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                          {item.excerpt}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -245,7 +293,10 @@ function PostPage() {
             )}
 
             {(navigation.previous || navigation.next) && (
-              <nav aria-label="Navegação entre artigos" className="mt-8 grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
+              <nav
+                aria-label="Navegação entre artigos"
+                className="mt-8 grid gap-4 border-t border-border pt-6 sm:grid-cols-2"
+              >
                 {navigation.previous ? (
                   <Link
                     to="/post/$slug"

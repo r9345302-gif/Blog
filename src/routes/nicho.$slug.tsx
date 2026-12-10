@@ -1,6 +1,12 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { nicheCountsQuery, nichesQuery, postsQuery, settingsQuery, tagCountsQuery } from "@/lib/api";
+import {
+  nicheCountsQuery,
+  nichesQuery,
+  postsQuery,
+  settingsQuery,
+  tagCountsQuery,
+} from "@/lib/api";
 import { gruposDeAssuntos } from "@/lib/taxonomy";
 import type { Post } from "@/lib/types";
 import { SectionTitle, ListCard } from "@/components/blog/PostCards";
@@ -35,7 +41,10 @@ export const Route = createFileRoute("/nicho/$slug")({
     };
   },
   head: ({ loaderData }) => {
-    if (!loaderData) return { meta: [{ title: "Assunto não encontrado" }, { name: "robots", content: "noindex" }] };
+    if (!loaderData)
+      return {
+        meta: [{ title: "Assunto não encontrado" }, { name: "robots", content: "noindex" }],
+      };
     return seoHead({
       site: loaderData.site,
       title: loaderData.name,
@@ -92,11 +101,15 @@ function NicheContent({
       <h1 className="mt-2 text-4xl font-black tracking-tight md:text-5xl">{assunto.nome}</h1>
 
       {assunto.descricaoCurta && (
-        <p className="mt-3 line-clamp-2 max-w-2xl text-lg leading-snug text-muted-foreground">{assunto.descricaoCurta}</p>
+        <p className="mt-3 line-clamp-2 max-w-2xl text-lg leading-snug text-muted-foreground">
+          {assunto.descricaoCurta}
+        </p>
       )}
 
       <p className="mt-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-        {assunto.emBreve ? "Primeiros artigos a caminho" : `${assunto.total} ${assunto.total === 1 ? "artigo" : "artigos"}`}
+        {assunto.emBreve
+          ? "Primeiros artigos a caminho"
+          : `${assunto.total} ${assunto.total === 1 ? "artigo" : "artigos"}`}
       </p>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -114,8 +127,12 @@ function NicheContent({
             Saiba mais
           </summary>
           <div className="mt-3 max-w-2xl border-l-2 border-border pl-4">
-            <p className="text-sm leading-relaxed text-muted-foreground">{assunto.descricaoLonga}</p>
-            {disclaimer && <p className="mt-3 text-xs leading-relaxed text-muted-foreground/80">{disclaimer}</p>}
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {assunto.descricaoLonga}
+            </p>
+            {disclaimer && (
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground/80">{disclaimer}</p>
+            )}
           </div>
         </details>
       </div>
@@ -128,7 +145,11 @@ function NicheContent({
           <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
             {tagsDoAssunto.map((t) => (
               <li key={t.slug}>
-                <Link to="/tag/$slug" params={{ slug: t.slug }} className="text-sm font-semibold hover:text-primary">
+                <Link
+                  to="/tag/$slug"
+                  params={{ slug: t.slug }}
+                  className="text-sm font-semibold hover:text-primary"
+                >
                   {t.name} <span className="font-normal text-muted-foreground">{t.total}</span>
                 </Link>
               </li>
@@ -142,13 +163,21 @@ function NicheContent({
       ) : (
         <div className="mt-12">
           <SectionTitle>Artigos</SectionTitle>
-          <LoadMoreList key={assunto.id} initial={posts} pageSize={blogConfig.porPagina} filter={{ nicheId: assunto.id }} />
+          <LoadMoreList
+            key={assunto.id}
+            initial={posts}
+            pageSize={blogConfig.porPagina}
+            filter={{ nicheId: assunto.id }}
+          />
         </div>
       )}
 
       {irmaos.length > 0 && (
         <section aria-labelledby="other-niches-title" className="mt-16 border-t border-border pt-8">
-          <h2 id="other-niches-title" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+          <h2
+            id="other-niches-title"
+            className="text-xs font-bold uppercase tracking-widest text-muted-foreground"
+          >
             Explore também
           </h2>
           <div className="mt-4 grid gap-6 sm:grid-cols-2">
@@ -173,10 +202,15 @@ function NicheContent({
                         <span>
                           {a.nomeCurto}
                           {a.emBreve && (
-                            <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">em breve</span>
+                            <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                              em breve
+                            </span>
                           )}
                         </span>
-                        <span aria-hidden className="text-muted-foreground group-hover:text-primary">
+                        <span
+                          aria-hidden
+                          className="text-muted-foreground group-hover:text-primary"
+                        >
                           →
                         </span>
                       </Link>
@@ -193,15 +227,21 @@ function NicheContent({
 }
 
 /** Assunto ainda sem artigo: continua visível, avisa e convida (sem bloquear a leitura). */
-function EmptyNiche({ assunto, proximos }: { assunto: { nomeCurto: string; nome: string }; proximos: Post[] }) {
+function EmptyNiche({
+  assunto,
+  proximos,
+}: {
+  assunto: { nomeCurto: string; nome: string };
+  proximos: Post[];
+}) {
   return (
     <section aria-labelledby="empty-niche-title" className="mt-10 border-t border-border pt-8">
       <h2 id="empty-niche-title" className="text-xl font-bold">
         Estamos preparando os primeiros artigos sobre {assunto.nomeCurto}.
       </h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-        Este assunto já está no índice, mas ainda não tem texto publicado. Deixe seu e-mail para ser avisado quando o
-        primeiro sair — ou procure outro tema enquanto isso.
+        Este assunto já está no índice, mas ainda não tem texto publicado. Deixe seu e-mail para ser
+        avisado quando o primeiro sair — ou procure outro tema enquanto isso.
       </p>
 
       <div className="mt-5 max-w-xl">
@@ -210,11 +250,16 @@ function EmptyNiche({ assunto, proximos }: { assunto: { nomeCurto: string; nome:
 
       {proximos.length > 0 && (
         <>
-          <h3 className="mt-10 text-xs font-bold uppercase tracking-widest text-muted-foreground">Enquanto isso, leia</h3>
+          <h3 className="mt-10 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+            Enquanto isso, leia
+          </h3>
           <div className="mt-4 grid gap-8 md:grid-cols-3">
             {proximos.map((p) => (
               <div key={p.id} className="[&_article]:grid-cols-1">
-                <ListCard post={p} box="(min-width: 1152px) 300px, (min-width: 768px) 33vw, 100vw" />
+                <ListCard
+                  post={p}
+                  box="(min-width: 1152px) 300px, (min-width: 768px) 33vw, 100vw"
+                />
               </div>
             ))}
           </div>

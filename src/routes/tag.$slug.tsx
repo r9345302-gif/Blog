@@ -19,7 +19,8 @@ export const Route = createFileRoute("/tag/$slug")({
     return { name: tag.name, slug: params.slug, site, total, thin: isThinTag(total) };
   },
   head: ({ loaderData }) => {
-    if (!loaderData) return { meta: [{ title: "Tag não encontrada" }, { name: "robots", content: "noindex" }] };
+    if (!loaderData)
+      return { meta: [{ title: "Tag não encontrada" }, { name: "robots", content: "noindex" }] };
     return seoHead({
       site: loaderData.site,
       title: loaderData.name,
