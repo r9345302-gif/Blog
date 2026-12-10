@@ -3,11 +3,16 @@ import type { Post } from "@/lib/types";
 import { formatDate } from "@/lib/api";
 import { Cover, NicheBadge } from "./Cover";
 
+/** Linha de apoio do cartão: tempo de leitura + data (o autor é sempre o mesmo, não informa). */
 export function Meta({ post }: { post: Post }) {
+  const palavras = post.word_count || post.content?.split(/\s+/).filter(Boolean).length || 0;
+  const minutos = Math.max(1, Math.round(palavras / 220));
   return (
     <div className="text-xs text-muted-foreground">
-      <span className="font-semibold text-foreground">{post.author_name}</span>
-      <span className="mx-1.5">·</span>
+      <span>{minutos} min de leitura</span>
+      <span className="mx-1.5" aria-hidden>
+        ·
+      </span>
       <time dateTime={post.published_at ?? undefined}>{formatDate(post.published_at)}</time>
     </div>
   );
