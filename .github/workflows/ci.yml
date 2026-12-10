@@ -61,7 +61,8 @@ jobs:
       - name: Lint (arquivos alterados)
         if: github.event_name == 'pull_request'
         run: |
-          files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD -- '*.ts' '*.tsx' '*.js' '*.mjs' | tr '\n' ' ')
+          # --diff-filter=ACMR: ignora arquivos removidos (não há o que lintar neles).
+          files=$(git diff --diff-filter=ACMR --name-only "${{ github.event.pull_request.base.sha }}"...HEAD -- '*.ts' '*.tsx' '*.js' '*.mjs' | tr '\n' ' ')
           if [ -z "$files" ]; then echo "Nenhum arquivo JS/TS alterado."; exit 0; fi
           echo "Arquivos alterados: $files"
           bunx eslint $files
