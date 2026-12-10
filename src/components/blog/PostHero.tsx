@@ -42,7 +42,7 @@ export function PostHero({ post }: { post: Post }) {
           <Link
             to="/nicho/$slug"
             params={{ slug: post.niche.slug }}
-            className="w-fit text-[11px] font-bold uppercase tracking-[0.22em] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="w-fit text-[11px] font-bold uppercase tracking-[0.22em] text-primary-bright hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
             {post.niche.name}
           </Link>
