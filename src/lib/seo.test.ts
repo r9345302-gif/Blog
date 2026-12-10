@@ -5,7 +5,14 @@ vi.mock("@/lib/api", () => ({ settingsQuery: () => ({}) }));
 import { seoHead, type SiteMeta } from "@/lib/seo";
 import { buildTitle, clampText, isThinTag, wasUpdated } from "@/lib/seo-rules";
 
-const site: SiteMeta = { name: "Blog", tagline: "", about: "", origin: "https://x.github.io/Blog", lang: "pt-BR", ogImage: "" };
+const site: SiteMeta = {
+  name: "Blog",
+  tagline: "",
+  about: "",
+  origin: "https://x.github.io/Blog",
+  lang: "pt-BR",
+  ogImage: "",
+};
 
 describe("clampText", () => {
   it("texto curto volta igual", () => expect(clampText("Olá mundo", 20)).toBe("Olá mundo"));
@@ -19,8 +26,10 @@ describe("clampText", () => {
     const r = clampText("Primeira frase do texto. Segunda frase que já não cabe no limite.", 45);
     expect(r).toBe("Primeira frase do texto.");
   });
-  it("sem espaço corta no limite", () => expect(clampText("a".repeat(30), 10)).toBe("a".repeat(10)));
-  it("conta acentos como um caractere", () => expect(clampText("ação ação ação", 14)).toBe("ação ação ação"));
+  it("sem espaço corta no limite", () =>
+    expect(clampText("a".repeat(30), 10)).toBe("a".repeat(10)));
+  it("conta acentos como um caractere", () =>
+    expect(clampText("ação ação ação", 14)).toBe("ação ação ação"));
 });
 
 describe("título", () => {
@@ -33,14 +42,29 @@ describe("título", () => {
 });
 
 describe("seoHead", () => {
-  const base = { site, title: "Post", description: "Desc", path: "/post/a", image: "https://img/a.jpg" };
+  const base = {
+    site,
+    title: "Post",
+    description: "Desc",
+    path: "/post/a",
+    image: "https://img/a.jpg",
+  };
   it("sem os campos novos não gera robots, alt nem article:*", () => {
     const m = JSON.stringify(seoHead(base).meta);
     expect(m).not.toMatch(/robots|image:alt|article:/);
   });
   it("com os campos novos gera as tags", () => {
-    const { meta } = seoHead({ ...base, robots: "index,follow,max-image-preview:large", imageAlt: "Capa", articleSection: "Animes", articleTags: ["a", "b"] });
-    expect(meta).toContainEqual({ name: "robots", content: "index,follow,max-image-preview:large" });
+    const { meta } = seoHead({
+      ...base,
+      robots: "index,follow,max-image-preview:large",
+      imageAlt: "Capa",
+      articleSection: "Animes",
+      articleTags: ["a", "b"],
+    });
+    expect(meta).toContainEqual({
+      name: "robots",
+      content: "index,follow,max-image-preview:large",
+    });
     expect(meta).toContainEqual({ property: "og:image:alt", content: "Capa" });
     expect(meta).toContainEqual({ property: "article:section", content: "Animes" });
     expect(meta.filter((x) => "property" in x && x.property === "article:tag")).toHaveLength(2);
@@ -62,7 +86,13 @@ describe("canonical", () => {
     expect(links.find((l) => l.rel === "canonical")?.href).toBe("https://x.github.io/Blog/post/a/");
   });
   it("home continua na raiz", () => {
-    const links = seoHead({ site, title: "Início", description: "Desc", path: "/", bareTitle: true }).links;
+    const links = seoHead({
+      site,
+      title: "Início",
+      description: "Desc",
+      path: "/",
+      bareTitle: true,
+    }).links;
     expect(links.find((l) => l.rel === "canonical")?.href).toBe("https://x.github.io/Blog/");
   });
 });

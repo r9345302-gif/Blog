@@ -31,7 +31,9 @@ function nicho(slug: string, name: string, extra: Partial<Niche> = {}): Niche {
 
 describe("taxonomia do menu", () => {
   it("usa o rótulo curto e o grupo do arquivo de dados", () => {
-    const [a] = montarAssuntos([nicho("financas-para-quem-mora-sozinho", "Finanças para quem mora sozinho")]);
+    const [a] = montarAssuntos([
+      nicho("financas-para-quem-mora-sozinho", "Finanças para quem mora sozinho"),
+    ]);
     expect(a?.nomeCurto).toBe("Morar sozinho");
     expect(a?.grupoSlug).toBe("casa");
     expect(a?.descricaoCurta.length).toBeLessThanOrEqual(120);
@@ -46,22 +48,28 @@ describe("taxonomia do menu", () => {
   });
 
   it("assunto sem artigo fica marcado como em breve, com a contagem do banco", () => {
-    const lista = montarAssuntos([nicho("sair-das-dividas", "Sair das dívidas")], { "id-sair-das-dividas": 0 });
+    const lista = montarAssuntos([nicho("sair-das-dividas", "Sair das dívidas")], {
+      "id-sair-das-dividas": 0,
+    });
     expect(lista[0]?.emBreve).toBe(true);
     expect(lista[0]?.total).toBe(0);
   });
 
   it("agrupa na ordem dos grupos e descarta grupo vazio", () => {
-    const grupos = agrupar(montarAssuntos([
-      nicho("financas-para-casais", "Finanças para casais"),
-      nicho("primeiros-passos", "Primeiros passos"),
-    ]));
+    const grupos = agrupar(
+      montarAssuntos([
+        nicho("financas-para-casais", "Finanças para casais"),
+        nicho("primeiros-passos", "Primeiros passos"),
+      ]),
+    );
     expect(grupos.map((g) => g.slug)).toEqual(["casa", "bolso"]);
     expect(grupos[0]?.assuntos[0]?.nomeCurto).toBe("Casais");
   });
 
   it("mantém os nomes atuais dos grupos", () => {
-    const grupos = agrupar(montarAssuntos([nicho("financas-para-introvertidos", "Finanças para introvertidos")]));
+    const grupos = agrupar(
+      montarAssuntos([nicho("financas-para-introvertidos", "Finanças para introvertidos")]),
+    );
     expect(grupos[0]?.nome).toBe("Mente");
   });
 });

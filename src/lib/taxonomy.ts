@@ -42,9 +42,7 @@ export interface GrupoComAssuntos {
 export function nomeCurto(slug: string, nome: string): string {
   const dados = ASSUNTOS_POR_SLUG.get(slug);
   if (dados) return dados.nome_curto;
-  return nome
-    .replace(/^Finanças (para )?/i, "")
-    .replace(/^./, (c) => c.toUpperCase());
+  return nome.replace(/^Finanças (para )?/i, "").replace(/^./, (c) => c.toUpperCase());
 }
 
 function dadosDoAssunto(slug: string): AssuntoDados | undefined {
@@ -94,7 +92,10 @@ export function agrupar(assuntos: Assunto[]): GrupoComAssuntos[] {
 }
 
 /** Atalho: da lista de nichos + contagens para os grupos prontos do menu. */
-export function gruposDeAssuntos(niches: Niche[], totais: Record<string, number> = {}): GrupoComAssuntos[] {
+export function gruposDeAssuntos(
+  niches: Niche[],
+  totais: Record<string, number> = {},
+): GrupoComAssuntos[] {
   return agrupar(montarAssuntos(niches, totais));
 }
 
