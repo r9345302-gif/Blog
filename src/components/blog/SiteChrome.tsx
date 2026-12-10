@@ -33,7 +33,9 @@ function Logo({ name, dark }: { name: string; dark?: boolean }) {
         className="h-[22px] w-auto shrink-0 md:h-[26px]"
         decoding="async"
       />
-      <span className={`text-3xl font-black tracking-tight ${dark ? "text-ink-foreground" : "text-foreground"}`}>
+      <span
+        className={`text-3xl font-black tracking-tight ${dark ? "text-ink-foreground" : "text-foreground"}`}
+      >
         {name.toLowerCase()}
         <span className="text-primary">.</span>
       </span>
@@ -78,7 +80,10 @@ function BuscaForm({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
         type="search"
         className="h-10 w-full border border-input bg-background pl-8 pr-3 text-sm outline-none transition focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-9 sm:border-0 sm:border-b sm:bg-transparent sm:pl-7 sm:focus-visible:ring-offset-0"
       />
-      <Search className="pointer-events-none absolute left-2 top-3 h-4 w-4 text-muted-foreground sm:top-2.5 sm:left-0" aria-hidden />
+      <Search
+        className="pointer-events-none absolute left-2 top-3 h-4 w-4 text-muted-foreground sm:top-2.5 sm:left-0"
+        aria-hidden
+      />
     </form>
   );
 }
@@ -94,7 +99,8 @@ export function SiteHeader() {
 
   // Grupos vêm do arquivo de dados; assunto novo no banco não desaparece do menu.
   const grupos = gruposDeAssuntos(niches, totais);
-  const emAssunto = (g: { assuntos: { slug: string }[] }) => g.assuntos.some((a) => pathname === `/nicho/${a.slug}`);
+  const emAssunto = (g: { assuntos: { slug: string }[] }) =>
+    g.assuntos.some((a) => pathname === `/nicho/${a.slug}`);
 
   // Fecha o menu ao trocar de página.
   useEffect(() => {
@@ -107,9 +113,11 @@ export function SiteHeader() {
     const painel = painelRef.current;
     if (!painel) return;
     const focaveis = () =>
-      Array.from(painel.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, summary, [tabindex]:not([tabindex="-1"])')).filter(
-        (el) => el.offsetParent !== null,
-      );
+      Array.from(
+        painel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input, summary, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
     focaveis()[0]?.focus();
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -142,7 +150,10 @@ export function SiteHeader() {
         <Logo name={settings?.site_name ?? "Pauta"} />
 
         {/* Desktop: um menu por grupo, com descrição e os assuntos do grupo. */}
-        <nav aria-label="Menu principal" className="ml-auto hidden min-[900px]:flex min-[900px]:items-center min-[900px]:gap-4 xl:gap-5">
+        <nav
+          aria-label="Menu principal"
+          className="ml-auto hidden min-[900px]:flex min-[900px]:items-center min-[900px]:gap-4 xl:gap-5"
+        >
           {grupos.map((g) => (
             <DropdownMenu key={g.slug}>
               <DropdownMenuTrigger asChild>
@@ -166,8 +177,12 @@ export function SiteHeader() {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" sideOffset={8} className="w-[26rem] rounded-2xl p-4">
-                <p className="px-1 text-[11px] font-bold uppercase tracking-widest text-primary">{g.nome}</p>
-                <p className="mt-1 px-1 text-xs leading-relaxed text-muted-foreground">{g.descricao}</p>
+                <p className="px-1 text-[11px] font-bold uppercase tracking-widest text-primary">
+                  {g.nome}
+                </p>
+                <p className="mt-1 px-1 text-xs leading-relaxed text-muted-foreground">
+                  {g.descricao}
+                </p>
                 <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-0.5">
                   {g.assuntos.map((a) => (
                     <DropdownMenuItem key={a.id} asChild>
@@ -184,7 +199,10 @@ export function SiteHeader() {
                 </div>
                 <DropdownMenuSeparator className="my-3" />
                 <DropdownMenuItem asChild>
-                  <Link to="/assuntos" className="block rounded-md px-2 py-1.5 text-sm font-bold text-primary">
+                  <Link
+                    to="/assuntos"
+                    className="block rounded-md px-2 py-1.5 text-sm font-bold text-primary"
+                  >
                     Ver todos os assuntos →
                   </Link>
                 </DropdownMenuItem>
@@ -241,7 +259,11 @@ export function SiteHeader() {
             aria-label={aberto ? "Fechar menu" : "Abrir menu"}
             className="inline-flex h-10 w-10 items-center justify-center hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {aberto ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
+            {aberto ? (
+              <X className="h-5 w-5" aria-hidden />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden />
+            )}
           </button>
         </div>
       </div>
@@ -288,18 +310,34 @@ export function SiteHeader() {
           >
             Ver todos os assuntos →
           </Link>
-          <Link to="/arquivo" onClick={() => setAberto(false)} className="block border-b border-border py-3 text-sm font-semibold">
+          <Link
+            to="/arquivo"
+            onClick={() => setAberto(false)}
+            className="block border-b border-border py-3 text-sm font-semibold"
+          >
             Artigos
           </Link>
-          <Link to="/sobre" onClick={() => setAberto(false)} className="block border-b border-border py-3 text-sm font-semibold">
+          <Link
+            to="/sobre"
+            onClick={() => setAberto(false)}
+            className="block border-b border-border py-3 text-sm font-semibold"
+          >
             Sobre
           </Link>
           {blogConfig.contato.email && (
-            <a href={`mailto:${blogConfig.contato.email}`} onClick={() => setAberto(false)} className="block border-b border-border py-3 text-sm font-semibold">
+            <a
+              href={`mailto:${blogConfig.contato.email}`}
+              onClick={() => setAberto(false)}
+              className="block border-b border-border py-3 text-sm font-semibold"
+            >
               Contato
             </a>
           )}
-          <Link to="/privacidade" onClick={() => setAberto(false)} className="block border-b border-border py-3 text-sm font-semibold">
+          <Link
+            to="/privacidade"
+            onClick={() => setAberto(false)}
+            className="block border-b border-border py-3 text-sm font-semibold"
+          >
             Privacidade
           </Link>
 
@@ -332,8 +370,13 @@ export function SiteFooter() {
         <div>
           <Logo name={name} dark />
           <p className="mt-3 text-sm text-ink-muted">{blogConfig.pitch}</p>
-          <p className="mt-3 max-w-xs text-sm leading-relaxed text-ink-muted">{footerAbout(settings?.about)}</p>
-          <Link to="/sobre" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-ink-muted">
+            {footerAbout(settings?.about)}
+          </p>
+          <Link
+            to="/sobre"
+            className="mt-3 inline-block text-sm font-semibold text-primary hover:underline"
+          >
             Conhecer o {name} →
           </Link>
         </div>
@@ -351,7 +394,11 @@ export function SiteFooter() {
                 <ul className="pb-2">
                   {g.assuntos.map((a) => (
                     <li key={a.id}>
-                      <Link to="/nicho/$slug" params={{ slug: a.slug }} className="block py-1 text-sm text-ink-muted hover:text-primary">
+                      <Link
+                        to="/nicho/$slug"
+                        params={{ slug: a.slug }}
+                        className="block py-1 text-sm text-ink-muted hover:text-primary"
+                      >
                         {a.nomeCurto}
                       </Link>
                     </li>
@@ -365,11 +412,17 @@ export function SiteFooter() {
           <div className="mt-3 hidden gap-6 md:grid md:grid-cols-2">
             {grupos.map((g) => (
               <div key={g.slug}>
-                <p className="text-[11px] font-bold uppercase tracking-widest text-primary">{g.nome}</p>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-primary">
+                  {g.nome}
+                </p>
                 <ul className="mt-1.5">
                   {g.assuntos.map((a) => (
                     <li key={a.id}>
-                      <Link to="/nicho/$slug" params={{ slug: a.slug }} className="block py-0.5 text-sm text-ink-muted hover:text-primary">
+                      <Link
+                        to="/nicho/$slug"
+                        params={{ slug: a.slug }}
+                        className="block py-0.5 text-sm text-ink-muted hover:text-primary"
+                      >
                         {a.nomeCurto}
                       </Link>
                     </li>
@@ -379,7 +432,10 @@ export function SiteFooter() {
             ))}
           </div>
 
-          <Link to="/assuntos" className="mt-3 inline-block text-xs font-bold uppercase tracking-widest text-primary hover:underline">
+          <Link
+            to="/assuntos"
+            className="mt-3 inline-block text-xs font-bold uppercase tracking-widest text-primary hover:underline"
+          >
             Todos os assuntos →
           </Link>
         </div>

@@ -92,7 +92,15 @@ function CopiarAncora({ id, titulo }: { id: string; titulo: string }) {
       aria-label={`Copiar link da seção ${titulo}`}
       className="ml-2 inline-flex h-7 w-7 shrink-0 translate-y-0.5 items-center justify-center rounded border border-transparent text-muted-foreground opacity-100 transition hover:border-border hover:text-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
     >
-      {copiado ? <span aria-hidden className="text-[10px] font-bold text-primary">✓</span> : <span aria-hidden className="text-sm">#</span>}
+      {copiado ? (
+        <span aria-hidden className="text-[10px] font-bold text-primary">
+          ✓
+        </span>
+      ) : (
+        <span aria-hidden className="text-sm">
+          #
+        </span>
+      )}
       <span className="sr-only" role="status" aria-live="polite">
         {copiado ? "Link copiado" : ""}
       </span>
@@ -149,8 +157,18 @@ export function CorpoDoArtigo({
       ),
     img: ({ src, alt, title }) => (
       <span className="my-8 block rounded-2xl border border-border bg-muted/40 p-3 md:p-4">
-        <img src={src} alt={alt ?? ""} loading="lazy" decoding="async" className="w-full rounded-xl" />
-        {title && <span className="mt-3 block px-1 text-xs leading-relaxed text-muted-foreground">{title}</span>}
+        <img
+          src={src}
+          alt={alt ?? ""}
+          loading="lazy"
+          decoding="async"
+          className="w-full rounded-xl"
+        />
+        {title && (
+          <span className="mt-3 block px-1 text-xs leading-relaxed text-muted-foreground">
+            {title}
+          </span>
+        )}
       </span>
     ),
     blockquote: ({ children }) => (
@@ -164,7 +182,11 @@ export function CorpoDoArtigo({
             className="mt-0.5 h-5 w-5 shrink-0 text-primary"
             aria-hidden="true"
           >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .9 1.7l.1.5h5.2l.1-.5c.1-.7.4-1.3.9-1.7A6 6 0 0 0 12 3Z" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .9 1.7l.1.5h5.2l.1-.5c.1-.7.4-1.3.9-1.7A6 6 0 0 0 12 3Z"
+            />
           </svg>
           <div className="min-w-0 space-y-2">{children}</div>
         </div>
@@ -220,7 +242,9 @@ function cortePrimeiroParagrafo(md: string): { primeiro: string; resto: string }
 function SumarioMobile({ itens }: { itens: ItemSumario[] }) {
   return (
     <details className="mt-6 border border-border bg-card px-4 py-3 md:hidden">
-      <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-muted-foreground">Neste artigo</summary>
+      <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        Neste artigo
+      </summary>
       <nav aria-label="Sumário do artigo" className="mt-2">
         <ol className="space-y-1.5 text-sm">
           {itens.map((i) => (
@@ -241,13 +265,19 @@ export function SumarioLateral({ itens }: { itens: ItemSumario[] }) {
   if (itens.length < 2) return null;
   return (
     <nav aria-labelledby="sumario-titulo" className="hidden md:block">
-      <h2 id="sumario-titulo" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+      <h2
+        id="sumario-titulo"
+        className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground"
+      >
         Neste artigo
       </h2>
       <ol className="mt-2 space-y-1.5 border-l border-border pl-3 text-sm">
         {itens.map((i) => (
           <li key={i.id}>
-            <a href={`#${i.id}`} className="block py-0.5 leading-snug text-muted-foreground hover:text-primary">
+            <a
+              href={`#${i.id}`}
+              className="block py-0.5 leading-snug text-muted-foreground hover:text-primary"
+            >
               {i.texto}
             </a>
           </li>

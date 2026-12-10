@@ -7,7 +7,15 @@ import type { Comment } from "@/lib/types";
 
 type Aviso = { tipo: "erro" | "ok" | "info"; texto: string } | null;
 
-function Form({ postId, parentId, onDone }: { postId: string; parentId?: string; onDone?: () => void }) {
+function Form({
+  postId,
+  parentId,
+  onDone,
+}: {
+  postId: string;
+  parentId?: string;
+  onDone?: () => void;
+}) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
@@ -29,7 +37,10 @@ function Form({ postId, parentId, onDone }: { postId: string; parentId?: string;
       return;
     }
     if (!supabase) {
-      setAviso({ tipo: "info", texto: "Os comentários voltam em instantes. Tente de novo mais tarde." });
+      setAviso({
+        tipo: "info",
+        texto: "Os comentários voltam em instantes. Tente de novo mais tarde.",
+      });
       return;
     }
     if (Date.now() - abertoEm.current < 3000) {
@@ -48,11 +59,17 @@ function Form({ postId, parentId, onDone }: { postId: string; parentId?: string;
     setBusy(false);
     const status = String(data ?? "");
     if (error || status === "invalid") {
-      setAviso({ tipo: "erro", texto: "Não foi possível publicar. Confira o nome e o texto e tente de novo." });
+      setAviso({
+        tipo: "erro",
+        texto: "Não foi possível publicar. Confira o nome e o texto e tente de novo.",
+      });
       return;
     }
     if (status === "limited") {
-      setAviso({ tipo: "erro", texto: "Muitos comentários em pouco tempo. Tente de novo mais tarde." });
+      setAviso({
+        tipo: "erro",
+        texto: "Muitos comentários em pouco tempo. Tente de novo mais tarde.",
+      });
       return;
     }
     try {
@@ -63,7 +80,10 @@ function Form({ postId, parentId, onDone }: { postId: string; parentId?: string;
     setBody("");
     setAviso({
       tipo: "ok",
-      texto: status === "pending" ? "Comentário enviado! Ele aparece aqui depois de aprovado." : "Comentário publicado. Obrigado!",
+      texto:
+        status === "pending"
+          ? "Comentário enviado! Ele aparece aqui depois de aprovado."
+          : "Comentário publicado. Obrigado!",
     });
     qc.invalidateQueries({ queryKey: ["comments", postId] });
     onDone?.();
@@ -91,7 +111,10 @@ function Form({ postId, parentId, onDone }: { postId: string; parentId?: string;
       </p>
 
       <div>
-        <label htmlFor={`nome-${idBase}`} className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        <label
+          htmlFor={`nome-${idBase}`}
+          className="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
+        >
           Seu nome
         </label>
         <input
@@ -106,14 +129,19 @@ function Form({ postId, parentId, onDone }: { postId: string; parentId?: string;
       </div>
 
       <div>
-        <label htmlFor={`comentario-${idBase}`} className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        <label
+          htmlFor={`comentario-${idBase}`}
+          className="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
+        >
           {parentId ? "Sua resposta" : "Seu comentário"}
         </label>
         <textarea
           id={`comentario-${idBase}`}
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder={parentId ? "Escreva sua resposta…" : "O que você achou? Participe da conversa…"}
+          placeholder={
+            parentId ? "Escreva sua resposta…" : "O que você achou? Participe da conversa…"
+          }
           maxLength={3000}
           rows={parentId ? 3 : 4}
           className="mt-1 w-full border border-input bg-card p-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -127,7 +155,11 @@ function Form({ postId, parentId, onDone }: { postId: string; parentId?: string;
         >
           {busy ? "Enviando…" : parentId ? "Responder" : "Comentar"}
         </button>
-        <p role="status" aria-live="polite" className={`text-sm ${aviso?.tipo === "erro" ? "text-destructive" : "text-muted-foreground"}`}>
+        <p
+          role="status"
+          aria-live="polite"
+          className={`text-sm ${aviso?.tipo === "erro" ? "text-destructive" : "text-muted-foreground"}`}
+        >
           {aviso?.texto ?? ""}
         </p>
       </div>
@@ -177,7 +209,9 @@ export function Comments({ postId }: { postId: string }) {
       <h2 id="comentarios-titulo" className="text-2xl font-black">
         Comentários{data.length > 0 ? ` (${data.length})` : ""}
       </h2>
-      {data.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Seja a primeira pessoa a comentar.</p>}
+      {data.length === 0 && (
+        <p className="mt-2 text-sm text-muted-foreground">Seja a primeira pessoa a comentar.</p>
+      )}
       <div className="mt-5">
         <Form postId={postId} />
       </div>

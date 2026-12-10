@@ -23,7 +23,8 @@ function microcopyPadrao(variante: string, assunto?: string) {
   const m = blogConfig.email.microcopy;
   if (assunto && variante === "assunto") return m.assunto.replace("{assunto}", assunto);
   if (variante === "faixa") return m.home;
-  if (variante === "artigo") return assunto ? m.artigo.replace("{assunto}", assunto) : m.artigo.replace(" de {assunto}", "");
+  if (variante === "artigo")
+    return assunto ? m.artigo.replace("{assunto}", assunto) : m.artigo.replace(" de {assunto}", "");
   if (variante === "fim") return m.fimDoArtigo;
   if (variante === "compacto") return m.rodape;
   return m.home;
@@ -109,7 +110,10 @@ export function EmailSignup({
     return (
       <div className={`border border-border bg-card p-5 ${className}`}>
         <p className="text-sm font-semibold">Você já recebe nossos artigos.</p>
-        <a href={withBase("preferencias")} className="mt-1 inline-block text-sm font-semibold text-primary hover:underline">
+        <a
+          href={withBase("preferencias")}
+          className="mt-1 inline-block text-sm font-semibold text-primary hover:underline"
+        >
           Gerenciar inscrição →
         </a>
       </div>
@@ -119,7 +123,9 @@ export function EmailSignup({
   // Provedor ainda não configurado: avisa sem fingir que inscreveu.
   if (!blogConfig.email.enviando) {
     return (
-      <div className={`border border-border bg-card p-5 ${compacto ? "p-4" : "md:p-6"} ${className}`}>
+      <div
+        className={`border border-border bg-card p-5 ${compacto ? "p-4" : "md:p-6"} ${className}`}
+      >
         <p className={`font-bold leading-snug ${compacto ? "text-sm" : "text-lg"}`}>{texto}</p>
         <p className="mt-2 text-sm text-muted-foreground">
           A inscrição por e-mail entra no ar em breve. Enquanto isso, você pode{" "}
@@ -137,7 +143,10 @@ export function EmailSignup({
       aria-labelledby={`cadastro-${variante}`}
       className={`border border-border bg-card ${compacto ? "p-4" : "p-5 md:p-6"} ${className}`}
     >
-      <h2 id={`cadastro-${variante}`} className={`font-bold leading-snug ${compacto ? "text-sm" : "text-lg"}`}>
+      <h2
+        id={`cadastro-${variante}`}
+        className={`font-bold leading-snug ${compacto ? "text-sm" : "text-lg"}`}
+      >
         {texto}
       </h2>
       <form onSubmit={enviar} className="mt-3" noValidate>
@@ -197,10 +206,18 @@ export function EmailSignup({
           {erro}
         </p>
         {estado === "sucesso" && (
-          <p role="status" aria-live="polite" className="mt-3 border-l-2 border-primary pl-3 text-sm">
-            Quase lá! Enviamos um e-mail de confirmação para <strong>{enviadoPara}</strong>. Confirme para começar a
-            receber.{" "}
-            <button type="button" className="font-semibold text-primary underline" onClick={() => setEstado("parado")}>
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-3 border-l-2 border-primary pl-3 text-sm"
+          >
+            Quase lá! Enviamos um e-mail de confirmação para <strong>{enviadoPara}</strong>.
+            Confirme para começar a receber.{" "}
+            <button
+              type="button"
+              className="font-semibold text-primary underline"
+              onClick={() => setEstado("parado")}
+            >
               Não chegou? Reenviar
             </button>
           </p>

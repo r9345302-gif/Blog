@@ -31,7 +31,10 @@ export function HomeHero({
   numeros: { valor: string; texto: string }[];
 }) {
   return (
-    <section aria-labelledby="home-hero" className="relative isolate w-full overflow-hidden bg-ink text-ink-foreground">
+    <section
+      aria-labelledby="home-hero"
+      className="relative isolate w-full overflow-hidden bg-ink text-ink-foreground"
+    >
       <img
         src={fundo(2000)}
         srcSet={`${fundo(1200)} 1200w, ${fundo(1600)} 1600w, ${fundo(2000)} 2000w, ${fundo(2400)} 2400w`}
@@ -52,7 +55,9 @@ export function HomeHero({
       <div className="mx-auto flex min-h-[440px] max-w-6xl flex-col justify-between px-4 pb-8 pt-10 md:min-h-[62vh] md:pb-10 md:pt-14">
         <div className="max-w-3xl">
           {grupos.length > 0 && (
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">{grupos.join(" · ")}</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
+              {grupos.join(" · ")}
+            </p>
           )}
           <h1
             id="home-hero"
@@ -72,7 +77,9 @@ export function HomeHero({
           {numeros.map((n) => (
             <div key={n.valor}>
               <dt className="text-2xl font-black tracking-tight md:text-[1.75rem]">{n.valor}</dt>
-              <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/80">{n.texto}</dd>
+              <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/80">
+                {n.texto}
+              </dd>
             </div>
           ))}
         </dl>

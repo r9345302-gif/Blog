@@ -20,12 +20,22 @@ export function Meta({ post }: { post: Post }) {
 
 export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
   return (
-    <Link to="/post/$slug" params={{ slug: post.slug }} className="group relative block h-full min-h-[220px] overflow-hidden">
-      <Cover post={post} size={large ? "lg" : "md"} className="absolute inset-0 transition-transform duration-500 group-hover:scale-105" />
+    <Link
+      to="/post/$slug"
+      params={{ slug: post.slug }}
+      className="group relative block h-full min-h-[220px] overflow-hidden"
+    >
+      <Cover
+        post={post}
+        size={large ? "lg" : "md"}
+        className="absolute inset-0 transition-transform duration-500 group-hover:scale-105"
+      />
       <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/40 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 p-5">
         <NicheBadge post={post} />
-        <h2 className={`mt-2 font-bold leading-tight text-ink-foreground ${large ? "text-2xl md:text-3xl" : "text-lg"}`}>
+        <h2
+          className={`mt-2 font-bold leading-tight text-ink-foreground ${large ? "text-2xl md:text-3xl" : "text-lg"}`}
+        >
           {post.title}
         </h2>
       </div>
@@ -33,10 +43,20 @@ export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
   );
 }
 
-export function ListCard({ post, box = "(min-width: 640px) 220px, 100vw" }: { post: Post; box?: string }) {
+export function ListCard({
+  post,
+  box = "(min-width: 640px) 220px, 100vw",
+}: {
+  post: Post;
+  box?: string;
+}) {
   return (
     <article className="grid gap-5 sm:grid-cols-[220px_1fr]">
-      <Link to="/post/$slug" params={{ slug: post.slug }} className="block aspect-[16/10] overflow-hidden">
+      <Link
+        to="/post/$slug"
+        params={{ slug: post.slug }}
+        className="block aspect-[16/10] overflow-hidden"
+      >
         {/* `box` é o `sizes` da imagem: quem empilha o cartão (ex.: a vitrine por assunto)
             precisa passar a largura real, senão o navegador baixa a miniatura pequena e a estica. */}
         <Cover post={post} size="sm" className="h-full w-full" box={box} />
@@ -48,7 +68,9 @@ export function ListCard({ post, box = "(min-width: 640px) 220px, 100vw" }: { po
         <div className="mt-1.5">
           <Meta post={post} />
         </div>
-        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{post.excerpt}</p>
+        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+          {post.excerpt}
+        </p>
       </div>
     </article>
   );
@@ -56,7 +78,11 @@ export function ListCard({ post, box = "(min-width: 640px) 220px, 100vw" }: { po
 
 export function SideCard({ post }: { post: Post }) {
   return (
-    <Link to="/post/$slug" params={{ slug: post.slug }} className="group grid grid-cols-[112px_1fr] gap-3">
+    <Link
+      to="/post/$slug"
+      params={{ slug: post.slug }}
+      className="group grid grid-cols-[112px_1fr] gap-3"
+    >
       <Cover post={post} size="sm" className="aspect-[4/3]" box="112px" />
       <div>
         <p className="text-sm font-semibold leading-snug group-hover:text-primary">{post.title}</p>
@@ -76,7 +102,13 @@ export function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function PostList({ posts, empty = "Nenhum artigo por aqui ainda." }: { posts: Post[]; empty?: string }) {
+export function PostList({
+  posts,
+  empty = "Nenhum artigo por aqui ainda.",
+}: {
+  posts: Post[];
+  empty?: string;
+}) {
   if (!posts.length) return <p className="py-10 text-muted-foreground">{empty}</p>;
   return (
     <div className="space-y-9">

@@ -12,11 +12,18 @@ import type { Post } from "@/lib/types";
  */
 export function PostHero({ post }: { post: Post }) {
   return (
-    <section aria-labelledby="post-hero" className="relative isolate w-full overflow-hidden bg-ink text-ink-foreground">
+    <section
+      aria-labelledby="post-hero"
+      className="relative isolate w-full overflow-hidden bg-ink text-ink-foreground"
+    >
       {post.cover_url && (
         <img
           src={post.cover_url}
-          srcSet={post.cover_thumb_url ? `${post.cover_thumb_url} 960w, ${post.cover_url} 1600w` : undefined}
+          srcSet={
+            post.cover_thumb_url
+              ? `${post.cover_thumb_url} 960w, ${post.cover_url} 1600w`
+              : undefined
+          }
           sizes="100vw"
           alt={post.cover_alt?.trim() || ""}
           loading="eager"
@@ -59,7 +66,11 @@ export function PostHero({ post }: { post: Post }) {
 /** Crédito/legenda da capa, fora da imagem (contraste previsível). */
 export function PostCoverCredit({ children }: { children?: string }) {
   if (!children?.trim()) return null;
-  return <p className="mx-auto max-w-6xl px-4 pt-2 text-right text-[11px] leading-snug text-muted-foreground">{children}</p>;
+  return (
+    <p className="mx-auto max-w-6xl px-4 pt-2 text-right text-[11px] leading-snug text-muted-foreground">
+      {children}
+    </p>
+  );
 }
 
 /**
@@ -77,8 +88,13 @@ export function PostFacts({ facts }: { facts?: Post["hero_facts"] }) {
           <br className="hidden sm:block" /> em números
         </div>
         {lista.map((f) => (
-          <div key={`${f.value}-${f.label}`} className="min-w-0 sm:border-l sm:border-border sm:pl-6">
-            <dt className="text-xl font-black leading-none tracking-tight text-foreground">{f.value}</dt>
+          <div
+            key={`${f.value}-${f.label}`}
+            className="min-w-0 sm:border-l sm:border-border sm:pl-6"
+          >
+            <dt className="text-xl font-black leading-none tracking-tight text-foreground">
+              {f.value}
+            </dt>
             <dd className="mt-1 text-xs leading-snug text-muted-foreground">
               {f.label}
               {f.source?.trim() && (
