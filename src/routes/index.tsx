@@ -4,6 +4,7 @@ import { nicheCountsQuery, nichesQuery, postsQuery, settingsQuery } from "@/lib/
 import { gruposDeAssuntos } from "@/lib/taxonomy";
 import { FeaturedTile, ListCard, SectionTitle } from "@/components/blog/PostCards";
 import { HomeHero } from "@/components/blog/HomeHero";
+import { entradasDoHero } from "@/lib/hero-entradas";
 import { EmailSignup } from "@/components/blog/EmailSignup";
 import { blogConfig } from "@/data/blog.config";
 import type { Niche, Post } from "@/lib/types";
@@ -67,21 +68,7 @@ function Home() {
       <HomeHero
         pitch={blogConfig.pitch}
         grupos={grupos.map((g) => g.nome)}
-        numeros={[
-          {
-            valor: `${niches.length} assuntos`,
-            texto: "cada conversa no seu lugar, do aluguel à saída das dívidas.",
-          },
-          {
-            valor: "1.500+ palavras",
-            texto:
-              "mínimo por artigo, com tabela, links e fontes. Nada de texto raso para preencher espaço.",
-          },
-          {
-            valor: "0 cadastro",
-            texto: "leitura livre: sem login, sem paywall e sem empurrar produto no meio do texto.",
-          },
-        ]}
+        entradas={entradasDoHero(grupos)}
       />
 
       {/* Faixa de posicionamento + inscrição (sem pop-up, logo abaixo do hero). */}
