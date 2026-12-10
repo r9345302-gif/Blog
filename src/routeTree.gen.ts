@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ArquivoRouteImport } from './routes/arquivo'
+import { Route as AssuntosRouteImport } from './routes/assuntos'
 import { Route as BuscaRouteImport } from './routes/busca'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as SobreRouteImport } from './routes/sobre'
@@ -33,6 +34,11 @@ const AdminRoute = AdminRouteImport.update({
 const ArquivoRoute = ArquivoRouteImport.update({
   id: '/arquivo',
   path: '/arquivo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssuntosRoute = AssuntosRouteImport.update({
+  id: '/assuntos',
+  path: '/assuntos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BuscaRoute = BuscaRouteImport.update({
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/arquivo': typeof ArquivoRoute
+  '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/arquivo': typeof ArquivoRoute
+  '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
@@ -100,6 +108,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/arquivo': typeof ArquivoRoute
+  '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
@@ -114,6 +123,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/arquivo'
+    | '/assuntos'
     | '/busca'
     | '/privacidade'
     | '/sobre'
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/arquivo'
+    | '/assuntos'
     | '/busca'
     | '/privacidade'
     | '/sobre'
@@ -138,6 +149,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/arquivo'
+    | '/assuntos'
     | '/busca'
     | '/privacidade'
     | '/sobre'
@@ -151,6 +163,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   ArquivoRoute: typeof ArquivoRoute
+  AssuntosRoute: typeof AssuntosRoute
   BuscaRoute: typeof BuscaRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   SobreRoute: typeof SobreRoute
@@ -181,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/arquivo'
       fullPath: '/arquivo'
       preLoaderRoute: typeof ArquivoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assuntos': {
+      id: '/assuntos'
+      path: '/assuntos'
+      fullPath: '/assuntos'
+      preLoaderRoute: typeof AssuntosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/busca': {
@@ -239,6 +259,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   ArquivoRoute: ArquivoRoute,
+  AssuntosRoute: AssuntosRoute,
   BuscaRoute: BuscaRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   SobreRoute: SobreRoute,
