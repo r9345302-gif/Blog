@@ -27,14 +27,9 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-black text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          O conteúdo que você procura não existe ou foi movido.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">O conteúdo que você procura não existe ou foi movido.</p>
         <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-          >
+          <Link to="/" className="inline-flex items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
             Voltar ao início
           </Link>
         </div>
@@ -53,12 +48,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-[60vh] items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Esta página não carregou
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Algo deu errado. Tente novamente ou volte ao início.
-        </p>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">Esta página não carregou</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Algo deu errado. Tente novamente ou volte ao início.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -69,10 +60,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           >
             Tentar novamente
           </button>
-          <a
-            href={withBase("")}
-            className="inline-flex items-center justify-center border border-input bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
-          >
+          <a href={withBase("")} className="inline-flex items-center justify-center border border-input bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-accent">
             Início
           </a>
         </div>
@@ -88,39 +76,26 @@ const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
 // As fontes agora vêm do próprio site (src/fonts.css). Preload só do recorte `latin`, que é o que
 // o texto em português usa: sem ele, o navegador só descobre a fonte depois de baixar o CSS.
 const rootLinks = [
-  {
-    rel: "preload",
-    href: archivoLatin,
-    as: "font",
-    type: "font/woff2",
-    crossOrigin: "anonymous" as const,
-  },
-  {
-    rel: "preload",
-    href: newsreaderLatin,
-    as: "font",
-    type: "font/woff2",
-    crossOrigin: "anonymous" as const,
-  },
-  ...(supabaseUrl
-    ? [{ rel: "preconnect", href: supabaseUrl, crossOrigin: "anonymous" as const }]
-    : []),
-  { rel: "stylesheet", href: appCss },
-  // Marca do site na aba: o .ico cobre navegador antigo, o PNG de 32 px fica nítido na aba
-  // retina, o 192/512 serve para atalho e o apple-touch para a tela inicial do iPhone.
-  { rel: "icon", href: withBase("favicon.ico"), type: "image/x-icon", sizes: "any" },
-  { rel: "icon", href: withBase("icon-32.png"), type: "image/png", sizes: "32x32" },
-  { rel: "icon", href: withBase("icon-192.png"), type: "image/png", sizes: "192x192" },
-  { rel: "apple-touch-icon", href: withBase("apple-touch-icon.png"), sizes: "180x180" },
-  { rel: "manifest", href: withBase("site.webmanifest") },
+    { rel: "preload", href: archivoLatin, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const },
+    { rel: "preload", href: newsreaderLatin, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const },
+    ...(supabaseUrl ? [{ rel: "preconnect", href: supabaseUrl, crossOrigin: "anonymous" as const }] : []),
+    { rel: "stylesheet", href: appCss },
+    // Marca do site na aba: o .ico cobre navegador antigo, o PNG de 32 px fica nítido na aba
+    // retina, o 192/512 serve para atalho e o apple-touch para a tela inicial do iPhone.
+    { rel: "icon", href: withBase("favicon.ico"), type: "image/x-icon", sizes: "any" },
+    { rel: "icon", href: withBase("icon-32.png"), type: "image/png", sizes: "32x32" },
+    { rel: "icon", href: withBase("icon-192.png"), type: "image/png", sizes: "192x192" },
+    { rel: "apple-touch-icon", href: withBase("apple-touch-icon.png"), sizes: "180x180" },
+    { rel: "manifest", href: withBase("site.webmanifest") },
 ];
+
+// Aplica o tema escolhido antes da primeira pintura (evita o flash branco em quem usa o
+// escuro). Sem preferência salva, segue o sistema. Fica inline porque precisa rodar antes do CSS pintar.
+const themeScript = `try{var t=localStorage.getItem('tema');if(t==='escuro'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`;
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context: { queryClient } }) => {
-    await Promise.all([
-      queryClient.ensureQueryData(settingsQuery()),
-      queryClient.ensureQueryData(nichesQuery()),
-    ]);
+    await Promise.all([queryClient.ensureQueryData(settingsQuery()), queryClient.ensureQueryData(nichesQuery())]);
     return { site: await loadSite(queryClient) };
   },
   // Padrões do site; cada página sobrescreve título, descrição e canonical (veja src/lib/seo.ts).
@@ -137,30 +112,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { name: "twitter:card", content: "summary" },
         // Cor da marca na barra do celular/desktop e do tema do navegador.
         { name: "theme-color", content: "#d9480f" },
-        { name: "theme-color", media: "(prefers-color-scheme: dark)", content: "#1a1712" },
-        // Política de segurança entregue por meta (o GitHub Pages não permite
-        // cabeçalhos HTTP). O que ela cobre: nada de plugins (object-src),
-        // nada de <base> de outro lugar (base-uri), formulários só para o
-        // próprio site (form-action), estilos e fontes só do próprio site,
-        // imagens do próprio site, data: ou https, e rede só para o próprio
-        // site, o Supabase e as APIs do Google usadas pelo painel (teste da
-        // chave do Gemini e PageSpeed). O referrer não leva a página de origem.
-        // O que ela NÃO cobre, de propósito: não há script-src nem
-        // default-src — o HTML pré-renderizado do TanStack Start embute
-        // scripts inline de inicialização (hidratação e rolagem) que um
-        // script-src 'self' bloquearia e quebraria a navegação; o GitHub
-        // Pages não entrega nonce nem cabeçalho por resposta, então não há
-        // como liberar esses scripts sem 'unsafe-inline'. Pelo mesmo motivo,
-        // frame-ancestors e X-Content-Type-Options não funcionam por meta e
-        // não estão aqui: fingir que protegem seria pior do que documentar.
-        {
-          "http-equiv": "Content-Security-Policy",
-          content:
-            "object-src 'none'; base-uri 'self'; form-action 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://*.supabase.co https://*.googleapis.com; upgrade-insecure-requests",
-        },
-        { name: "referrer", content: "strict-origin-when-cross-origin" },
       ],
       links: rootLinks,
+      scripts: [{ children: themeScript }],
     };
   },
   shellComponent: RootShell,
@@ -173,12 +127,6 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">
       <head>
-        {/* Aplica o tema salvo (ou o do sistema) antes do CSS carregar, para
-            não piscar o tema claro em quem usa escuro. O botão em
-            ThemeToggle.tsx só lê e alterna essa mesma classe. O script é um
-            arquivo externo (public/theme-init.js) para o site não depender
-            de script inline. */}
-        <script src={withBase("theme-init.js")} />
         <HeadContent />
       </head>
       <body>
@@ -199,8 +147,14 @@ function RootComponent() {
         <Outlet />
       ) : (
         <div className="flex min-h-screen flex-col">
+          <a
+            href="#conteudo"
+            className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground"
+          >
+            Pular para o conteúdo
+          </a>
           <SiteHeader />
-          <main className="flex-1">
+          <main id="conteudo" className="flex-1">
             <Outlet />
           </main>
           <SiteFooter />

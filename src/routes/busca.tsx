@@ -1,16 +1,23 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
 import { postsQuery } from "@/lib/api";
 import { PostList } from "@/components/blog/PostCards";
+import { EmailSignup } from "@/components/blog/EmailSignup";
 import { loadSite, seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/busca")({
   validateSearch: z.object({ q: z.string().catch("") }),
   loader: async ({ context: { queryClient } }) => ({ site: await loadSite(queryClient) }),
   head: ({ loaderData }) =>
-    seoHead({ site: loaderData?.site, title: "Buscar artigos", description: "Encontre artigos por palavra-chave.", path: "/busca", noindex: true }),
+    seoHead({
+      site: loaderData?.site,
+      title: "Buscar artigos",
+      description: "Encontre artigos por palavra-chave em todos os assuntos do blog.",
+      path: "/busca",
+      noindex: true,
+    }),
   component: SearchPage,
 });
 
@@ -19,21 +26,61 @@ function SearchPage() {
   const [value, setValue] = useState(q);
   const navigate = useNavigate();
   const { data, isLoading } = useQuery({ ...postsQuery({ search: q, limit: 30 }), enabled: q.trim().length > 1 });
+  const resultados = data ?? [];
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
       <h1 className="text-4xl font-black">Buscar</h1>
       <form
-        className="mt-6 flex gap-2"
+        role="search"
+        className="mt-6 flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {
           e.preventDefault();
           navigate({ to: "/busca", search: { q: value } });
         }}
       >
-        <input value={value} onChange={(e) => setValue(e.target.value)} className="h-12 flex-1 border border-input bg-card px-4 text-lg outline-none focus:border-primary" placeholder="Digite um assunto..." autoFocus />
-        <button className="bg-primary px-6 font-bold text-primary-foreground">Buscar</button>
+        <label htmlFor="busca-pagina" className="sr-only">
+          Buscar artigos por palavra-chave
+        </label>
+        <input
+          id="busca-pagina"
+          type="search"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="h-12 flex-1 border border-input bg-card px-4 text-lg outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder="Digite um assunto…"
+          autoFocus
+          autoComplete="off"
+        />
+        <button className="h-12 bg-primary px-6 font-bold text-primary-foreground transition hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+          Buscar
+        </button>
       </form>
-      <div className="mt-10">
-        {q.trim().length < 2 ? null : isLoading ? <p className="text-muted-foreground">Buscando...</p> : <PostList posts={data ?? []} empty={`Nada encontrado para "${q}".`} />}
+
+      <p role="status" aria-live="polite" className="mt-6 text-sm text-muted-foreground">
+        {q.trim().length < 2
+          ? "Digite pelo menos duas letras."
+          : isLoading
+            ? "Buscando…"
+            : resultados.length === 0
+              ? `Nenhum artigo encontrado para "${q}".`
+              : `${resultados.length} ${resultados.length === 1 ? "artigo encontrado" : "artigos encontrados"}.`}
+      </p>
+
+      <div className="mt-6">
+        {q.trim().length >= 2 && !isLoading && resultados.length > 0 && <PostList posts={resultados} />}
+
+        {q.trim().length >= 2 && !isLoading && resultados.length === 0 && (
+          <div className="mt-4 space-y-6">
+            <div>
+              <p className="text-sm text-muted-foreground">Tente outra palavra ou explore os assuntos do blog:</p>
+              <Link to="/assuntos" className="mt-2 inline-block text-sm font-bold text-primary hover:underline">
+                Ver todos os assuntos →
+              </Link>
+            </div>
+            <EmailSignup variante="cartao" titulo="Avisamos quando sair artigo novo" />
+          </div>
+        )}
       </div>
     </div>
   );
