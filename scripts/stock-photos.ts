@@ -52,7 +52,7 @@ interface UnsplashJson {
 
 export async function searchPexels(key: string, q: string): Promise<Photo[]> {
   const r = await fetch(
-    `https://api.pexels.com/v1/search?per_page=8&orientation=landscape&query=${encodeURIComponent(q)}`,
+    `https://api.pexels.com/v1/search?per_page=20&orientation=landscape&query=${encodeURIComponent(q)}`,
     { headers: { Authorization: key }, signal: AbortSignal.timeout(20_000) },
   );
   if (!r.ok) throw new Error(`Pexels respondeu ${r.status}`);
@@ -69,7 +69,7 @@ export async function searchPexels(key: string, q: string): Promise<Photo[]> {
 
 export async function searchUnsplash(key: string, q: string): Promise<Photo[]> {
   const r = await fetch(
-    `https://api.unsplash.com/search/photos?per_page=8&orientation=landscape&query=${encodeURIComponent(q)}`,
+    `https://api.unsplash.com/search/photos?per_page=20&orientation=landscape&query=${encodeURIComponent(q)}`,
     { headers: { Authorization: `Client-ID ${key}` }, signal: AbortSignal.timeout(20_000) },
   );
   if (!r.ok) throw new Error(`Unsplash respondeu ${r.status}`);
@@ -89,6 +89,45 @@ export async function searchUnsplash(key: string, q: string): Promise<Photo[]> {
     .filter((p) => Boolean(p.full && p.thumb));
 }
 
+/** Palavras que só rendem foto com documento, gráfico ou papel — o filtro local já recusa o alt por isso. */
+const TEXTY =
+  /\b(document|documents|report|reports|chart|charts|graph|graphs|paper|papers|receipt|receipts|invoice|invoices|calendar|sign|signs|poster|menu|book|books|notebook|planner|label|labels|logo|logos|screen|website|newspaper|magazine|contract|contracts|presentation|spreadsheet|balance|statement)\b/i;
+
+/**
+ * Termos de alt que o filtro compartilhado (`imageTextIssue`) não cobre — relatório, gráfico, planilha,
+ * quadro, prancheta. Reforço local: se o revisor de visão estiver fora do ar (a foto passa sem revisão),
+ * ainda assim não entra uma imagem de documento/gráfico.
+ */
+const ALT_TEXTY =
+  /\b(report|reports|chart|charts|graph|graphs|balance sheet|statement|statements|spreadsheet|spreadsheets|diagram|diagrams|infographic|infographics|whiteboard|clipboard|ledger|ledgers|brochure|catalog|catalogue)\b/i;
+
+/**
+ * Temas neutros (sem documento, texto ou moeda) usados quando a palavra do artigo só traz fotos com
+ * papel/gráfico. O dono quer uma foto mesmo assim, então o robô "troca de foto" até achar uma limpa.
+ */
+const FALLBACK_QUERIES = [
+  "house keys wooden table",
+  "green plant growing sunlight",
+  "coffee cup wooden desk",
+  "minimalist home interior sunlight",
+  "person walking city street",
+  "city skyline horizon",
+];
+
+/** Consultas em ordem: a palavra do artigo, uma versão sem termos "com texto" e temas neutros. */
+function photoQueries(keyword: string, title: string): string[] {
+  const base = (keyword || title || "").trim();
+  const short = base
+    .toLowerCase()
+    .replace(/[^\p{L}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w && !TEXTY.test(w))
+    .slice(0, 3)
+    .join(" ");
+  const list = [base, short, ...FALLBACK_QUERIES];
+  return [...new Set(list.map((q) => q.trim()).filter((q) => q.length >= 3))];
+}
+
 /** Dá foto aos artigos sem capa dos nichos com "banco gratuito". Devolve quantas fotos foram colocadas. */
 export async function addStockPhotos(o: StockOptions): Promise<number> {
   if (!o.pexelsKey && !o.unsplashKey) return 0;
@@ -103,44 +142,61 @@ export async function addStockPhotos(o: StockOptions): Promise<number> {
     if (done >= o.maxPerRun || !o.hasTime()) break;
     const n = Array.isArray(p.niche) ? p.niche[0] : p.niche;
     if (!stockReplacesCover(p, n?.image_source)) continue;
-    // Falhou nas últimas 24 h? Não insiste. (Falha do revisor de imagem não conta: era problema do
-    // serviço, não da foto — sem isso, um dia de Gemini instável deixava o blog sem imagem por 24 h.)
+    // Falhou nas últimas 24 h? Não insiste. Falha do revisor de imagem e "nenhuma foto limpa" NÃO contam:
+    // aquele era o serviço fora do ar e este é "tenta outra foto" — o robô volta a procurar na próxima
+    // rodada, como o dono pediu, em vez de ficar 24 h sem imagem.
     const { count: failed } = await o.db
       .from("pipeline_runs")
       .select("id", { count: "exact", head: true })
       .eq("step", "photo")
       .eq("status", "error")
       .not("message", "ilike", "%revisor%")
+      .not("message", "ilike", "%nenhuma foto%")
       .like("message", `post ${p.id}:%`)
       .gte("created_at", new Date(Date.now() - 86_400_000).toISOString());
     if ((failed ?? 0) > 0) continue;
     const q = (p.photo_keyword || p.title || "").trim();
     try {
-      const candidates = o.pexelsKey
-        ? await searchPexels(o.pexelsKey, q)
-        : o.unsplashKey
-          ? await searchUnsplash(o.unsplashKey, q)
-          : [];
       const currentYear = o.currentYear ?? new Date().getFullYear();
       const refused: string[] = [];
       let photo: Photo | null = null;
-      // A primeira foto do banco quase nunca serve: passa pela peneira de texto/ano e,
-      // no robô, pela revisão de visão. Sem nenhuma limpa, o artigo fica sem capa (não pior).
-      for (const cand of candidates.slice(0, 8)) {
-        const issue = imageTextIssue(cand.alt, q, currentYear);
-        if (issue) {
-          refused.push(`${issue}: ${cand.alt.slice(0, 70)}`);
-          continue;
+      let examined = 0;
+      // A palavra do artigo quase nunca basta: passa pela peneira de texto/ano e, no robô, pela
+      // revisão de visão. Em vez de desistir na primeira busca, o robô troca de consulta (variações
+      // e temas neutros) e de foto até achar uma que passe — o dono pediu para não desistir cedo.
+      const queries = photoQueries(q, p.title || "");
+      for (const query of queries) {
+        if (photo || examined >= 120 || !o.hasTime()) break;
+        let candidates: Photo[] = [];
+        try {
+          candidates = o.pexelsKey
+            ? await searchPexels(o.pexelsKey, query)
+            : o.unsplashKey
+              ? await searchUnsplash(o.unsplashKey, query)
+              : [];
+        } catch {
+          continue; // banco fora do ar nesta consulta: tenta a próxima palavra
         }
-        if (o.checkPhoto) {
-          const check = await o.checkPhoto(cand.full);
-          if (!check.ok) {
-            refused.push(`${check.motivo ?? "texto na imagem"}: ${cand.alt.slice(0, 70)}`);
+        for (const cand of candidates.slice(0, 15)) {
+          if (examined >= 120) break;
+          examined++;
+          const issue =
+            imageTextIssue(cand.alt, query, currentYear) ||
+            (ALT_TEXTY.test(cand.alt) ? "relatório/gráfico no alt" : "");
+          if (issue) {
+            refused.push(`${issue}: ${cand.alt.slice(0, 60)}`);
             continue;
           }
+          if (o.checkPhoto) {
+            const check = await o.checkPhoto(cand.full);
+            if (!check.ok) {
+              refused.push(`${check.motivo ?? "texto na imagem"}: ${cand.alt.slice(0, 60)}`);
+              continue;
+            }
+          }
+          photo = cand;
+          break;
         }
-        photo = cand;
-        break;
       }
       if (!photo)
         throw new Error(
