@@ -85,6 +85,35 @@ export function ListCard({
   );
 }
 
+/** Linha horizontal das "Últimas publicações" (MVP): thumb 118px à esquerda,
+    texto à direita, sem cartão — selo, título 16px e meta 12.5px. */
+export function RowCard({ post }: { post: Post }) {
+  return (
+    <article className="group grid grid-cols-[118px_1fr] gap-4">
+      <Link
+        to="/post/$slug"
+        params={{ slug: post.slug }}
+        className="block aspect-[4/3] overflow-hidden rounded-[10px]"
+      >
+        <Cover post={post} size="sm" className="h-full w-full transition-transform duration-500 group-hover:scale-105" box="118px" />
+      </Link>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <NicheBadge post={post} />
+        </div>
+        <Link to="/post/$slug" params={{ slug: post.slug }}>
+          <h3 className="mt-1.5 text-base font-extrabold leading-snug group-hover:text-primary">
+            {post.title}
+          </h3>
+        </Link>
+        <div className="mt-1 text-xs text-muted-foreground">
+          <Meta post={post} />
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export function SideCard({ post }: { post: Post }) {
   return (
     <Link

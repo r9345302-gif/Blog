@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { chamadaEntrada, type EntradaHero } from "@/lib/hero-entradas";
 import { blogConfig } from "@/data/blog.config";
+import { withBase } from "@/lib/utils";
 
 /**
  * Head da home no formato editorial (MVP aprovado): hero dividido — texto à
@@ -8,16 +10,16 @@ import { blogConfig } from "@/data/blog.config";
  * (28px), H1 com no máximo 44px (menor que o "pauta." de 64px) e, na base,
  * "Comece por aqui" com os cartões de entrada.
  *
- * Foto (Pexels, licença livre): jantar em casa ao anoitecer, de Askar Abayev
- * (https://www.pexels.com/photo/5638815/). Sem texto legível na imagem.
+ * Imagem: a ilustração do hero da home do MVP — um casal em casa, à noite,
+ * organizando as contas à mesa (public/hero-home.webp, "Capa: ilustração
+ * editorial do Pauta"). Enquanto o arquivo ainda não estiver no repositório
+ * remoto (o push pelo conector só aceita texto — ver o commit), o <img> cai
+ * para a foto anterior do Pexels (Askar Abayev, mesa posta ao anoitecer)
+ * em vez de mostrar imagem quebrada; com o arquivo no ar, a ilustração
+ * aparece e o fallback nunca dispara.
  */
-const FOTO = {
-  id: 5638815,
-  autor: "Askar Abayev",
-};
-
-const fundo = (w: number) =>
-  `https://images.pexels.com/photos/${FOTO.id}/pexels-photo-${FOTO.id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
+const HERO_HOME = withBase("hero-home.webp");
+const PEXELS_FALLBACK = "https://images.pexels.com/photos/5638815/pexels-photo-5638815.jpeg?auto=compress&cs=tinysrgb&w=1600";
 
 export function HomeHero({
   pitch,
@@ -37,6 +39,13 @@ export function HomeHero({
   const [antes, depois] = pitch.includes("cada assunto")
     ? pitch.split("cada assunto")
     : [pitch, ""];
+  // Ilustração do MVP; se o arquivo ainda não estiver no repositório remoto,
+  // cai para a foto anterior do Pexels em vez de mostrar imagem quebrada.
+  const [fotoSrc, setFotoSrc] = useState(HERO_HOME);
+  const fotoAlt =
+    fotoSrc === HERO_HOME
+      ? "Ilustração de um casal em casa, à noite, organizando as contas à mesa"
+      : "Mesa posta em casa ao anoitecer — foto de Askar Abayev no Pexels";
 
   return (
     <section
@@ -84,12 +93,13 @@ export function HomeHero({
 
           <div className="relative overflow-hidden rounded-[18px]">
             <img
-              src={fundo(1600)}
-              srcSet={`${fundo(1200)} 1200w, ${fundo(1600)} 1600w, ${fundo(2000)} 2000w`}
-              sizes="(min-width: 768px) 45vw, 100vw"
-              alt={`Mesa posta em casa ao anoitecer — foto de ${FOTO.autor} no Pexels`}
-              width={1600}
-              height={1200}
+              src={fotoSrc}
+              onError={() => {
+                if (fotoSrc !== PEXELS_FALLBACK) setFotoSrc(PEXELS_FALLBACK);
+              }}
+              alt={fotoAlt}
+              width={1920}
+              height={1280}
               loading="eager"
               fetchPriority="high"
               decoding="async"
@@ -97,7 +107,7 @@ export function HomeHero({
             />
             <div className="absolute inset-0 bg-gradient-to-r from-ink/40 via-transparent to-transparent" />
             <p className="absolute bottom-3 left-4 text-[11px] text-ink-foreground/80">
-              Foto: {FOTO.autor} / Pexels
+              {fotoSrc === HERO_HOME ? "Capa: ilustração editorial do Pauta" : "Foto: Askar Abayev / Pexels"}
             </p>
           </div>
         </div>

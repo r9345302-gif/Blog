@@ -3,7 +3,9 @@
  * `behaviors` diz como se comportar, por nome de nicho (ou "*" para todos):
  *   ok | flaky (503 na 1ª tentativa de cada chamada) | err503 | quota (429) | kill (derruba a execução) |
  *   curto (texto abaixo do mínimo) | links (um link interno inventado e um válido) | dup1 (só repete ideias antigas) |
- *   perde (a reestruturação perde texto) | img429 | img400 | imgtext (recusa a imagem)
+ *   perde (a reestruturação perde texto) | img429 | img400 | imgtext (recusa a imagem) |
+ *   estrangeiro (1ª versão do artigo com caractere coreano, refeita limpa na 2ª) |
+ *   estrangeiro-sempre (toda versão com caractere coreano: vai para revisão)
  */
 const PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -73,6 +75,12 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
       const blocks = [{ type: "h2", text: "Seção um" }];
       for (let i = 0; i * 100 < target; i++) blocks.push({ type: "p", text: "palavra ".repeat(100).trim() });
       if (b === "links") blocks.push({ type: "p", text: `veja [ruim](/post/nao-existe) e ${goodSlug ? `[bom](/post/${goodSlug})` : "nada"}` });
+      if (b === "estrangeiro" || b === "estrangeiro-sempre") {
+        const k = niche + step;
+        const n = (tries.get(k) || 0) + 1;
+        tries.set(k, n);
+        if (b === "estrangeiro-sempre" || n === 1) blocks[0] = { type: "h2", text: "Por que o salário parece sumir em menos de set십 horas?" };
+      }
       obj = { title: `${niche} :: ${topic}`, excerpt: "resumo", blocks };
     } else if (step === "imgprompt") {
       obj = { prompt: "A wide cinematic illustration of a neon-lit city at night with original characters, vibrant colors, digital editorial style", alt: "Ilustração de uma cidade iluminada à noite" };

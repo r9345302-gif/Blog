@@ -287,15 +287,20 @@
   font-size: 12.5px;
 }
 
-/* Barra de progresso de leitura do artigo. */
+/* Barra de progresso de leitura do artigo: fixa no topo, acima até do menu
+   (z-index 60, o menu usa 30), sem interceptar cliques. Cor de fundo com
+   fallback hexadecimal caso a variável não resolva. */
 .reading-progress {
   position: fixed;
   top: 0;
   left: 0;
   height: 3.5px;
+  background: #d9480f;
   background: var(--color-primary);
-  z-index: 50;
+  z-index: 60;
   width: 0;
+  display: block;
+  pointer-events: none;
 }
 
 /* Página Sobre: exceção pedida pelo dono — título até 56px e texto maior. */

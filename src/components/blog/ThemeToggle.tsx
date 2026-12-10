@@ -1,31 +1,37 @@
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
+import { alternarTema, aplicarTemaSalvo } from "@/lib/tema";
 
 /**
  * Alternância claro/escuro. O tema inicial é aplicado por um script inline no <head>
- * (veja `__root.tsx`) para não piscar branco: aqui só lemos o estado já aplicado.
+ * (veja `__root.tsx`) para não piscar branco, e reaplicado depois da hidratação
+ * (veja `aplicarTemaSalvo` em `@/lib/tema.ts`): sem a reaplicação, o React
+ * removia a classe .dark do <html> ao hidratar e o tema voltava ao claro no reload.
  *
- * Sem JavaScript, o site fica no tema do sistema (o CSS respeita prefers-color-scheme
- * pelo padrão do navegador porque o <html> não ganha a classe .dark).
+ * Todas as instâncias do botão (desktop, menu mobile) se mantêm sincronizadas
+ * pelo evento "tema-mudou".
  */
-const CHAVE = "tema";
-
 export function ThemeToggle({ className = "" }: { className?: string }) {
   const [escuro, setEscuro] = useState(false);
 
   useEffect(() => {
-    setEscuro(document.documentElement.classList.contains("dark"));
+    setEscuro(aplicarTemaSalvo());
+    function onMudou(e: Event) {
+      setEscuro((e as CustomEvent<boolean>).detail);
+    }
+    function onStorage(e: StorageEvent) {
+      if (e.key === "tema") setEscuro(aplicarTemaSalvo());
+    }
+    window.addEventListener("tema-mudou", onMudou);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("tema-mudou", onMudou);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   function alternar() {
-    const novo = !document.documentElement.classList.contains("dark");
-    document.documentElement.classList.toggle("dark", novo);
-    try {
-      localStorage.setItem(CHAVE, novo ? "escuro" : "claro");
-    } catch {
-      /* modo privado */
-    }
-    setEscuro(novo);
+    setEscuro(alternarTema());
   }
 
   return (

@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
 import { nicheCountsQuery, nichesQuery, postsQuery, settingsQuery } from "@/lib/api";
 import { gruposDeAssuntos } from "@/lib/taxonomy";
-import { FeaturedTile, ListCard, SectionTitle } from "@/components/blog/PostCards";
+import { FeaturedTile, ListCard, RowCard } from "@/components/blog/PostCards";
 import { HomeHero } from "@/components/blog/HomeHero";
 import { entradasDoHero } from "@/lib/hero-entradas";
 import { EmailSignup } from "@/components/blog/EmailSignup";
@@ -71,12 +72,13 @@ function Home() {
         entradas={entradasDoHero(grupos)}
       />
 
-      {/* Faixa de posicionamento + inscrição (sem pop-up, logo abaixo do hero). */}
-      <section aria-labelledby="pitch-home" className="border-b bg-secondary/60">
-        <div className="site-gutter mx-auto grid max-w-6xl gap-6 py-8 md:grid-cols-[1fr_360px] md:items-center">
+      {/* Faixa de e-mail do MVP: laranja claro, frase em serifada à esquerda,
+          inscrição à direita — sem repetir o pitch do hero. */}
+      <section aria-labelledby="pitch-home" className="bg-[#FDEEE6] dark:bg-[#2E2318]">
+        <div className="site-gutter mx-auto grid max-w-6xl gap-7 py-[30px] md:grid-cols-[1.2fr_0.8fr] md:items-center">
           <div>
-            <h2 id="pitch-home" className="max-w-2xl font-serif text-xl leading-[1.5] md:text-[1.25rem]">
-              {blogConfig.pitchLongo}
+            <h2 id="pitch-home" className="max-w-2xl font-serif text-xl leading-snug md:text-[1.25rem]">
+              {blogConfig.faixaEmail}
             </h2>
             <Link
               to="/sobre"
@@ -129,18 +131,43 @@ function EmptyHome() {
 }
 
 /**
- * Hero editorial adaptável: com 1 artigo ele ocupa a largura toda; com 2, duas colunas
- * de mesma altura; com 3+, um grande à esquerda e dois empilhados à direita. Nunca sobra
- * buraco branco embaixo do cartão menor.
+ * Título de seção no estilo do MVP: Archivo 900, última palavra em itálico
+ * Newsreader laranja, com link opcional à direita.
  */
+function HomeSectionTitle({ title, link }: { title: string; link?: ReactNode }) {
+  const palavras = title.split(" ");
+  const ultima = palavras.pop();
+  return (
+    <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
+      <h2 className="text-[clamp(1.5rem,3vw,2rem)] font-black tracking-tight">
+        {palavras.join(" ")}{" "}
+        <em className="font-serif italic text-primary">{ultima}</em>
+      </h2>
+      {link}
+    </div>
+  );
+}
 function Featured({ posts }: { posts: Post[] }) {
   const [a, b, c] = posts;
 
   if (!a) return null;
 
+  // Título no estilo do MVP ("Em destaque") + link "Ver todos →".
+  const titulo = (
+    <HomeSectionTitle
+      title="Em destaque"
+      link={
+        <Link to="/arquivo" className="text-sm font-bold text-primary hover:underline">
+          Ver todos →
+        </Link>
+      }
+    />
+  );
+
   if (!b) {
     return (
-      <section aria-label="Destaque" className="mt-6">
+      <section aria-label="Em destaque" className="mt-6">
+        {titulo}
         <div className="h-[340px] md:h-[480px]">
           <FeaturedTile post={a} large />
         </div>
@@ -150,42 +177,62 @@ function Featured({ posts }: { posts: Post[] }) {
 
   if (!c) {
     return (
-      <section aria-label="Destaques" className="mt-6 grid gap-4 md:h-[420px] md:grid-cols-2">
-        <FeaturedTile post={a} large />
-        <FeaturedTile post={b} />
+      <section aria-label="Em destaque" className="mt-6">
+        {titulo}
+        <div className="grid gap-4 md:h-[420px] md:grid-cols-[1.5fr_1fr]">
+          <FeaturedTile post={a} large />
+          <FeaturedTile post={b} />
+        </div>
       </section>
     );
   }
 
+  // Grade do MVP: 1.5fr/1fr, um grande à esquerda e dois empilhados à direita.
   return (
-    <section
-      aria-label="Destaques"
-      className="mt-6 grid gap-4 md:h-[480px] md:grid-cols-2 md:grid-rows-2"
-    >
-      <div className="md:row-span-2">
-        <FeaturedTile post={a} large />
+    <section aria-label="Em destaque" className="mt-6">
+      {titulo}
+      <div className="grid gap-4 md:h-[480px] md:grid-cols-[1.5fr_1fr] md:grid-rows-2">
+        <div className="md:row-span-2">
+          <FeaturedTile post={a} large />
+        </div>
+        <FeaturedTile post={b} />
+        <FeaturedTile post={c} />
       </div>
-      <FeaturedTile post={b} />
-      <FeaturedTile post={c} />
     </section>
   );
 }
 
 function Latest({ posts }: { posts: Post[] }) {
+  // MVP: 4 linhas horizontais e botão "Carregar mais artigos" para o restante.
+  const [mostrarTudo, setMostrarTudo] = useState(false);
+  const visiveis = mostrarTudo ? posts : posts.slice(0, 4);
+
   return (
     <section className="mt-14">
-      <SectionTitle>Últimas publicações</SectionTitle>
-      <div className="grid gap-5 md:grid-cols-2 md:gap-x-8">
-        {posts.map((p) => (
-          <ListCard key={p.id} post={p} box="(min-width: 1152px) 520px, (min-width: 768px) 45vw, 100vw" />
+      <HomeSectionTitle
+        title="Últimas publicações"
+        link={
+          <Link to="/arquivo" className="text-sm font-bold text-primary hover:underline">
+            Arquivo completo →
+          </Link>
+        }
+      />
+      <div className="grid gap-x-11 gap-y-1.5 md:grid-cols-2">
+        {visiveis.map((p) => (
+          <RowCard key={p.id} post={p} />
         ))}
       </div>
-      <Link
-        to="/arquivo"
-        className="mt-8 inline-block text-xs font-bold uppercase tracking-wider text-primary hover:underline"
-      >
-        Ver todos os artigos →
-      </Link>
+      {!mostrarTudo && posts.length > 4 && (
+        <div className="mt-8 text-center">
+          <button
+            type="button"
+            onClick={() => setMostrarTudo(true)}
+            className="rounded-full border border-border bg-card px-5 py-2.5 text-sm font-bold shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+          >
+            Carregar mais artigos
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -213,7 +260,10 @@ function NicheRows({
           .filter((p) => doGrupo.some((a) => a.id === p.niche_id))
           .map((p) => Date.parse(p.published_at ?? "") || 0),
       );
-      return { grupo: g, recentes, ultima };
+      // Assunto mais representativo do grupo (maior contagem) — o link do título,
+      // como "Morar sozinho →" no "Direto da Casa" do MVP.
+      const topo = [...doGrupo].sort((x, y) => y.total - x.total)[0];
+      return { grupo: g, recentes, ultima, topo };
     })
     .filter((b) => b.recentes.length > 0)
     .sort((x, y) => y.ultima - x.ultima)
@@ -221,9 +271,22 @@ function NicheRows({
 
   return (
     <>
-      {blocos.map(({ grupo, recentes }) => (
+      {blocos.map(({ grupo, recentes, topo }) => (
         <section key={grupo.slug} className="mt-16">
-          <SectionTitle>{grupo.nome}</SectionTitle>
+          <HomeSectionTitle
+            title={`Direto da ${grupo.nome}`}
+            link={
+              topo ? (
+                <Link
+                  to="/nicho/$slug"
+                  params={{ slug: topo.slug }}
+                  className="text-sm font-bold text-primary hover:underline"
+                >
+                  {topo.nomeCurto} →
+                </Link>
+              ) : undefined
+            }
+          />
           <div className="grid gap-[18px] md:grid-cols-3">
             {recentes.slice(0, 3).map((p) => (
               <div key={p.id} className="[&_article]:grid-cols-1">
@@ -243,17 +306,25 @@ function NicheRows({
 /** Índice completo dos assuntos, agrupado e com contagem — inclusive os que ainda não têm artigo. */
 function AllSubjects({ grupos }: { grupos: ReturnType<typeof gruposDeAssuntos> }) {
   return (
-    <section aria-labelledby="all-subjects-title" className="mt-16 border-t border-border pt-8">
-      <h2
-        id="all-subjects-title"
-        className="text-xs font-bold uppercase tracking-widest text-muted-foreground"
-      >
-        Todos os assuntos
-      </h2>
-      <div className="mt-4 grid gap-8 md:grid-cols-3">
+    <section
+      aria-labelledby="all-subjects-title"
+      className="mt-14 border-t-2 border-ink pt-[26px]"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2
+          id="all-subjects-title"
+          className="text-[clamp(1.5rem,3vw,2rem)] font-black tracking-tight"
+        >
+          Todos os <em className="font-serif italic text-primary">assuntos</em>
+        </h2>
+        <Link to="/assuntos" className="text-sm font-bold text-primary hover:underline">
+          Página de assuntos →
+        </Link>
+      </div>
+      <div className="mt-4 grid gap-[34px] md:grid-cols-3">
         {grupos.map((g) => (
           <div key={g.slug}>
-            <h3 className="text-[11px] font-bold uppercase tracking-widest text-primary">
+            <h3 className="text-xs font-bold uppercase tracking-widest text-primary">
               {g.nome}
             </h3>
             <ul className="mt-2">
@@ -262,7 +333,7 @@ function AllSubjects({ grupos }: { grupos: ReturnType<typeof gruposDeAssuntos> }
                   <Link
                     to="/nicho/$slug"
                     params={{ slug: a.slug }}
-                    className="group flex items-baseline justify-between gap-3 border-b border-border/60 py-2 text-sm font-semibold hover:text-primary"
+                    className="group flex items-baseline justify-between gap-3 border-b border-border/60 py-2 text-[15px] font-bold hover:text-primary"
                   >
                     <span>
                       {a.nomeCurto}
@@ -285,12 +356,6 @@ function AllSubjects({ grupos }: { grupos: ReturnType<typeof gruposDeAssuntos> }
           </div>
         ))}
       </div>
-      <Link
-        to="/assuntos"
-        className="mt-6 inline-block text-xs font-bold uppercase tracking-wider text-primary hover:underline"
-      >
-        Ver a página de assuntos →
-      </Link>
     </section>
   );
 }

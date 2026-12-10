@@ -16,9 +16,13 @@ export const blogConfig = {
   /** Frase curta que aparece no H1 da home (e no rodapé). */
   pitch: "Dinheiro, casa e mente — cada assunto no seu lugar",
 
-  /** Uma frase de posicionamento (faixa logo abaixo do hero). */
+  /** Uma frase de posicionamento (subtítulo do hero). */
   pitchLongo:
     "Finanças pessoais sem jargão: aluguel, dívida, família e cabeça tratados como partes do mesmo problema — o seu.",
+
+  /** Frase da faixa de e-mail logo abaixo do hero (texto do MVP). */
+  faixaEmail:
+    "Artigos novos toda semana, escritos para a sua vida real — não para um manual genérico.",
 
   /** Selo discreto "em breve" em assuntos que ainda não têm artigo. Desligue se preferir. */
   mostrarSeloEmBreve: true,

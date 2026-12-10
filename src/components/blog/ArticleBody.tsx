@@ -260,22 +260,60 @@ function SumarioMobile({ itens }: { itens: ItemSumario[] }) {
   );
 }
 
-/** Barra de progresso de leitura (3,5px, topo fixo, só na página do artigo). */
+/** Barra de progresso de leitura (3,5px, topo fixo, só na página do artigo).
+ *
+ * Por que ela sumia no site publicado, mesmo estando montada e com o CSS certo?
+ * A versão anterior só ouvia o scroll do window e só calculava com
+ * documentElement.scrollTop, sem reagir a resize/carregamento de imagens
+ * (que mudam a altura da página) e sem nenhum outro gatilho de atualização.
+ * Na prática, a largura ficava presa em 0% — barra invisível.
+ * Agora: usa window.scrollY (com fallback para scrollTop), atualiza via
+ * requestAnimationFrame em scroll (window e document), resize e load, e
+ * recalcula 0,5s e 2s depois da montagem, quando imagens/fontes terminam
+ * de carregar e a altura final da página se estabiliza. */
 export function BarraProgressoLeitura() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    function onScroll() {
+    let raf = 0;
+    function atualizar() {
       const el = ref.current;
       if (!el) return;
-      const doc = document.documentElement;
-      const total = doc.scrollHeight - doc.clientHeight;
-      el.style.width = total > 0 ? `${Math.min(100, (doc.scrollTop / total) * 100)}%` : "0%";
+      const total = document.documentElement.scrollHeight - window.innerHeight;
+      const rolado =
+        window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+      const pct = total > 0 ? Math.min(100, Math.max(0, (rolado / total) * 100)) : 0;
+      el.style.width = `${pct}%`;
     }
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    function agendar() {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(atualizar);
+    }
+    atualizar();
+    window.addEventListener("scroll", agendar, { passive: true });
+    document.addEventListener("scroll", agendar, { passive: true });
+    window.addEventListener("resize", agendar);
+    window.addEventListener("load", agendar);
+    const t1 = window.setTimeout(atualizar, 500);
+    const t2 = window.setTimeout(atualizar, 2000);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener("scroll", agendar);
+      document.removeEventListener("scroll", agendar);
+      window.removeEventListener("resize", agendar);
+      window.removeEventListener("load", agendar);
+    };
   }, []);
-  return <div ref={ref} className="reading-progress" aria-hidden />;
+  return (
+    <div
+      ref={ref}
+      id="barra-progresso-leitura"
+      data-testid="barra-progresso-leitura"
+      className="reading-progress"
+      aria-hidden
+    />
+  );
 }
 
 /** Sumário lateral (desktop): fica no contêiner sticky da coluna direita, com

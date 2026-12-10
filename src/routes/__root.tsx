@@ -18,6 +18,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteFooter, SiteHeader } from "@/components/blog/SiteChrome";
 import { Toaster } from "@/components/ui/sonner";
 import { nichesQuery, settingsQuery } from "@/lib/api";
+import { aplicarTemaSalvo } from "@/lib/tema";
 import { withBase } from "@/lib/utils";
 import { loadSite } from "@/lib/seo";
 
@@ -117,7 +118,11 @@ const rootLinks = [
 
 // Aplica o tema escolhido antes da primeira pintura (evita o flash branco em quem usa o
 // escuro). Sem preferência salva, segue o sistema. Fica inline porque precisa rodar antes do CSS pintar.
-const themeScript = `try{var t=localStorage.getItem('tema');if(t==='escuro'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`;
+// Usa classList.toggle com booleano (não só add): se a escolha salva for "claro", garante
+// que .dark não fique — e usa a mesma chave/valores de src/lib/tema.ts ("tema"/"escuro"/"claro").
+// Atenção: o React pode remover essa classe na hidratação (o <html> renderizado não tem
+// className), por isso o tema salvo é reaplicado em RootComponent depois da hidratação.
+const themeScript = `try{var t=localStorage.getItem('tema');document.documentElement.classList.toggle('dark',t==='escuro'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))}catch(e){}`;
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context: { queryClient } }) => {
@@ -154,7 +159,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR">
+    // suppressHydrationWarning: o script inline do tema pode ter colocado .dark no <html>
+    // antes da hidratação; sem isso o React remove a classe ao reconciliar o <html>.
+    <html lang="pt-BR" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -169,6 +176,18 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const isAdmin = useRouterState({ select: (s) => s.location.pathname.startsWith("/admin") });
+
+  // Reaplica o tema salvo depois da hidratação: sem isso, o React remove a classe
+  // .dark que o script inline colocou no <html> e o tema escuro voltava ao claro
+  // em todo reload (a escolha estava salva em localStorage, mas era descartada).
+  useEffect(() => {
+    aplicarTemaSalvo();
+    function onStorage(e: StorageEvent) {
+      if (e.key === "tema") aplicarTemaSalvo();
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  blocksToMarkdown, callGemini, depthIssues, imageTextIssue, isFlatMarkdown, mixedTitle, nextRun, normalizeFacts, QuotaError, reformatFlatContent, runNiche, slugify, titleYear, TransientError, validTimeZone,
+  blocksToMarkdown, callGemini, depthIssues, foreignChars, foreignWords, imageTextIssue, isFlatMarkdown, mixedTitle, nextRun, normalizeFacts, QuotaError, reformatFlatContent, runNiche, slugify, titleYear, TransientError, validTimeZone,
 } from "../../src/lib/pipeline-core.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
@@ -241,6 +241,38 @@ test("links internos: o inventado é removido (fica só o texto) e o válido con
     assert.ok(!primeiro.content.includes("/post/nao-existe") && !segundo.content.includes("/post/nao-existe"));
     assert.ok(segundo.content.includes(`](/post/${primeiro.slug})`));
     assert.ok(segundo.content.includes("veja ruim e "), "o texto do link inventado ficou");
+  });
+});
+
+test("idioma: caracteres de outro alfabeto são detectados; português com acentos, números e R$ passa limpo", () => {
+  // O erro real que chegou a publicar: "set십" no lugar de "sete".
+  assert.deepEqual(foreignChars("Por que o salário parece sumir em menos de set십 horas?"), ["십"]);
+  assert.deepEqual(foreignWords("Por que o salário parece sumir em menos de set십 horas?"), ["set십"]);
+  assert.deepEqual(foreignChars("Привет"), ["П", "р", "и", "в", "е", "т"], "cirílico");
+  assert.deepEqual(foreignChars("こんにちは"), ["こ", "ん", "に", "ち", "は"], "japonês");
+  assert.deepEqual(foreignChars("ｓｅｔｅ"), ["ｓ", "ｅ", "ｔ"], "largura total (letra disfarçada)");
+  assert.deepEqual(foreignChars("São Paulo — R$ 65,78 (19,1%) em 2026. Orçamento, aluguel e dívidas."), []);
+  assert.deepEqual(foreignChars(""), []);
+  // Limite conhecido: trocar letra por dígito ("s3te") não é detectável por regex sem
+  // barrar termos legítimos ("2026", "R$ 1.299", "4K") — isso fica só no prompt, proibido.
+  assert.deepEqual(foreignChars("s3te"), []);
+});
+
+test("idioma: artigo com caractere de outro idioma é refeito e publica limpo", async () => {
+  await inWorld({ gem: { "*": "estrangeiro" } }, async ({ st, ctx }) => {
+    assert.equal((await runNiche(ctx)).status, "published");
+    const post = st.db.posts[0];
+    assert.ok(!post.content.includes("십") && !post.title.includes("십"), "nenhum caractere coreano no ar");
+    assert.ok(st.db.pipeline_runs.some((x: any) => /outro idioma na 1ª versão, refeito/.test(x.message)), "a retentativa fica registrada");
+  });
+});
+
+test("idioma: se o modelo insistir no caractere estrangeiro, o artigo espera revisão e não publica com o erro", async () => {
+  await inWorld({ gem: { "*": "estrangeiro-sempre" } }, async ({ st, ctx }) => {
+    assert.equal((await runNiche(ctx)).status, "pending");
+    assert.equal(st.db.posts[0].status, "pending");
+    assert.ok(st.db.posts[0].content.includes("십"), "o texto fica salvo para revisão humana, não some");
+    assert.ok(st.db.pipeline_runs.some((x: any) => /caracteres de outro idioma/.test(x.message)), "o motivo fica registrado");
   });
 });
 
