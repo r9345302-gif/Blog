@@ -50,13 +50,25 @@ interface SeoInput {
 
 const isUrl = (u: string) => /^https?:\/\//i.test(u);
 
+/**
+ * Caminho como o servidor entrega de verdade: páginas terminam em "/" (o Pages publica
+ * cada rota como pasta). Arquivo (feed, imagem, txt) mantém o nome. Sem isso o canonical
+ * apontava para /post/x e a URL servida era /post/x/ — dois endereços para o mesmo texto.
+ */
+export function pathPublico(path: string): string {
+  const p = path.startsWith("/") ? path : `/${path}`;
+  if (p === "/") return "/";
+  if (/\.[a-z0-9]{2,8}$/i.test(p)) return p;
+  return p.endsWith("/") ? p : `${p}/`;
+}
+
 /** Título, descrição, canonical e Open Graph/Twitter de uma página, usando o nome e o idioma configurados no admin. */
 export function seoHead(i: SeoInput): { meta: MetaTag[]; links: { rel: string; href: string; type?: string; title?: string }[] } {
   const site = i.site;
   const name = site?.name ?? "";
   const title = buildTitle(i.title, name, i.bareTitle);
   const description = clampText(i.description, DESCRIPTION_MAX);
-  const url = site?.origin ? `${site.origin}${i.path}` : "";
+  const url = site?.origin ? `${site.origin}${pathPublico(i.path)}` : "";
   const imageRaw = i.image || site?.ogImage || "";
   const image = isUrl(imageRaw) ? imageRaw : "";
   const meta: MetaTag[] = [

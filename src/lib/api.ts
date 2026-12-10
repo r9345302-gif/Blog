@@ -135,20 +135,89 @@ export async function fetchComments(postId: string): Promise<Comment[]> {
   return data as Comment[];
 }
 
-export interface RatingSummary {
-  avg_relevance: number | null;
-  total: number;
-  adorei: number;
-  util: number;
-  neutro: number;
-  fraco: number;
+/**
+ * Quantos artigos publicados cada assunto tem. Serve para o contador das páginas de
+ * assunto, o "em breve" e a grade "Todos os assuntos" da home.
+ *
+ * É uma contagem exata por assunto (cabeçalho `head: true`, sem baixar linhas): oito ou
+ * vinte consultas leves, paralelas, com cache de 5 minutos pelo React Query.
+ */
+export async function fetchNicheCounts(niches: { id: string }[]): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  if (!supabase) {
+    const { samplePosts } = await loadSample();
+    for (const n of niches) out[n.id] = samplePosts.filter((p) => p.niche_id === n.id).length;
+    return out;
+  }
+  await Promise.all(
+    niches.map(async (n) => {
+      const { count, error } = await supabase!
+        .from("posts")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "published")
+        .eq("niche_id", n.id);
+      out[n.id] = error ? 0 : (count ?? 0);
+    }),
+  );
+  return out;
 }
 
-export async function fetchRatingSummary(postId: string): Promise<RatingSummary | null> {
-  if (!supabase) return null;
-  const { data } = await supabase.rpc("post_rating_summary", { _post_id: postId });
-  return (data?.[0] as RatingSummary) ?? null;
+export const nicheCountsQuery = (niches: { id: string }[]) =>
+  queryOptions({ queryKey: ["niche-counts", niches.map((n) => n.id).join(",")], queryFn: () => fetchNicheCounts(niches), staleTime: 5 * 60_000 });
+
+/** Tag com o total do site inteiro (não só de um assunto) — é o número que a página da tag mostra. */
+export interface TagCount {
+  slug: string;
+  name: string;
+  total: number;
+  /** Slugs dos assuntos em que a tag aparece. */
+  assuntos: string[];
 }
+
+/**
+ * Conta quantas vezes cada tag aparece nos artigos publicados, somando o site todo.
+ * Uma passada paginada; o resultado é cacheado por 5 minutos.
+ */
+export async function fetchTagCounts(): Promise<TagCount[]> {
+  const acc = new Map<string, TagCount>();
+  const add = (slug: string, name: string, assunto: string) => {
+    const row = acc.get(slug) ?? { slug, name, total: 0, assuntos: [] };
+    row.total += 1;
+    if (assunto && !row.assuntos.includes(assunto)) row.assuntos.push(assunto);
+    acc.set(slug, row);
+  };
+
+  if (!supabase) {
+    const { samplePosts } = await loadSample();
+    for (const p of samplePosts) for (const t of p.tags ?? []) add(t.slug, t.name, p.niche?.slug ?? "");
+    return [...acc.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "pt-BR"));
+  }
+
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase!
+      .from("posts")
+      .select("niche:niches(slug),post_tags(tags(slug,name))")
+      .eq("status", "published")
+      .order("published_at", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) return onReadError<TagCount[]>("tags do site", error.message, []);
+    const rows = (data ?? []) as unknown as {
+      niche?: { slug: string } | null;
+      post_tags?: { tags: { slug: string; name: string } | null }[] | null;
+    }[];
+    for (const row of rows) {
+      for (const pt of row.post_tags ?? []) {
+        if (pt.tags) add(pt.tags.slug, pt.tags.name, row.niche?.slug ?? "");
+      }
+    }
+    if (rows.length < pageSize) break;
+  }
+  return [...acc.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "pt-BR"));
+}
+
+export const tagCountsQuery = () =>
+  queryOptions({ queryKey: ["tag-counts"], queryFn: fetchTagCounts, staleTime: 5 * 60_000 });
 
 export const settingsQuery = () => queryOptions({ queryKey: ["settings"], queryFn: fetchSettings, staleTime: 60_000 });
 export const nichesQuery = () => queryOptions({ queryKey: ["niches"], queryFn: fetchNiches, staleTime: 60_000 });
@@ -209,10 +278,25 @@ export const postNavigationQuery = (current: NavigationKey) =>
   });
 
 export const tagQuery = (slug: string) => queryOptions({ queryKey: ["tag", slug], queryFn: () => fetchTag(slug) });
+
+/** Total exato de artigos publicados com a tag (o contador da página não pode parar em 12). */
+export async function fetchTagTotal(slug: string): Promise<number> {
+  if (!supabase) {
+    const { samplePosts } = await loadSample();
+    return samplePosts.filter((p) => p.tags?.some((t) => t.slug === slug)).length;
+  }
+  const { count, error } = await supabase
+    .from("posts")
+    .select("id,post_tags!inner(tags!inner(slug))", { count: "exact", head: true })
+    .eq("status", "published")
+    .eq("post_tags.tags.slug", slug);
+  return error ? 0 : (count ?? 0);
+}
+
+export const tagTotalQuery = (slug: string) =>
+  queryOptions({ queryKey: ["tag-total", slug], queryFn: () => fetchTagTotal(slug), staleTime: 5 * 60_000 });
 export const commentsQuery = (postId: string) =>
   queryOptions({ queryKey: ["comments", postId], queryFn: () => fetchComments(postId) });
-export const ratingQuery = (postId: string) =>
-  queryOptions({ queryKey: ["rating", postId], queryFn: () => fetchRatingSummary(postId) });
 
 export function sessionId(): string {
   if (typeof window === "undefined") return "";

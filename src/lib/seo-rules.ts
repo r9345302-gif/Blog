@@ -9,14 +9,19 @@ export const DESCRIPTION_MAX = 155;
 export const THIN_TAG_MIN = 3;
 export const ARTICLE_ROBOTS = "index,follow,max-image-preview:large";
 
-/** Corta o texto no limite de palavra e acrescenta "…" só quando cortou. Textos curtos voltam iguais. */
+/** Corta o texto no limite, terminando em frase completa. Nunca acrescenta reticências.
+ *  1) tenta o fim de frase (". ", "! ", "? ") depois da metade do limite;
+ *  2) senão, corta na última palavra inteira antes do limite.
+ */
 export function clampText(text: string, max: number): string {
   const t = (text ?? "").replace(/\s+/g, " ").trim();
   if ([...t].length <= max) return t;
-  const chars = [...t].slice(0, max - 1).join("");
+  const chars = [...t].slice(0, max).join("");
+  const fimFrase = Math.max(chars.lastIndexOf(". "), chars.lastIndexOf("! "), chars.lastIndexOf("? "));
+  if (fimFrase > max * 0.5) return chars.slice(0, fimFrase + 1).trim();
   const space = chars.lastIndexOf(" ");
-  const cut = (space > max * 0.4 ? chars.slice(0, space) : chars).replace(/[\s.,;:!?—–-]+$/u, "");
-  return `${cut}…`;
+  const cut = space > max * 0.4 ? chars.slice(0, space) : chars;
+  return cut.replace(/[\s.,;:!?—–-]+$/u, "");
 }
 
 /** Título da aba: "Título — Site" quando cabe em 60; senão só o título (cortado se preciso). */

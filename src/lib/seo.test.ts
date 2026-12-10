@@ -9,12 +9,17 @@ const site: SiteMeta = { name: "Blog", tagline: "", about: "", origin: "https://
 
 describe("clampText", () => {
   it("texto curto volta igual", () => expect(clampText("Olá mundo", 20)).toBe("Olá mundo"));
-  it("texto longo corta em palavra e põe …", () => {
+  it("texto longo corta em palavra inteira, sem reticências", () => {
     const r = clampText("um dois três quatro cinco seis sete", 20);
-    expect(r).toBe("um dois três…");
+    expect(r).toBe("um dois três quatro");
     expect([...r].length).toBeLessThanOrEqual(20);
+    expect(r).not.toContain("…");
   });
-  it("sem espaço corta no limite", () => expect(clampText("a".repeat(30), 10)).toBe("a".repeat(9) + "…"));
+  it("prefere terminar em frase completa", () => {
+    const r = clampText("Primeira frase do texto. Segunda frase que já não cabe no limite.", 45);
+    expect(r).toBe("Primeira frase do texto.");
+  });
+  it("sem espaço corta no limite", () => expect(clampText("a".repeat(30), 10)).toBe("a".repeat(10)));
   it("conta acentos como um caractere", () => expect(clampText("ação ação ação", 14)).toBe("ação ação ação"));
 });
 
@@ -44,6 +49,21 @@ describe("seoHead", () => {
     const { meta } = seoHead({ ...base, description: "palavra ".repeat(40) });
     const d = meta.find((x) => "name" in x && x.name === "description") as { content: string };
     expect([...d.content].length).toBeLessThanOrEqual(155);
+  });
+});
+
+describe("canonical", () => {
+  it("página termina com barra, como o servidor entrega", () => {
+    const links = seoHead({ site, title: "Post", description: "Desc", path: "/post/a" }).links;
+    expect(links.find((l) => l.rel === "canonical")?.href).toBe("https://x.github.io/Blog/post/a/");
+  });
+  it("não duplica a barra quando o caminho já vem com uma", () => {
+    const links = seoHead({ site, title: "Post", description: "Desc", path: "/post/a/" }).links;
+    expect(links.find((l) => l.rel === "canonical")?.href).toBe("https://x.github.io/Blog/post/a/");
+  });
+  it("home continua na raiz", () => {
+    const links = seoHead({ site, title: "Início", description: "Desc", path: "/", bareTitle: true }).links;
+    expect(links.find((l) => l.rel === "canonical")?.href).toBe("https://x.github.io/Blog/");
   });
 });
 
