@@ -72,8 +72,12 @@ else if (sitePath && !base.toLowerCase().endsWith(sitePath.toLowerCase())) {
 const urls = [
   { loc: "/", pri: "1.0", mod: latest.get("*") },
   { loc: "/arquivo", pri: "0.6" },
+  { loc: "/assuntos", pri: "0.6" },
   { loc: "/sobre", pri: "0.3" },
-  ...niches.map((n) => ({ loc: `/nicho/${n.slug}`, pri: "0.8", mod: latest.get(n.id) })),
+  // Assunto sem nenhum artigo publicado fica fora: a página existe, mas é noindex até estrear.
+  ...niches
+    .filter((n) => posts.some((p) => p.niche_id === n.id))
+    .map((n) => ({ loc: `/nicho/${n.slug}`, pri: "0.8", mod: latest.get(n.id) })),
   ...posts.map((p) => ({ loc: `/post/${p.slug}`, pri: "0.7", mod: p.updated_at })),
   ...tags.map((t) => ({ loc: `/tag/${t.slug}`, pri: "0.4" })),
   ...authors.map((slug) => ({ loc: `/autor/${slug}`, pri: "0.4" })),
@@ -83,7 +87,7 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>
 ${urls.map((u) => `  <url><loc>${base}${u.loc}</loc>${"mod" in u && u.mod ? `<lastmod>${u.mod}</lastmod>` : ""}<priority>${u.pri}</priority></url>`).join("\n")}
 </urlset>`;
 writeFileSync(join(out, "sitemap.xml"), xml);
-writeFileSync(join(out, "robots.txt"), `${sitePath ? "# Site em subpasta: buscadores só leem robots.txt na raiz do domínio; envie o sitemap pelo Search Console.\n" : ""}User-agent: *\nAllow: /\nDisallow: /admin\n${base ? `Sitemap: ${base}/sitemap.xml\n` : ""}`);
+writeFileSync(join(out, "robots.txt"), `${sitePath ? "# Site em subpasta: buscadores só leem robots.txt na raiz do domínio; envie o sitemap pelo Search Console.\n" : ""}User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /busca\n${base ? `Sitemap: ${base}/sitemap.xml\n` : ""}`);
 console.log(`sitemap: ${urls.length} URLs em ${out}`);
 
 // Feeds: RSS (feed.xml, com cópia em rss.xml) e Atom (atom.xml). Só artigos publicados e com endereço montado.
