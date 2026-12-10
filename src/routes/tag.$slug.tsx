@@ -40,7 +40,7 @@ function TagPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
       <p className="text-xs font-bold uppercase tracking-widest text-primary">Tema</p>
-      <h1 className="mt-2 text-4xl font-black tracking-tight md:text-5xl">{tag?.name}</h1>
+      <h1 className="mt-2 text-[clamp(1.65rem,3.3vw,2.35rem)] font-black tracking-tight">{tag?.name}</h1>
       <p className="mt-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
         {total} {total === 1 ? "artigo" : "artigos"} com este tema
       </p>

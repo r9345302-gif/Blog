@@ -12,10 +12,28 @@ import type { Post } from "@/lib/types";
  */
 export function PostHero({ post }: { post: Post }) {
   return (
-    <section
-      aria-labelledby="post-hero"
-      className="relative isolate w-full overflow-hidden bg-ink text-ink-foreground"
-    >
+    <div className="site-gutter mx-auto max-w-6xl pt-5">
+      <nav aria-label="Você está aqui" className="mb-3 text-[13px] text-muted-foreground">
+        <Link to="/" className="hover:text-primary">
+          Início
+        </Link>
+        {post.niche && (
+          <>
+            {" / "}
+            <Link
+              to="/nicho/$slug"
+              params={{ slug: post.niche.slug }}
+              className="hover:text-primary"
+            >
+              {post.niche.name}
+            </Link>
+          </>
+        )}
+      </nav>
+      <section
+        aria-labelledby="post-hero"
+        className="relative isolate min-h-[400px] w-full overflow-hidden rounded-[18px] bg-ink text-ink-foreground"
+      >
       {post.cover_url && (
         <img
           src={post.cover_url}
@@ -37,29 +55,30 @@ export function PostHero({ post }: { post: Post }) {
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/80 to-ink/25" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/90 via-ink/25 to-ink/10" />
 
-      <div className="mx-auto flex max-w-6xl flex-col justify-end px-4 pb-7 pt-6 min-h-[45vh] md:min-h-0 md:h-[min(60vh,560px)] md:pb-9 md:pt-8">
+      <div className="flex min-h-[400px] max-w-[820px] flex-col justify-end p-[34px]">
         {post.niche && (
           <Link
             to="/nicho/$slug"
             params={{ slug: post.niche.slug }}
-            className="w-fit text-[11px] font-bold uppercase tracking-[0.22em] text-primary-bright hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="w-fit rounded-full bg-ink/60 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-bright hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
             {post.niche.name}
           </Link>
         )}
         <h1
           id="post-hero"
-          className={`${post.niche ? "mt-3" : ""} max-w-4xl text-3xl font-black leading-[1.05] tracking-tight sm:text-4xl md:text-[3rem]`}
+          className={`${post.niche ? "mt-3" : ""} max-w-4xl text-[clamp(1.5rem,3vw,2.25rem)] font-black leading-[1.08] tracking-tight`}
         >
           {post.title}
         </h1>
         {post.excerpt && (
-          <p className="mt-3 max-w-2xl line-clamp-3 font-serif text-base leading-snug text-ink-foreground/90 md:line-clamp-none md:text-lg">
+          <p className="mt-3 max-w-2xl line-clamp-3 font-serif text-[clamp(1.02rem,1.7vw,1.22rem)] leading-[1.5] text-ink-foreground/90 md:line-clamp-none">
             {post.excerpt}
           </p>
         )}
       </div>
-    </section>
+      </section>
+    </div>
   );
 }
 
@@ -67,7 +86,7 @@ export function PostHero({ post }: { post: Post }) {
 export function PostCoverCredit({ children }: { children?: string }) {
   if (!children?.trim()) return null;
   return (
-    <p className="mx-auto max-w-6xl px-4 pt-2 text-right text-[11px] leading-snug text-muted-foreground">
+    <p className="site-gutter mx-auto max-w-6xl pt-2 text-right text-[11px] leading-snug text-muted-foreground">
       {children}
     </p>
   );
@@ -81,21 +100,17 @@ export function PostFacts({ facts }: { facts?: Post["hero_facts"] }) {
   const lista = (facts ?? []).filter((f) => f && f.value?.trim() && f.label?.trim()).slice(0, 3);
   if (!lista.length) return null;
   return (
-    <section aria-label="O tema em números" className="border-y border-border bg-secondary/40">
-      <dl className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-6">
-        <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted-foreground">
-          O tema
-          <br className="hidden sm:block" /> em números
-        </div>
+    <section aria-label="O tema em números" className="mx-auto max-w-6xl">
+      <div className="site-gutter grid gap-3 py-4 sm:grid-cols-3">
         {lista.map((f) => (
           <div
             key={`${f.value}-${f.label}`}
-            className="min-w-0 sm:border-l sm:border-border sm:pl-6"
+            className="rounded-[12px] border border-border bg-card p-4 shadow-sm"
           >
-            <dt className="text-xl font-black leading-none tracking-tight text-foreground">
+            <dt className="text-[27px] font-black leading-none tracking-tight text-primary">
               {f.value}
             </dt>
-            <dd className="mt-1 text-xs leading-snug text-muted-foreground">
+            <dd className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
               {f.label}
               {f.source?.trim() && (
                 <>
@@ -106,7 +121,7 @@ export function PostFacts({ facts }: { facts?: Post["hero_facts"] }) {
             </dd>
           </div>
         ))}
-      </dl>
+      </div>
     </section>
   );
 }

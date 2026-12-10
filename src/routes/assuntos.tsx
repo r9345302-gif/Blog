@@ -33,9 +33,11 @@ function AssuntosPage() {
   const grupos = gruposDeAssuntos(niches, totais);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12">
+    <div className="site-gutter mx-auto max-w-6xl py-12">
       <p className="text-xs font-bold uppercase tracking-widest text-primary">Índice</p>
-      <h1 className="mt-2 text-4xl font-black tracking-tight md:text-5xl">Assuntos</h1>
+      <h1 className="mt-2 text-[clamp(1.65rem,3.3vw,2.35rem)] font-black tracking-tight">
+        Assuntos
+      </h1>
       <p className="mt-3 max-w-2xl text-lg leading-snug text-muted-foreground">
         Cada assunto trata de uma vida possível — não de um manual genérico. Escolha o que mais
         parece com a sua e comece por ali.
@@ -55,7 +57,10 @@ function AssuntosPage() {
 
           <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {g.assuntos.map((a) => (
-              <li key={a.id} className="flex flex-col border border-border bg-card p-5">
+              <li
+                key={a.id}
+                className="flex flex-col rounded-[18px] border border-border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+              >
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="text-lg font-bold leading-snug">
                     <Link

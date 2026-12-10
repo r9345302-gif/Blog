@@ -73,9 +73,9 @@ function Home() {
 
       {/* Faixa de posicionamento + inscrição (sem pop-up, logo abaixo do hero). */}
       <section aria-labelledby="pitch-home" className="border-b bg-secondary/60">
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 md:grid-cols-[1fr_360px] md:items-center">
+        <div className="site-gutter mx-auto grid max-w-6xl gap-6 py-8 md:grid-cols-[1fr_360px] md:items-center">
           <div>
-            <h2 id="pitch-home" className="max-w-2xl font-serif text-lg leading-snug md:text-xl">
+            <h2 id="pitch-home" className="max-w-2xl font-serif text-xl leading-[1.5] md:text-[1.25rem]">
               {blogConfig.pitchLongo}
             </h2>
             <Link
@@ -89,7 +89,7 @@ function Home() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl px-4">
+      <div className="site-gutter mx-auto max-w-6xl">
         {posts.length === 0 ? (
           <EmptyHome />
         ) : (
@@ -150,7 +150,7 @@ function Featured({ posts }: { posts: Post[] }) {
 
   if (!c) {
     return (
-      <section aria-label="Destaques" className="mt-6 grid gap-1 md:h-[420px] md:grid-cols-2">
+      <section aria-label="Destaques" className="mt-6 grid gap-4 md:h-[420px] md:grid-cols-2">
         <FeaturedTile post={a} large />
         <FeaturedTile post={b} />
       </section>
@@ -160,7 +160,7 @@ function Featured({ posts }: { posts: Post[] }) {
   return (
     <section
       aria-label="Destaques"
-      className="mt-6 grid gap-1 md:h-[480px] md:grid-cols-2 md:grid-rows-2"
+      className="mt-6 grid gap-4 md:h-[480px] md:grid-cols-2 md:grid-rows-2"
     >
       <div className="md:row-span-2">
         <FeaturedTile post={a} large />
@@ -175,11 +175,9 @@ function Latest({ posts }: { posts: Post[] }) {
   return (
     <section className="mt-14">
       <SectionTitle>Últimas publicações</SectionTitle>
-      <div className="grid gap-9 md:grid-cols-2 md:gap-x-12">
+      <div className="grid gap-5 md:grid-cols-2 md:gap-x-8">
         {posts.map((p) => (
-          <div key={p.id} className="[&_article]:grid-cols-1">
-            <ListCard post={p} box="(min-width: 1152px) 520px, (min-width: 768px) 45vw, 100vw" />
-          </div>
+          <ListCard key={p.id} post={p} box="(min-width: 1152px) 520px, (min-width: 768px) 45vw, 100vw" />
         ))}
       </div>
       <Link
@@ -226,7 +224,7 @@ function NicheRows({
       {blocos.map(({ grupo, recentes }) => (
         <section key={grupo.slug} className="mt-16">
           <SectionTitle>{grupo.nome}</SectionTitle>
-          <div className="grid gap-8 md:grid-cols-3">
+          <div className="grid gap-[18px] md:grid-cols-3">
             {recentes.slice(0, 3).map((p) => (
               <div key={p.id} className="[&_article]:grid-cols-1">
                 <ListCard

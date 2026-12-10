@@ -35,7 +35,7 @@ function AuthorPage() {
     <Link to="/sobre" className="text-sm text-muted-foreground hover:text-primary">Sobre os autores</Link>
     <div className="mt-6 flex items-start gap-5">
       {a.avatar_url && /^https:\/\//i.test(a.avatar_url) && <img src={a.avatar_url} alt={a.name} width={96} height={96} className="h-24 w-24 shrink-0 rounded-md object-cover" />}
-      <div className="min-w-0"><h1 className="break-words text-4xl font-black">{a.name}</h1>
+      <div className="min-w-0"><h1 className="break-words text-[clamp(1.65rem,3.3vw,2.35rem)] font-black">{a.name}</h1>
         <p className="mt-2 text-muted-foreground">{authorSubtitle(a)}</p>
       </div>
     </div>

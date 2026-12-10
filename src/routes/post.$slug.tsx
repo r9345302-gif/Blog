@@ -13,7 +13,12 @@ import { PostByline, AboutAuthor } from "@/components/blog/PostAuthor";
 import { PostHero, PostCoverCredit, PostFacts } from "@/components/blog/PostHero";
 import { SectionTitle, SideCard } from "@/components/blog/PostCards";
 import { Comments } from "@/components/blog/Comments";
-import { CorpoDoArtigo, montarSumario, SumarioLateral } from "@/components/blog/ArticleBody";
+import {
+  BarraProgressoLeitura,
+  CorpoDoArtigo,
+  montarSumario,
+  SumarioLateral,
+} from "@/components/blog/ArticleBody";
 import { EmailSignup } from "@/components/blog/EmailSignup";
 import { useTrackView } from "@/components/blog/useTrackView";
 import { loadSite, seoHead } from "@/lib/seo";
@@ -192,10 +197,11 @@ function PostPage() {
 
   return (
     <>
+      <BarraProgressoLeitura />
       <PostHero post={post} />
       <PostCoverCredit>{capa}</PostCoverCredit>
 
-      <div className="mx-auto max-w-6xl px-4 pb-10 pt-4">
+      <div className="site-gutter mx-auto max-w-6xl pb-10 pt-4">
         <div className="grid gap-12 lg:grid-cols-[1fr_300px]">
           <article>
             {/* Linha de autoria: autor, tempo de leitura e datas — sem contagem de palavras. */}

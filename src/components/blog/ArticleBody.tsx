@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { withBase } from "@/lib/utils";
@@ -260,11 +260,47 @@ function SumarioMobile({ itens }: { itens: ItemSumario[] }) {
   );
 }
 
-/** Sumário lateral (desktop): fica no contêiner sticky da coluna direita. */
+/** Barra de progresso de leitura (3,5px, topo fixo, só na página do artigo). */
+export function BarraProgressoLeitura() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function onScroll() {
+      const el = ref.current;
+      if (!el) return;
+      const doc = document.documentElement;
+      const total = doc.scrollHeight - doc.clientHeight;
+      el.style.width = total > 0 ? `${Math.min(100, (doc.scrollTop / total) * 100)}%` : "0%";
+    }
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return <div ref={ref} className="reading-progress" aria-hidden />;
+}
+
+/** Sumário lateral (desktop): fica no contêiner sticky da coluna direita, com
+ *  destaque da seção atual (scroll-spy, como no MVP). */
 export function SumarioLateral({ itens }: { itens: ItemSumario[] }) {
+  const [ativo, setAtivo] = useState(itens[0]?.id ?? "");
+  useEffect(() => {
+    function onScroll() {
+      let atual = itens[0]?.id ?? "";
+      for (const item of itens) {
+        const el = document.getElementById(item.id);
+        if (el && el.getBoundingClientRect().top < 160) atual = item.id;
+      }
+      setAtivo(atual);
+    }
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [itens]);
   if (itens.length < 2) return null;
   return (
-    <nav aria-labelledby="sumario-titulo" className="hidden md:block">
+    <nav
+      aria-labelledby="sumario-titulo"
+      className="hidden rounded-[18px] border border-border bg-card p-5 shadow-sm md:block"
+    >
       <h2
         id="sumario-titulo"
         className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground"
@@ -276,7 +312,12 @@ export function SumarioLateral({ itens }: { itens: ItemSumario[] }) {
           <li key={i.id}>
             <a
               href={`#${i.id}`}
-              className="block py-0.5 leading-snug text-muted-foreground hover:text-primary"
+              aria-current={ativo === i.id ? "true" : undefined}
+              className={`block border-l-[3px] py-0.5 pl-2 leading-snug transition hover:text-primary ${
+                ativo === i.id
+                  ? "-ml-[15px] border-primary bg-primary/10 font-bold text-primary"
+                  : "-ml-[15px] border-transparent text-muted-foreground"
+              }`}
             >
               {i.texto}
             </a>

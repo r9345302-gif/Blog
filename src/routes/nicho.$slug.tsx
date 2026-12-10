@@ -96,9 +96,11 @@ function NicheContent({
   const proximos = recentes.filter((p) => p.niche_id && vizinhos.has(p.niche_id)).slice(0, 3);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12">
+    <div className="site-gutter mx-auto max-w-4xl py-12">
       <p className="text-xs font-bold uppercase tracking-widest text-primary">Assunto</p>
-      <h1 className="mt-2 text-4xl font-black tracking-tight md:text-5xl">{assunto.nome}</h1>
+      <h1 className="mt-2 text-[clamp(1.65rem,3.3vw,2.35rem)] font-black tracking-tight">
+        {assunto.nome}
+      </h1>
 
       {assunto.descricaoCurta && (
         <p className="mt-3 line-clamp-2 max-w-2xl text-lg leading-snug text-muted-foreground">

@@ -50,8 +50,8 @@ function Archive() {
   const assuntoAtual = grupos.flatMap((g) => g.assuntos).find((a) => a.slug === assunto);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12">
-      <h1 className="text-4xl font-black">Todos os artigos</h1>
+    <div className="site-gutter mx-auto max-w-3xl py-12">
+      <h1 className="text-[clamp(1.65rem,3.3vw,2.35rem)] font-black">Todos os artigos</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         {filtrados.length} {filtrados.length === 1 ? "artigo" : "artigos"}
         {assuntoAtual ? ` em ${assuntoAtual.nomeCurto}` : " publicados"}.

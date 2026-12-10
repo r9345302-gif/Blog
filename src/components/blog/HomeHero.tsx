@@ -1,15 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { chamadaEntrada, type EntradaHero } from "@/lib/hero-entradas";
+import { blogConfig } from "@/data/blog.config";
 
 /**
- * Head da home no formato editorial: ocupa a largura toda, H1 curto, uma frase de
- * posicionamento e, na base, portas de entrada para os assuntos do blog.
+ * Head da home no formato editorial (MVP aprovado): hero dividido — texto à
+ * esquerda, foto à direita — sobre fundo escuro com canto inferior arredondado
+ * (28px), H1 com no máximo 44px (menor que o "pauta." de 64px) e, na base,
+ * "Comece por aqui" com os cartões de entrada.
  *
- * O que aparece aqui vem de `src/data/blog.config.ts` (pitch) e do banco (nomes dos
- * grupos, assuntos e contagem de artigos): nada de "finanças" ou "Casa · Cabeça ·
- * Renda" fixo.
- *
- * Foto de fundo (Pexels, licença livre): jantar em casa ao anoitecer, de Askar Abayev
+ * Foto (Pexels, licença livre): jantar em casa ao anoitecer, de Askar Abayev
  * (https://www.pexels.com/photo/5638815/). Sem texto legível na imagem.
  */
 const FOTO = {
@@ -35,54 +34,78 @@ export function HomeHero({
   // Com três assuntos o cartão "Todos os assuntos" não entra (o link acima já leva lá).
   const comTodos = entradas.length < 3;
   const colunas = Math.min(3, entradas.length + (comTodos ? 1 : 0));
+  const [antes, depois] = pitch.includes("cada assunto")
+    ? pitch.split("cada assunto")
+    : [pitch, ""];
 
   return (
     <section
       aria-labelledby="home-hero"
-      className="relative isolate w-full overflow-hidden bg-ink text-ink-foreground"
+      className="w-full overflow-hidden rounded-b-[28px] bg-ink text-ink-foreground"
     >
-      <img
-        src={fundo(2000)}
-        srcSet={`${fundo(1200)} 1200w, ${fundo(1600)} 1600w, ${fundo(2000)} 2000w, ${fundo(2400)} 2400w`}
-        sizes="100vw"
-        alt={`Mesa posta em casa ao anoitecer — foto de ${FOTO.autor} no Pexels`}
-        width={2000}
-        height={1333}
-        loading="eager"
-        fetchPriority="high"
-        decoding="async"
-        className="absolute inset-0 -z-10 h-full w-full object-cover"
-      />
-      {/* Escurece a esquerda (onde fica o texto) e a base (onde ficam os assuntos), sem apagar a cena. */}
-      <div className="absolute inset-0 -z-10 bg-ink/35" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/60 to-ink/10" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/85 via-transparent to-transparent" />
-
-      <div className="mx-auto flex min-h-[440px] max-w-6xl flex-col justify-between px-4 pb-8 pt-10 md:min-h-[62vh] md:pb-10 md:pt-14">
-        <div className="max-w-3xl">
-          {grupos.length > 0 && (
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary-bright">
-              {grupos.join(" · ")}
+      <div className="site-gutter mx-auto max-w-6xl pb-10 pt-12 md:pt-14">
+        <div className="grid items-center gap-10 md:min-h-[480px] md:grid-cols-[1.05fr_0.95fr]">
+          <div>
+            {grupos.length > 0 && (
+              <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-primary-bright">
+                {grupos.join(" · ")}
+              </p>
+            )}
+            <h1
+              id="home-hero"
+              className="mt-3 text-[clamp(1.9rem,3.8vw,2.75rem)] font-black leading-[1.05] tracking-tight"
+            >
+              {antes}
+              {depois !== "" && (
+                <>
+                  <span className="text-primary-bright">cada assunto</span>
+                  {depois}
+                </>
+              )}
+            </h1>
+            <p className="mt-4 max-w-[34rem] font-serif text-[clamp(1.05rem,1.6vw,1.25rem)] leading-[1.55] text-ink-foreground/85">
+              {blogConfig.pitchLongo}
             </p>
-          )}
-          <h1
-            id="home-hero"
-            className="mt-3 text-4xl font-black leading-[1.03] tracking-tight sm:text-5xl md:text-[3.1rem]"
-          >
-            {pitch}
-          </h1>
-          <Link
-            to="/assuntos"
-            className="mt-5 inline-block text-sm font-bold text-ink-foreground underline decoration-primary decoration-2 underline-offset-4 hover:text-primary-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-          >
-            Ver os assuntos →
-          </Link>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                to="/assuntos"
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Ver os assuntos
+              </Link>
+              <Link
+                to="/arquivo"
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-ink-foreground/40 px-5 text-sm font-bold text-ink-foreground transition hover:border-primary hover:text-primary-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Últimos artigos
+              </Link>
+            </div>
+          </div>
+
+          <div className="relative overflow-hidden rounded-[18px]">
+            <img
+              src={fundo(1600)}
+              srcSet={`${fundo(1200)} 1200w, ${fundo(1600)} 1600w, ${fundo(2000)} 2000w`}
+              sizes="(min-width: 768px) 45vw, 100vw"
+              alt={`Mesa posta em casa ao anoitecer — foto de ${FOTO.autor} no Pexels`}
+              width={1600}
+              height={1200}
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              className="aspect-[4/3] w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-ink/40 via-transparent to-transparent" />
+            <p className="absolute bottom-3 left-4 text-[11px] text-ink-foreground/80">
+              Foto: {FOTO.autor} / Pexels
+            </p>
+          </div>
         </div>
 
         {entradas.length > 0 && (
           <div className="mt-10 border-t border-ink-foreground/30 pt-5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.22em] text-ink-foreground/80">
+              <h2 className="text-[11.5px] font-extrabold uppercase tracking-[0.2em] text-ink-muted">
                 Comece por aqui
               </h2>
               {!comTodos && (
@@ -96,7 +119,7 @@ export function HomeHero({
             </div>
 
             <ul
-              className={`mt-3 grid gap-2 ${
+              className={`mt-3 grid gap-3 ${
                 colunas === 3 ? "sm:grid-cols-3" : colunas === 2 ? "sm:grid-cols-2" : ""
               }`}
             >
@@ -105,9 +128,9 @@ export function HomeHero({
                   <Link
                     to="/nicho/$slug"
                     params={{ slug: e.slug }}
-                    className="group flex h-full flex-col border border-ink-foreground/35 bg-ink/85 p-4 transition-colors hover:border-primary hover:bg-ink/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                    className="group flex h-full flex-col rounded-[18px] border border-ink-foreground/10 bg-ink-foreground/5 p-[18px] transition hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                   >
-                    <span className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-ink-foreground/75">
+                    <span className="flex flex-wrap items-center gap-2 text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-primary-bright">
                       {e.grupo}
                       {e.emBreve && (
                         <span className="border border-ink-foreground/50 px-1 py-0.5 text-[9px] tracking-[0.14em] text-ink-foreground/85">
@@ -115,10 +138,10 @@ export function HomeHero({
                         </span>
                       )}
                     </span>
-                    <span className="mt-1.5 font-serif text-lg font-semibold leading-snug group-hover:text-primary-bright">
+                    <span className="mt-1.5 font-serif text-[19px] font-semibold leading-snug group-hover:text-primary-bright">
                       {e.titulo}
                     </span>
-                    <span className="mt-1 line-clamp-2 text-sm leading-snug text-ink-foreground/85">
+                    <span className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-ink-muted">
                       {e.texto}
                     </span>
                     <span className="mt-3 text-xs font-bold text-primary-bright">
@@ -132,15 +155,15 @@ export function HomeHero({
                 <li>
                   <Link
                     to="/assuntos"
-                    className="group flex h-full flex-col justify-between border border-dashed border-ink-foreground/50 bg-ink/85 p-4 transition-colors hover:border-primary hover:bg-ink/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                    className="group flex h-full flex-col justify-between rounded-[18px] border border-dashed border-ink-foreground/50 bg-ink-foreground/5 p-[18px] transition hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                   >
-                    <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-ink-foreground/75">
+                    <span className="text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-ink-muted">
                       O blog inteiro
                     </span>
-                    <span className="mt-1.5 font-serif text-lg font-semibold leading-snug group-hover:text-primary-bright">
+                    <span className="mt-1.5 font-serif text-[19px] font-semibold leading-snug group-hover:text-primary-bright">
                       Todos os assuntos
                     </span>
-                    <span className="mt-1 line-clamp-2 text-sm leading-snug text-ink-foreground/85">
+                    <span className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-ink-muted">
                       Do aluguel à saída das dívidas: veja tudo o que já está no ar e o que vem por
                       aí.
                     </span>

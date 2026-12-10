@@ -108,7 +108,7 @@ export function EmailSignup({
 
   if (estado === "inscrito") {
     return (
-      <div className={`border border-border bg-card p-5 ${className}`}>
+      <div className={`rounded-[18px] border border-border bg-card p-5 ${className}`}>
         <p className="text-sm font-semibold">Você já recebe nossos artigos.</p>
         <a
           href={withBase("preferencias")}
@@ -124,7 +124,7 @@ export function EmailSignup({
   if (!blogConfig.email.enviando) {
     return (
       <div
-        className={`border border-border bg-card p-5 ${compacto ? "p-4" : "md:p-6"} ${className}`}
+        className={`rounded-[18px] border border-border bg-card p-5 ${compacto ? "p-4" : "md:p-6"} ${className}`}
       >
         <p className={`font-bold leading-snug ${compacto ? "text-sm" : "text-lg"}`}>{texto}</p>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -141,7 +141,7 @@ export function EmailSignup({
   return (
     <section
       aria-labelledby={`cadastro-${variante}`}
-      className={`border border-border bg-card ${compacto ? "p-4" : "p-5 md:p-6"} ${className}`}
+      className={`rounded-[18px] border border-border bg-card ${compacto ? "p-4" : "p-5 md:p-6"} ${className}`}
     >
       <h2
         id={`cadastro-${variante}`}
@@ -179,12 +179,12 @@ export function EmailSignup({
             placeholder="seu@email.com"
             aria-describedby={`apoio-${variante}${estado === "invalido" || estado === "erro" ? ` erro-${variante}` : ""}`}
             aria-invalid={estado === "invalido" || estado === "erro"}
-            className="h-11 min-w-0 flex-1 border border-input bg-background px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="h-11 min-w-0 flex-1 rounded-full border border-input bg-background px-4 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           />
           <button
             type="submit"
             disabled={estado === "enviando"}
-            className="h-11 shrink-0 bg-primary px-5 text-sm font-bold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
+            className="h-11 shrink-0 whitespace-nowrap rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
           >
             {estado === "enviando" ? "Enviando…" : "Quero receber"}
           </button>

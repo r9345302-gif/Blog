@@ -23,7 +23,7 @@ export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
     <Link
       to="/post/$slug"
       params={{ slug: post.slug }}
-      className="group relative block h-full min-h-[220px] overflow-hidden"
+      className="group relative block h-full min-h-[300px] overflow-hidden rounded-[18px] shadow-sm transition hover:shadow-lg"
     >
       <Cover
         post={post}
@@ -31,13 +31,17 @@ export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
         className="absolute inset-0 transition-transform duration-500 group-hover:scale-105"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/40 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 p-5">
+      <div className="absolute inset-x-0 bottom-0 p-6">
         <NicheBadge post={post} />
         <h2
-          className={`mt-2 font-bold leading-tight text-ink-foreground ${large ? "text-2xl md:text-3xl" : "text-lg"}`}
+          className={`mt-2 font-black leading-tight text-ink-foreground ${large ? "text-[clamp(1.35rem,2.4vw,1.9rem)]" : "text-lg"}`}
         >
           {post.title}
         </h2>
+        <div className="mt-2 text-xs text-ink-foreground/80">
+          {Math.max(1, Math.round((post.word_count || 0) / 220))} min de leitura ·{" "}
+          {formatDate(post.published_at)}
+        </div>
       </div>
     </Link>
   );
@@ -51,19 +55,24 @@ export function ListCard({
   box?: string;
 }) {
   return (
-    <article className="grid gap-5 sm:grid-cols-[220px_1fr]">
+    <article className="group grid overflow-hidden rounded-[18px] border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg sm:grid-cols-[220px_1fr]">
       <Link
         to="/post/$slug"
         params={{ slug: post.slug }}
-        className="block aspect-[16/10] overflow-hidden"
+        className="block aspect-[16/10] overflow-hidden sm:aspect-auto sm:h-full"
       >
         {/* `box` é o `sizes` da imagem: quem empilha o cartão (ex.: a vitrine por assunto)
             precisa passar a largura real, senão o navegador baixa a miniatura pequena e a estica. */}
-        <Cover post={post} size="sm" className="h-full w-full" box={box} />
+        <Cover post={post} size="sm" className="h-full w-full transition-transform duration-500 group-hover:scale-105" box={box} />
       </Link>
-      <div>
+      <div className="p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <NicheBadge post={post} />
+        </div>
         <Link to="/post/$slug" params={{ slug: post.slug }}>
-          <h3 className="text-xl font-bold leading-snug hover:text-primary">{post.title}</h3>
+          <h3 className="mt-2 text-[17.5px] font-extrabold leading-snug group-hover:text-primary">
+            {post.title}
+          </h3>
         </Link>
         <div className="mt-1.5">
           <Meta post={post} />
@@ -83,7 +92,7 @@ export function SideCard({ post }: { post: Post }) {
       params={{ slug: post.slug }}
       className="group grid grid-cols-[112px_1fr] gap-3"
     >
-      <Cover post={post} size="sm" className="aspect-[4/3]" box="112px" />
+      <Cover post={post} size="sm" className="aspect-[4/3] rounded-[10px]" box="112px" />
       <div>
         <p className="text-sm font-semibold leading-snug group-hover:text-primary">{post.title}</p>
         <p className="mt-1 text-[11px] text-muted-foreground">{formatDate(post.published_at)}</p>
@@ -111,7 +120,7 @@ export function PostList({
 }) {
   if (!posts.length) return <p className="py-10 text-muted-foreground">{empty}</p>;
   return (
-    <div className="space-y-9">
+    <div className="space-y-5">
       {posts.map((p) => (
         <ListCard key={p.id} post={p} />
       ))}

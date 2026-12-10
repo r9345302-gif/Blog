@@ -45,9 +45,10 @@ function About() {
   const { data } = useSuspenseQuery(settingsQuery());
   const { data: authors } = useSuspenseQuery(authorsQuery());
   return (
-    <div className="mx-auto max-w-2xl px-4 py-16">
-      <h1 className="text-5xl font-black">Sobre nós</h1>
-      <div className="mt-6 font-serif text-xl leading-relaxed">
+    <div className="sobre-page site-gutter mx-auto max-w-2xl py-16">
+      <p className="text-xs font-bold uppercase tracking-widest text-primary">Sobre</p>
+      <h1 className="mt-2 font-black">Sobre nós</h1>
+      <div className="sobre-texto mt-6 font-serif">
         <AboutText text={data.about} />
       </div>
       <div className="mt-10 flex flex-wrap gap-3">

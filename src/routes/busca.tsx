@@ -32,8 +32,8 @@ function SearchPage() {
   const resultados = data ?? [];
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12">
-      <h1 className="text-4xl font-black">Buscar</h1>
+    <div className="site-gutter mx-auto max-w-4xl py-12">
+      <h1 className="text-[clamp(1.65rem,3.3vw,2.35rem)] font-black">Buscar</h1>
       <form
         role="search"
         className="mt-6 flex flex-col gap-2 sm:flex-row"
