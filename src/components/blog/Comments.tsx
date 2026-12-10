@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import { commentsQuery, formatDate, sessionId } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import type { Comment } from "@/lib/types";
+
+type Aviso = { tipo: "erro" | "ok" | "info"; texto: string } | null;
 
 function Form({
   postId,
@@ -18,21 +20,31 @@ function Form({
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [aviso, setAviso] = useState<Aviso>(null);
   const [trap, setTrap] = useState(""); // isca anti-robô: pessoas não veem nem preenchem este campo
-  const openedAt = useRef(Date.now());
+  const abertoEm = useRef(Date.now());
+  const idBase = parentId ?? "raiz";
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (name.trim().length < 2 || body.trim().length < 2) {
-      toast.error("Preencha nome e comentário.");
+    setAviso(null);
+    if (name.trim().length < 2) {
+      setAviso({ tipo: "erro", texto: "Escreva seu nome (pelo menos 2 letras)." });
+      return;
+    }
+    if (body.trim().length < 2) {
+      setAviso({ tipo: "erro", texto: "Escreva seu comentário antes de enviar." });
       return;
     }
     if (!supabase) {
-      toast.info("Comentários funcionam após conectar o banco de dados.");
+      setAviso({
+        tipo: "info",
+        texto: "Os comentários voltam em instantes. Tente de novo mais tarde.",
+      });
       return;
     }
-    if (Date.now() - openedAt.current < 3000) {
-      toast.info("Um instante... revise seu comentário e envie de novo.");
+    if (Date.now() - abertoEm.current < 3000) {
+      setAviso({ tipo: "info", texto: "Um instante… revise seu comentário e envie de novo." });
       return;
     }
     setBusy(true);
@@ -47,25 +59,38 @@ function Form({
     setBusy(false);
     const status = String(data ?? "");
     if (error || status === "invalid") {
-      toast.error("Não foi possível publicar o comentário. Confira o nome e o texto.");
+      setAviso({
+        tipo: "erro",
+        texto: "Não foi possível publicar. Confira o nome e o texto e tente de novo.",
+      });
       return;
     }
     if (status === "limited") {
-      toast.error("Muitos comentários em pouco tempo. Tente de novo mais tarde.");
+      setAviso({
+        tipo: "erro",
+        texto: "Muitos comentários em pouco tempo. Tente de novo mais tarde.",
+      });
       return;
     }
-    localStorage.setItem("comment_name", name.trim());
+    try {
+      localStorage.setItem("comment_name", name.trim());
+    } catch {
+      /* modo privado */
+    }
     setBody("");
-    if (status === "pending") toast.success("Comentário enviado! Ele aparece depois de aprovado.");
+    setAviso({
+      tipo: "ok",
+      texto:
+        status === "pending"
+          ? "Comentário enviado! Ele aparece aqui depois de aprovado."
+          : "Comentário publicado. Obrigado!",
+    });
     qc.invalidateQueries({ queryKey: ["comments", postId] });
     onDone?.();
   }
 
-  const nameId = `comment-name-${parentId ?? "root"}`;
-  const bodyId = `comment-body-${parentId ?? "root"}`;
-
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-4" noValidate>
       <input
         type="text"
         name="website"
@@ -74,46 +99,70 @@ function Form({
         tabIndex={-1}
         autoComplete="off"
         aria-hidden="true"
-        className="comment-honeypot"
+        style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }}
       />
-      <label
-        htmlFor={nameId}
-        className="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
-      >
-        Seu nome
-      </label>
-      <input
-        id={nameId}
-        value={name}
-        onFocus={() => !name && setName(localStorage.getItem("comment_name") ?? "")}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="Seu nome"
-        maxLength={60}
-        className="h-10 w-full max-w-xs border border-input bg-card px-3 text-sm outline-none focus:border-primary"
-      />
-      <label
-        htmlFor={bodyId}
-        className="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
-      >
-        Comentário
-      </label>
-      <textarea
-        id={bodyId}
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        placeholder={
-          parentId ? "Escreva sua resposta..." : "O que você achou? Participe da conversa..."
-        }
-        maxLength={3000}
-        rows={parentId ? 3 : 4}
-        className="w-full border border-input bg-card p-3 text-sm outline-none focus:border-primary"
-      />
-      <button
-        disabled={busy}
-        className="bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50"
-      >
-        {parentId ? "Responder" : "Comentar"}
-      </button>
+
+      <p className="border-l-2 border-border pl-3 text-xs leading-relaxed text-muted-foreground">
+        Seu nome e comentário ficam públicos. Não publicamos e-mail.{" "}
+        <Link to="/privacidade" className="underline hover:text-primary">
+          Privacidade
+        </Link>
+        .
+      </p>
+
+      <div>
+        <label
+          htmlFor={`nome-${idBase}`}
+          className="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
+        >
+          Seu nome
+        </label>
+        <input
+          id={`nome-${idBase}`}
+          value={name}
+          onFocus={() => !name && setName(localStorage.getItem("comment_name") ?? "")}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="name"
+          maxLength={60}
+          className="mt-1 h-11 w-full max-w-xs border border-input bg-card px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        />
+      </div>
+
+      <div>
+        <label
+          htmlFor={`comentario-${idBase}`}
+          className="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
+        >
+          {parentId ? "Sua resposta" : "Seu comentário"}
+        </label>
+        <textarea
+          id={`comentario-${idBase}`}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder={
+            parentId ? "Escreva sua resposta…" : "O que você achou? Participe da conversa…"
+          }
+          maxLength={3000}
+          rows={parentId ? 3 : 4}
+          className="mt-1 w-full border border-input bg-card p-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <button
+          disabled={busy}
+          className="bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          {busy ? "Enviando…" : parentId ? "Responder" : "Comentar"}
+        </button>
+        <p
+          role="status"
+          aria-live="polite"
+          className={`text-sm ${aviso?.tipo === "erro" ? "text-destructive" : "text-muted-foreground"}`}
+        >
+          {aviso?.texto ?? ""}
+        </p>
+      </div>
     </form>
   );
 }
@@ -130,9 +179,10 @@ function Item({ c, all, postId }: { c: Comment; all: Comment[]; postId: string }
       <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{c.body}</p>
       <button
         onClick={() => setReplying(!replying)}
-        className="mt-2 text-xs font-bold uppercase text-primary"
+        aria-expanded={replying}
+        className="mt-2 text-xs font-bold uppercase text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
-        Responder
+        {replying ? "Cancelar resposta" : "Responder"}
       </button>
       {replying && (
         <div className="mt-3">
@@ -154,8 +204,14 @@ export function Comments({ postId }: { postId: string }) {
   const { data = [] } = useQuery({ ...commentsQuery(postId), enabled: !!supabase });
   const roots = data.filter((c) => !c.parent_id);
   return (
-    <section className="mt-12">
-      <h2 className="text-2xl font-black">Comentários ({data.length})</h2>
+    <section id="comentarios" aria-labelledby="comentarios-titulo" className="mt-12 scroll-mt-24">
+      {/* Contagem só aparece quando existe comentário: "(0)" não informa nada. */}
+      <h2 id="comentarios-titulo" className="text-2xl font-black">
+        Comentários{data.length > 0 ? ` (${data.length})` : ""}
+      </h2>
+      {data.length === 0 && (
+        <p className="mt-2 text-sm text-muted-foreground">Seja a primeira pessoa a comentar.</p>
+      )}
       <div className="mt-5">
         <Form postId={postId} />
       </div>

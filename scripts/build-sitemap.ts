@@ -37,23 +37,44 @@ if (url && key) {
   try {
     const { createClient } = await import("@supabase/supabase-js");
     const db = createClient(url, key, { auth: { persistSession: false } });
-    const { data: settings } = await db.from("site_settings").select("site_url,language,site_name,site_tagline,about").eq("id", 1).single();
+    const { data: settings } = await db
+      .from("site_settings")
+      .select("site_url,language,site_name,site_tagline,about")
+      .eq("id", 1)
+      .single();
     siteLang = String(settings?.language ?? "").trim();
     siteName = String(settings?.site_name ?? "").trim();
     siteTagline = String(settings?.site_tagline ?? "").trim();
-    siteAbout = String(settings?.about ?? "").replace(/\s+/g, " ").trim();
+    siteAbout = String(settings?.about ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
     base = base || (settings?.site_url ?? "").replace(/\/$/, "");
     const [p, n, t, pt] = await Promise.all([
-      db.from("posts").select("id,slug,title,excerpt,niche_id,published_at,updated_at").eq("status", "published"),
+      db
+        .from("posts")
+        .select("id,slug,title,excerpt,niche_id,published_at,updated_at")
+        .eq("status", "published"),
       db.from("niches").select("id,slug").eq("active", true),
       db.from("tags").select("id,slug"),
       db.from("post_tags").select("post_id,tag_id"),
     ]);
     posts = p.data ?? [];
     niches = n.data ?? [];
-    if (pt.error) console.warn("AVISO: não consegui ler post_tags; as tags ficam fora do sitemap:", pt.error.message);
+    if (pt.error)
+      console.warn(
+        "AVISO: não consegui ler post_tags; as tags ficam fora do sitemap:",
+        pt.error.message,
+      );
     // Tags com menos de 3 posts publicados ficam fora (a página delas também é noindex).
-    const keep = new Set(pt.error ? [] : indexableTagSlugs((t.data ?? []) as any, (pt.data ?? []) as any, posts.map((x) => x.id)));
+    const keep = new Set(
+      pt.error
+        ? []
+        : indexableTagSlugs(
+            (t.data ?? []) as unknown as { id: string; slug: string }[],
+            (pt.data ?? []) as unknown as { post_id: string; tag_id: string }[],
+            posts.map((x) => x.id),
+          ),
+    );
     tags = (t.data ?? []).filter((x: Row) => keep.has(x.slug));
     latest = latestByNiche(posts);
     authors = await activeAuthorSlugs(db);
@@ -65,15 +86,21 @@ if (url && key) {
 }
 if (!base) console.warn("site_url vazio: defina o endereço do site em Configurações gerais.");
 else if (sitePath && !base.toLowerCase().endsWith(sitePath.toLowerCase())) {
-  console.warn(`AVISO: site_url ("${base}") não termina com "${sitePath}"; o sitemap usará "${base}${sitePath}". Corrija o campo em Configurações gerais.`);
+  console.warn(
+    `AVISO: site_url ("${base}") não termina com "${sitePath}"; o sitemap usará "${base}${sitePath}". Corrija o campo em Configurações gerais.`,
+  );
   base += sitePath;
 }
 
 const urls = [
   { loc: "/", pri: "1.0", mod: latest.get("*") },
   { loc: "/arquivo", pri: "0.6" },
+  { loc: "/assuntos", pri: "0.6" },
   { loc: "/sobre", pri: "0.3" },
-  ...niches.map((n) => ({ loc: `/nicho/${n.slug}`, pri: "0.8", mod: latest.get(n.id) })),
+  // Assunto sem nenhum artigo publicado fica fora: a página existe, mas é noindex até estrear.
+  ...niches
+    .filter((n) => posts.some((p) => p.niche_id === n.id))
+    .map((n) => ({ loc: `/nicho/${n.slug}`, pri: "0.8", mod: latest.get(n.id) })),
   ...posts.map((p) => ({ loc: `/post/${p.slug}`, pri: "0.7", mod: p.updated_at })),
   ...tags.map((t) => ({ loc: `/tag/${t.slug}`, pri: "0.4" })),
   ...authors.map((slug) => ({ loc: `/autor/${slug}`, pri: "0.4" })),
@@ -83,12 +110,21 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>
 ${urls.map((u) => `  <url><loc>${base}${u.loc}</loc>${"mod" in u && u.mod ? `<lastmod>${u.mod}</lastmod>` : ""}<priority>${u.pri}</priority></url>`).join("\n")}
 </urlset>`;
 writeFileSync(join(out, "sitemap.xml"), xml);
-writeFileSync(join(out, "robots.txt"), `${sitePath ? "# Site em subpasta: buscadores só leem robots.txt na raiz do domínio; envie o sitemap pelo Search Console.\n" : ""}User-agent: *\nAllow: /\nDisallow: /admin\n${base ? `Sitemap: ${base}/sitemap.xml\n` : ""}`);
+writeFileSync(
+  join(out, "robots.txt"),
+  `${sitePath ? "# Site em subpasta: buscadores só leem robots.txt na raiz do domínio; envie o sitemap pelo Search Console.\n" : ""}User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /busca\n${base ? `Sitemap: ${base}/sitemap.xml\n` : ""}`,
+);
 console.log(`sitemap: ${urls.length} URLs em ${out}`);
 
 // Feeds: RSS (feed.xml, com cópia em rss.xml) e Atom (atom.xml). Só artigos publicados e com endereço montado.
 if (base) {
-  const feedSite = { base, name: siteName || "Blog", tagline: siteTagline, about: siteAbout, lang: siteLang || "pt-BR" };
+  const feedSite = {
+    base,
+    name: siteName || "Blog",
+    tagline: siteTagline,
+    about: siteAbout,
+    lang: siteLang || "pt-BR",
+  };
   const feedPosts = posts.map((p) => ({
     slug: p.slug,
     title: p.title,

@@ -2,43 +2,42 @@ import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 
 /**
- * Alternador de tema claro/escuro.
+ * Alternância claro/escuro. O tema inicial é aplicado por um script inline no <head>
+ * (veja `__root.tsx`) para não piscar branco: aqui só lemos o estado já aplicado.
  *
- * A escolha fica em localStorage ("blog-theme": "light" | "dark"); sem
- * escolha salva, vale a preferência do sistema. O script inline no <head>
- * (src/routes/__root.tsx) já aplica a classe .dark em <html> antes do CSS
- * carregar, então não há flash — este botão só lê e alterna a classe.
+ * Sem JavaScript, o site fica no tema do sistema (o CSS respeita prefers-color-scheme
+ * pelo padrão do navegador porque o <html> não ganha a classe .dark).
  */
-export function ThemeToggle() {
-  const [dark, setDark] = useState(
-    () => typeof document !== "undefined" && document.documentElement.classList.contains("dark"),
-  );
+const CHAVE = "tema";
+
+export function ThemeToggle({ className = "" }: { className?: string }) {
+  const [escuro, setEscuro] = useState(false);
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
+    setEscuro(document.documentElement.classList.contains("dark"));
   }, []);
 
-  function toggle() {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark", next);
+  function alternar() {
+    const novo = !document.documentElement.classList.contains("dark");
+    document.documentElement.classList.toggle("dark", novo);
     try {
-      localStorage.setItem("blog-theme", next ? "dark" : "light");
+      localStorage.setItem(CHAVE, novo ? "escuro" : "claro");
     } catch {
-      // Navegação privada pode bloquear o storage; o tema da sessão continua valendo.
+      /* modo privado */
     }
+    setEscuro(novo);
   }
 
   return (
     <button
       type="button"
-      onClick={toggle}
-      aria-pressed={dark}
-      aria-label={dark ? "Mudar para tema claro" : "Mudar para tema escuro"}
-      title={dark ? "Tema claro" : "Tema escuro"}
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={alternar}
+      aria-pressed={escuro}
+      aria-label={escuro ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
+      title={escuro ? "Tema claro" : "Tema escuro"}
+      className={`inline-flex h-9 w-9 items-center justify-center border border-transparent text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${className}`}
     >
-      {dark ? <Sun className="h-5 w-5" aria-hidden /> : <Moon className="h-5 w-5" aria-hidden />}
+      {escuro ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
     </button>
   );
 }

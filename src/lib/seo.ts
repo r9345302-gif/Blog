@@ -27,7 +27,8 @@ export async function loadSite(queryClient: QueryClient): Promise<SiteMeta> {
   };
 }
 
-type MetaTag = { title: string } | { name: string; content: string } | { property: string; content: string };
+type MetaTag =
+  { title: string } | { name: string; content: string } | { property: string; content: string };
 
 interface SeoInput {
   site?: SiteMeta | undefined;
@@ -50,13 +51,28 @@ interface SeoInput {
 
 const isUrl = (u: string) => /^https?:\/\//i.test(u);
 
+/**
+ * Caminho como o servidor entrega de verdade: páginas terminam em "/" (o Pages publica
+ * cada rota como pasta). Arquivo (feed, imagem, txt) mantém o nome. Sem isso o canonical
+ * apontava para /post/x e a URL servida era /post/x/ — dois endereços para o mesmo texto.
+ */
+export function pathPublico(path: string): string {
+  const p = path.startsWith("/") ? path : `/${path}`;
+  if (p === "/") return "/";
+  if (/\.[a-z0-9]{2,8}$/i.test(p)) return p;
+  return p.endsWith("/") ? p : `${p}/`;
+}
+
 /** Título, descrição, canonical e Open Graph/Twitter de uma página, usando o nome e o idioma configurados no admin. */
-export function seoHead(i: SeoInput): { meta: MetaTag[]; links: { rel: string; href: string; type?: string; title?: string }[] } {
+export function seoHead(i: SeoInput): {
+  meta: MetaTag[];
+  links: { rel: string; href: string; type?: string; title?: string }[];
+} {
   const site = i.site;
   const name = site?.name ?? "";
   const title = buildTitle(i.title, name, i.bareTitle);
   const description = clampText(i.description, DESCRIPTION_MAX);
-  const url = site?.origin ? `${site.origin}${i.path}` : "";
+  const url = site?.origin ? `${site.origin}${pathPublico(i.path)}` : "";
   const imageRaw = i.image || site?.ogImage || "";
   const image = isUrl(imageRaw) ? imageRaw : "";
   const meta: MetaTag[] = [
@@ -70,8 +86,13 @@ export function seoHead(i: SeoInput): { meta: MetaTag[]; links: { rel: string; h
   if (name) meta.push({ property: "og:site_name", content: name });
   if (site?.lang) meta.push({ property: "og:locale", content: site.lang.replace("-", "_") });
   if (url) meta.push({ property: "og:url", content: url });
-  if (image) meta.push({ property: "og:image", content: image }, { name: "twitter:image", content: image });
-  if (image && i.imageAlt?.trim()) meta.push({ property: "og:image:alt", content: i.imageAlt.trim() }, { name: "twitter:image:alt", content: i.imageAlt.trim() });
+  if (image)
+    meta.push({ property: "og:image", content: image }, { name: "twitter:image", content: image });
+  if (image && i.imageAlt?.trim())
+    meta.push(
+      { property: "og:image:alt", content: i.imageAlt.trim() },
+      { name: "twitter:image:alt", content: i.imageAlt.trim() },
+    );
   if (i.articleSection) meta.push({ property: "article:section", content: i.articleSection });
   for (const t of i.articleTags ?? []) if (t) meta.push({ property: "article:tag", content: t });
   if (i.noindex) meta.push({ name: "robots", content: "noindex" });
@@ -80,8 +101,18 @@ export function seoHead(i: SeoInput): { meta: MetaTag[]; links: { rel: string; h
   if (url) links.push({ rel: "canonical", href: url });
   // Leitores de feed acham o RSS/Atom sozinhos pelo <link rel="alternate"> de qualquer página.
   if (site?.origin) {
-    links.push({ rel: "alternate", type: "application/rss+xml", title: `${name || "Blog"} — RSS`, href: `${site.origin}/feed.xml` });
-    links.push({ rel: "alternate", type: "application/atom+xml", title: `${name || "Blog"} — Atom`, href: `${site.origin}/atom.xml` });
+    links.push({
+      rel: "alternate",
+      type: "application/rss+xml",
+      title: `${name || "Blog"} — RSS`,
+      href: `${site.origin}/feed.xml`,
+    });
+    links.push({
+      rel: "alternate",
+      type: "application/atom+xml",
+      title: `${name || "Blog"} — Atom`,
+      href: `${site.origin}/atom.xml`,
+    });
   }
   return { meta, links };
 }

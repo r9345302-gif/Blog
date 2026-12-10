@@ -2,94 +2,111 @@ import { Link } from "@tanstack/react-router";
 import type { Post } from "@/lib/types";
 
 /**
- * Head interna do artigo: a capa ocupa a largura toda como fundo, com olho (assunto),
- * manchete grande, resumo e, na base, três dados sobre o tema — números com fonte que
- * puxam a leitura. O crédito da foto fica dentro da faixa, discretamente.
+ * Head interna do artigo: capa como fundo, chip do assunto, manchete e resumo.
  *
- * Palavras, tempo de leitura e data ficam na linha do autor, logo abaixo da faixa.
+ * Altura contida (no máximo ~60vh no desktop e ~45vh no celular) para o primeiro
+ * parágrafo aparecer sem rolar. Os números do tema saem da imagem e viram uma faixa
+ * abaixo da linha de autoria — texto sobre foto clara é o que mais derrubava contraste.
+ *
+ * O crédito da foto fica numa linha discreta logo abaixo da faixa (não sobre a imagem).
  */
-export function PostHero({
-  post,
-  coverCaption,
-}: {
-  post: Post;
-  /** Legenda + crédito da capa (ex.: "Foto: Fulano / Pexels"). */
-  coverCaption?: string;
-}) {
-  const facts = (post.hero_facts ?? [])
-    .filter((f) => f && f.value?.trim() && f.label?.trim())
-    .slice(0, 3);
-
+export function PostHero({ post }: { post: Post }) {
   return (
-    <section aria-labelledby="post-hero" className="relative isolate w-full overflow-hidden bg-ink text-ink-foreground">
+    <section
+      aria-labelledby="post-hero"
+      className="relative isolate w-full overflow-hidden bg-ink text-ink-foreground"
+    >
       {post.cover_url && (
         <img
           src={post.cover_url}
-          srcSet={post.cover_thumb_url ? `${post.cover_thumb_url} 960w, ${post.cover_url} 1600w` : undefined}
+          srcSet={
+            post.cover_thumb_url
+              ? `${post.cover_thumb_url} 960w, ${post.cover_url} 1600w`
+              : undefined
+          }
           sizes="100vw"
-          alt={post.cover_alt?.trim() || post.title}
-          width={2048}
-          height={878}
+          alt={post.cover_alt?.trim() || ""}
           loading="eager"
           fetchPriority="high"
           decoding="async"
           className="absolute inset-0 -z-10 h-full w-full object-cover"
         />
       )}
-      {/* Escurece o suficiente para o texto branco ler bem, sem apagar a foto. */}
-      <div className="absolute inset-0 -z-10 bg-ink/20" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink/90 via-ink/50 to-transparent" />
-      {/* Base mais escura só onde ficam os números e o crédito. */}
-      <div className="absolute inset-x-0 bottom-0 -z-10 h-1/2 bg-gradient-to-t from-ink via-ink/55 to-transparent" />
+      {/* Overlay reforçado: garante AA do título/resumo mesmo em foto clara (geladeira, parede branca). */}
+      <div className="absolute inset-0 -z-10 bg-ink/45" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/80 to-ink/25" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/90 via-ink/25 to-ink/10" />
 
-      <div className="mx-auto flex max-w-6xl flex-col justify-between px-4 pb-5 pt-10 md:min-h-[490px] md:pb-6 md:pt-12">
-        <div>
-          {post.niche && (
-            <Link
-              to="/nicho/$slug"
-              params={{ slug: post.niche.slug }}
-              className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary hover:underline"
-            >
-              {post.niche.name}
-            </Link>
-          )}
-          <h1
-            id="post-hero"
-            className={`${post.niche ? "mt-3" : ""} max-w-4xl text-4xl font-black leading-[1.03] tracking-tight sm:text-5xl md:text-[3.25rem]`}
+      <div className="mx-auto flex max-w-6xl flex-col justify-end px-4 pb-7 pt-6 min-h-[45vh] md:min-h-0 md:h-[min(60vh,560px)] md:pb-9 md:pt-8">
+        {post.niche && (
+          <Link
+            to="/nicho/$slug"
+            params={{ slug: post.niche.slug }}
+            className="w-fit text-[11px] font-bold uppercase tracking-[0.22em] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
-            {post.title}
-          </h1>
-          {post.excerpt && (
-            <p className="mt-4 max-w-2xl font-serif text-lg leading-snug text-ink-foreground/85 md:text-xl">{post.excerpt}</p>
-          )}
-        </div>
-
-        <div className="mt-9 md:mt-12">
-          {facts.length > 0 && (
-            <>
-              <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.22em] text-ink-foreground/80">
-                O tema em números
-              </p>
-              <dl className="grid gap-5 border-t border-ink-foreground/25 pt-5 sm:grid-cols-3 sm:gap-8">
-                {facts.map((f) => (
-                  <div key={`${f.value}-${f.label}`}>
-                    <dt className="text-2xl font-black tracking-tight md:text-[1.75rem]">{f.value}</dt>
-                    <dd className="mt-1 max-w-xs text-sm leading-snug text-ink-foreground/80">{f.label}</dd>
-                    {f.source?.trim() && (
-                      <dd className="mt-1.5 text-[11px] leading-snug tracking-wide text-ink-foreground/80">{f.source}</dd>
-                    )}
-                  </div>
-                ))}
-              </dl>
-            </>
-          )}
-          {coverCaption && (
-            <p className={`${facts.length > 0 ? "mt-4" : ""} text-right text-[11px] leading-snug text-ink-foreground/80`}>
-              {coverCaption}
-            </p>
-          )}
-        </div>
+            {post.niche.name}
+          </Link>
+        )}
+        <h1
+          id="post-hero"
+          className={`${post.niche ? "mt-3" : ""} max-w-4xl text-3xl font-black leading-[1.05] tracking-tight sm:text-4xl md:text-[3rem]`}
+        >
+          {post.title}
+        </h1>
+        {post.excerpt && (
+          <p className="mt-3 max-w-2xl line-clamp-3 font-serif text-base leading-snug text-ink-foreground/90 md:line-clamp-none md:text-lg">
+            {post.excerpt}
+          </p>
+        )}
       </div>
+    </section>
+  );
+}
+
+/** Crédito/legenda da capa, fora da imagem (contraste previsível). */
+export function PostCoverCredit({ children }: { children?: string }) {
+  if (!children?.trim()) return null;
+  return (
+    <p className="mx-auto max-w-6xl px-4 pt-2 text-right text-[11px] leading-snug text-muted-foreground">
+      {children}
+    </p>
+  );
+}
+
+/**
+ * "O tema em números": faixa compacta fora da imagem, uma linha no desktop.
+ * Cada número aponta para a fonte quando ela existe.
+ */
+export function PostFacts({ facts }: { facts?: Post["hero_facts"] }) {
+  const lista = (facts ?? []).filter((f) => f && f.value?.trim() && f.label?.trim()).slice(0, 3);
+  if (!lista.length) return null;
+  return (
+    <section aria-label="O tema em números" className="border-y border-border bg-secondary/40">
+      <dl className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-6">
+        <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted-foreground">
+          O tema
+          <br className="hidden sm:block" /> em números
+        </div>
+        {lista.map((f) => (
+          <div
+            key={`${f.value}-${f.label}`}
+            className="min-w-0 sm:border-l sm:border-border sm:pl-6"
+          >
+            <dt className="text-xl font-black leading-none tracking-tight text-foreground">
+              {f.value}
+            </dt>
+            <dd className="mt-1 text-xs leading-snug text-muted-foreground">
+              {f.label}
+              {f.source?.trim() && (
+                <>
+                  {" "}
+                  <span className="whitespace-nowrap text-muted-foreground/80">({f.source})</span>
+                </>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

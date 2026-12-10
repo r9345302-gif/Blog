@@ -1,0 +1,288 @@
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { withBase } from "@/lib/utils";
+
+/**
+ * Corpo do artigo: markdown + sumário "Neste artigo" + âncoras por H2 + tabelas que
+ * rolam no celular em vez de estourar a largura.
+ *
+ * Os ids dos H2 são derivados do próprio texto, iguais aos do sumário — nada de índice
+ * posicional, que quebra quando o artigo é editado.
+ */
+
+/** Texto puro de um nó React (título com negrito, link etc. vira texto corrido). */
+function textoDe(node: ReactNode): string {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textoDe).join("");
+  if (typeof node === "object" && "props" in (node as never)) {
+    return textoDe((node as { props?: { children?: ReactNode } }).props?.children);
+  }
+  return "";
+}
+
+/** Slug estável e legível: "Como montar o orçamento" → "como-montar-o-orcamento". */
+export function slugDeTitulo(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .slice(0, 60)
+    .replace(/^-+|-+$/g, "");
+}
+
+export interface ItemSumario {
+  id: string;
+  texto: string;
+}
+
+/** Lê os "## " do markdown e monta o sumário, resolvendo ids repetidos. */
+export function montarSumario(markdown: string): ItemSumario[] {
+  const usados = new Map<string, number>();
+  const itens: ItemSumario[] = [];
+  for (const linha of markdown.split("\n")) {
+    const m = /^##\s+(.+?)\s*$/.exec(linha);
+    if (!m?.[1]) continue;
+    const texto = m[1].replace(/[*_`[\]]/g, "").trim();
+    const base = slugDeTitulo(texto) || `secao-${itens.length + 1}`;
+    const n = (usados.get(base) ?? 0) + 1;
+    usados.set(base, n);
+    itens.push({ id: n === 1 ? base : `${base}-${n}`, texto });
+  }
+  return itens;
+}
+
+/** Botão "copiar link da seção": aparece no hover/foco (sempre visível no toque). */
+function CopiarAncora({ id, titulo }: { id: string; titulo: string }) {
+  const [copiado, setCopiado] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  async function copiar() {
+    const url = `${window.location.origin}${window.location.pathname.replace(/\/$/, "")}/#${id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const el = document.createElement("textarea");
+      el.value = url;
+      el.setAttribute("readonly", "");
+      el.style.position = "fixed";
+      el.style.opacity = "0";
+      document.body.appendChild(el);
+      el.select();
+      try {
+        document.execCommand("copy");
+      } catch {
+        /* sem Clipboard API: o link permanece na barra de endereço */
+      }
+      document.body.removeChild(el);
+    }
+    setCopiado(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopiado(false), 2000);
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={copiar}
+      aria-label={`Copiar link da seção ${titulo}`}
+      className="ml-2 inline-flex h-7 w-7 shrink-0 translate-y-0.5 items-center justify-center rounded border border-transparent text-muted-foreground opacity-100 transition hover:border-border hover:text-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+    >
+      {copiado ? (
+        <span aria-hidden className="text-[10px] font-bold text-primary">
+          ✓
+        </span>
+      ) : (
+        <span aria-hidden className="text-sm">
+          #
+        </span>
+      )}
+      <span className="sr-only" role="status" aria-live="polite">
+        {copiado ? "Link copiado" : ""}
+      </span>
+    </button>
+  );
+}
+
+export function CorpoDoArtigo({
+  markdown,
+  sumario,
+  aposPrimeiro,
+}: {
+  markdown: string;
+  sumario: ItemSumario[];
+  /** Conteúdo que entra depois do primeiro parágrafo (usado no celular para a faixa de números). */
+  aposPrimeiro?: ReactNode;
+}) {
+  // Contador de ids repetidos. Zera a cada render do corpo, antes de os H2 renderizarem,
+  // para o id de um título não mudar a cada re-render (isso quebraria os links do sumário).
+  const contador = useRef(new Map<string, number>());
+  contador.current.clear();
+
+  const components: Components = {
+    h2: ({ children }) => {
+      const texto = textoDe(children).trim();
+      const base = slugDeTitulo(texto) || "secao";
+      const n = (contador.current.get(base) ?? 0) + 1;
+      contador.current.set(base, n);
+      const id = n === 1 ? base : `${base}-${n}`;
+      return (
+        <h2 id={id} className="group scroll-mt-24">
+          {children}
+          <CopiarAncora id={id} titulo={texto} />
+        </h2>
+      );
+    },
+    table: ({ children }) => (
+      <div
+        role="region"
+        aria-label="Tabela com rolagem horizontal"
+        tabIndex={0}
+        className="my-6 overflow-x-auto border border-border shadow-[inset_-12px_0_12px_-12px_rgba(0,0,0,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <table className="w-full min-w-[520px] border-collapse text-sm">{children}</table>
+      </div>
+    ),
+    a: ({ href, children }) =>
+      href && href.startsWith("/") && !href.startsWith("//") ? (
+        <a href={withBase(href)}>{children}</a>
+      ) : (
+        <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+          {children}
+        </a>
+      ),
+    img: ({ src, alt, title }) => (
+      <span className="my-8 block rounded-2xl border border-border bg-muted/40 p-3 md:p-4">
+        <img
+          src={src}
+          alt={alt ?? ""}
+          loading="lazy"
+          decoding="async"
+          className="w-full rounded-xl"
+        />
+        {title && (
+          <span className="mt-3 block px-1 text-xs leading-relaxed text-muted-foreground">
+            {title}
+          </span>
+        )}
+      </span>
+    ),
+    blockquote: ({ children }) => (
+      <aside className="my-8 rounded-2xl border border-border bg-muted/60 p-5 md:p-6">
+        <div className="flex gap-3">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            className="mt-0.5 h-5 w-5 shrink-0 text-primary"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .9 1.7l.1.5h5.2l.1-.5c.1-.7.4-1.3.9-1.7A6 6 0 0 0 12 3Z"
+            />
+          </svg>
+          <div className="min-w-0 space-y-2">{children}</div>
+        </div>
+      </aside>
+    ),
+  };
+
+  const corte = useMemo(() => cortePrimeiroParagrafo(markdown), [markdown]);
+
+  return (
+    <>
+      {sumario.length > 1 && <SumarioMobile itens={sumario} />}
+      <div className="prose-article mt-8">
+        {corte ? (
+          <>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+              {corte.primeiro}
+            </ReactMarkdown>
+            {aposPrimeiro}
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+              {corte.resto}
+            </ReactMarkdown>
+          </>
+        ) : (
+          <>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+              {markdown}
+            </ReactMarkdown>
+            {aposPrimeiro}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+/**
+ * Divide o markdown depois do primeiro parágrafo, para encaixar um bloco no meio sem
+ * quebrar o resto. Só divide quando o primeiro trecho parece mesmo um parágrafo de
+ * abertura (tamanho razoável e sem começar por tabela/lista/código).
+ */
+function cortePrimeiroParagrafo(md: string): { primeiro: string; resto: string } | null {
+  if (!md) return null;
+  const i = md.indexOf("\n\n");
+  if (i < 40 || i > 1200) return null;
+  const primeiro = md.slice(0, i).trim();
+  const resto = md.slice(i + 2).trim();
+  if (!resto) return null;
+  if (/^(\||#{1,6}\s|[-*]\s|\d+\.\s|>|```)/m.test(primeiro)) return null;
+  return { primeiro, resto };
+}
+
+function SumarioMobile({ itens }: { itens: ItemSumario[] }) {
+  return (
+    <details className="mt-6 border border-border bg-card px-4 py-3 md:hidden">
+      <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        Neste artigo
+      </summary>
+      <nav aria-label="Sumário do artigo" className="mt-2">
+        <ol className="space-y-1.5 text-sm">
+          {itens.map((i) => (
+            <li key={i.id}>
+              <a href={`#${i.id}`} className="hover:text-primary">
+                {i.texto}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </details>
+  );
+}
+
+/** Sumário lateral (desktop): fica no contêiner sticky da coluna direita. */
+export function SumarioLateral({ itens }: { itens: ItemSumario[] }) {
+  if (itens.length < 2) return null;
+  return (
+    <nav aria-labelledby="sumario-titulo" className="hidden md:block">
+      <h2
+        id="sumario-titulo"
+        className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground"
+      >
+        Neste artigo
+      </h2>
+      <ol className="mt-2 space-y-1.5 border-l border-border pl-3 text-sm">
+        {itens.map((i) => (
+          <li key={i.id}>
+            <a
+              href={`#${i.id}`}
+              className="block py-0.5 leading-snug text-muted-foreground hover:text-primary"
+            >
+              {i.texto}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}

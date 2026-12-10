@@ -1,30 +1,57 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { nichesQuery, nicheTagStatsQuery, postsQuery } from "@/lib/api";
-import { groupNiches, navLabel } from "@/lib/niche-groups";
-import type { Niche } from "@/lib/types";
-import { SectionTitle } from "@/components/blog/PostCards";
+import {
+  nicheCountsQuery,
+  nichesQuery,
+  postsQuery,
+  settingsQuery,
+  tagCountsQuery,
+} from "@/lib/api";
+import { gruposDeAssuntos } from "@/lib/taxonomy";
+import type { Post } from "@/lib/types";
+import { SectionTitle, ListCard } from "@/components/blog/PostCards";
 import { LoadMoreList } from "@/components/blog/LoadMoreList";
+import { EmailSignup } from "@/components/blog/EmailSignup";
+import { blogConfig } from "@/data/blog.config";
 import { loadSite, seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/nicho/$slug")({
   loader: async ({ context: { queryClient }, params }) => {
-    const [niches, site] = await Promise.all([queryClient.ensureQueryData(nichesQuery()), loadSite(queryClient)]);
+    const [niches, site, settings] = await Promise.all([
+      queryClient.ensureQueryData(nichesQuery()),
+      loadSite(queryClient),
+      queryClient.ensureQueryData(settingsQuery()),
+    ]);
     const niche = niches.find((n) => n.slug === params.slug);
     if (!niche) throw notFound();
-    await Promise.all([
+    const [totais] = await Promise.all([
+      queryClient.ensureQueryData(nicheCountsQuery(niches)),
       queryClient.ensureQueryData(postsQuery({ nicheId: niche.id, limit: 12 })),
-      queryClient.ensureQueryData(nicheTagStatsQuery(niche.id)),
+      queryClient.ensureQueryData(tagCountsQuery()),
+      queryClient.ensureQueryData(postsQuery({ limit: 30 })),
     ]);
-    return { name: niche.name, description: niche.description, slug: params.slug, site };
+    const total = totais[niche.id] ?? 0;
+    return {
+      name: niche.name,
+      description: niche.description,
+      slug: params.slug,
+      site,
+      total,
+      disclaimer: settings.sensitive_disclaimer?.trim() ?? "",
+    };
   },
   head: ({ loaderData }) => {
-    if (!loaderData) return { meta: [{ title: "Assunto não encontrado" }, { name: "robots", content: "noindex" }] };
+    if (!loaderData)
+      return {
+        meta: [{ title: "Assunto não encontrado" }, { name: "robots", content: "noindex" }],
+      };
     return seoHead({
       site: loaderData.site,
       title: loaderData.name,
       description: loaderData.description || `Artigos sobre ${loaderData.name}.`,
       path: `/nicho/${loaderData.slug}`,
+      // Assunto sem artigo não entra no Google; sai sozinho quando o primeiro for publicado.
+      noindex: loaderData.total === 0,
     });
   },
   component: NichePage,
@@ -33,74 +60,157 @@ export const Route = createFileRoute("/nicho/$slug")({
 function NichePage() {
   const { slug } = Route.useParams();
   const { data: niches } = useSuspenseQuery(nichesQuery());
+  const { data: totais } = useSuspenseQuery(nicheCountsQuery(niches));
   const niche = niches.find((n) => n.slug === slug);
   if (!niche) return null;
-  return <NicheContent niche={niche} />;
+
+  const grupos = gruposDeAssuntos(niches, totais);
+  const assunto = grupos.flatMap((g) => g.assuntos).find((a) => a.slug === slug);
+  if (!assunto) return null;
+
+  return <NicheContent assunto={assunto} grupos={grupos} />;
 }
 
-function NicheContent({ niche }: { niche: Niche }) {
-  const { data: posts } = useSuspenseQuery(postsQuery({ nicheId: niche.id, limit: 12 }));
-  const { data: popularTags } = useSuspenseQuery(nicheTagStatsQuery(niche.id));
-  const { data: niches } = useSuspenseQuery(nichesQuery());
-  const others = niches.filter((n) => n.id !== niche.id);
+function NicheContent({
+  assunto,
+  grupos,
+}: {
+  assunto: ReturnType<typeof gruposDeAssuntos>[number]["assuntos"][number];
+  grupos: ReturnType<typeof gruposDeAssuntos>;
+}) {
+  const { data: posts } = useSuspenseQuery(postsQuery({ nicheId: assunto.id, limit: 12 }));
+  const { data: tagCounts } = useSuspenseQuery(tagCountsQuery());
+  const { data: recentes } = useSuspenseQuery(postsQuery({ limit: 30 }));
+  const { disclaimer } = Route.useLoaderData();
+
+  // Só aparece o assunto-irmão e o grupo dele.
+  const grupo = grupos.find((g) => g.slug === assunto.grupoSlug);
+  const irmaos = (grupo?.assuntos ?? []).filter((a) => a.id !== assunto.id);
+  const vizinhos = new Set(irmaos.map((a) => a.id));
+
+  const tagsDoAssunto = tagCounts
+    .filter((t) => t.assuntos.includes(assunto.slug) && t.total >= 2)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 10);
+
+  const proximos = recentes.filter((p) => p.niche_id && vizinhos.has(p.niche_id)).slice(0, 3);
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
       <p className="text-xs font-bold uppercase tracking-widest text-primary">Assunto</p>
-      <h1 className="mt-2 text-5xl font-black tracking-tight">{niche.name}</h1>
-      {niche.description && <p className="mt-3 max-w-2xl text-lg text-muted-foreground">{niche.description}</p>}
-      {popularTags.length > 0 && (
-        <section aria-labelledby="niche-tags-title" className="mt-7">
-          <h2 id="niche-tags-title" className="text-xs font-bold uppercase text-muted-foreground">Temas mais usados</h2>
+      <h1 className="mt-2 text-4xl font-black tracking-tight md:text-5xl">{assunto.nome}</h1>
+
+      {assunto.descricaoCurta && (
+        <p className="mt-3 line-clamp-2 max-w-2xl text-lg leading-snug text-muted-foreground">
+          {assunto.descricaoCurta}
+        </p>
+      )}
+
+      <p className="mt-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        {assunto.emBreve
+          ? "Primeiros artigos a caminho"
+          : `${assunto.total} ${assunto.total === 1 ? "artigo" : "artigos"}`}
+      </p>
+
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Link
+          to="/assuntos"
+          hash="receber"
+          className="bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          {assunto.emBreve
+            ? blogConfig.email.microcopy.assuntoVazio.replace("{assunto}", assunto.nomeCurto)
+            : `Receber novidades de ${assunto.nomeCurto}`}
+        </Link>
+        <details className="group">
+          <summary className="cursor-pointer text-sm font-semibold text-primary marker:content-none hover:underline">
+            Saiba mais
+          </summary>
+          <div className="mt-3 max-w-2xl border-l-2 border-border pl-4">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {assunto.descricaoLonga}
+            </p>
+            {disclaimer && (
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground/80">{disclaimer}</p>
+            )}
+          </div>
+        </details>
+      </div>
+
+      {tagsDoAssunto.length > 0 && (
+        <section aria-labelledby="niche-tags-title" className="mt-8">
+          <h2 id="niche-tags-title" className="text-xs font-bold uppercase text-muted-foreground">
+            Temas mais usados
+          </h2>
           <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-            {popularTags.map(({ tag, postCount }) => (
-              <li key={tag.id}>
-                <Link to="/tag/$slug" params={{ slug: tag.slug }} className="text-sm font-semibold hover:text-primary">
-                  #{tag.name} <span className="font-normal text-muted-foreground">{postCount}</span>
+            {tagsDoAssunto.map((t) => (
+              <li key={t.slug}>
+                <Link
+                  to="/tag/$slug"
+                  params={{ slug: t.slug }}
+                  className="text-sm font-semibold hover:text-primary"
+                >
+                  {t.name} <span className="font-normal text-muted-foreground">{t.total}</span>
                 </Link>
               </li>
             ))}
           </ul>
         </section>
       )}
-      <div className="mt-12">
-        <SectionTitle>Artigos</SectionTitle>
-        {posts.length === 0 ? (
-          <div className="border border-border bg-card px-6 py-10 text-center">
-            <p className="text-lg font-bold">Ainda não há artigos sobre este assunto.</p>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-              O robô ainda está preparando os primeiros textos deste nicho. Enquanto isso, explore
-              todos os artigos ou busque outro assunto.
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link to="/arquivo" className="inline-flex items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-                Ver todos os artigos
-              </Link>
-              <Link to="/busca" search={{ q: "" }} className="inline-flex items-center justify-center border border-input bg-background px-4 py-2 text-sm font-medium hover:border-primary hover:text-primary">
-                Buscar artigos
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <LoadMoreList key={niche.id} initial={posts} pageSize={12} filter={{ nicheId: niche.id }} />
-        )}
-      </div>
-      {others.length > 0 && (
+
+      {assunto.emBreve ? (
+        <EmptyNiche assunto={assunto} proximos={proximos} />
+      ) : (
+        <div className="mt-12">
+          <SectionTitle>Artigos</SectionTitle>
+          <LoadMoreList
+            key={assunto.id}
+            initial={posts}
+            pageSize={blogConfig.porPagina}
+            filter={{ nicheId: assunto.id }}
+          />
+        </div>
+      )}
+
+      {irmaos.length > 0 && (
         <section aria-labelledby="other-niches-title" className="mt-16 border-t border-border pt-8">
-          <h2 id="other-niches-title" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Explore também</h2>
-          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {groupNiches(others).map((g) => (
-              <div key={g.label}>
-                <h3 className="text-[11px] font-bold uppercase tracking-widest text-primary">{g.label}</h3>
+          <h2
+            id="other-niches-title"
+            className="text-xs font-bold uppercase tracking-widest text-muted-foreground"
+          >
+            Explore também
+          </h2>
+          <div className="mt-4 grid gap-6 sm:grid-cols-2">
+            {Object.entries(
+              irmaos.reduce<Record<string, typeof irmaos>>((acc, a) => {
+                (acc[a.grupoSlug] ||= []).push(a);
+                return acc;
+              }, {}),
+            ).map(([slug, lista]) => (
+              <div key={slug}>
+                <h3 className="text-[11px] font-bold uppercase tracking-widest text-primary">
+                  {grupos.find((g) => g.slug === slug)?.nome ?? "Outros assuntos"}
+                </h3>
                 <ul className="mt-2">
-                  {g.niches.map((n) => (
-                    <li key={n.id}>
+                  {lista.map((a) => (
+                    <li key={a.id}>
                       <Link
                         to="/nicho/$slug"
-                        params={{ slug: n.slug }}
+                        params={{ slug: a.slug }}
                         className="group flex items-baseline justify-between gap-3 border-b border-border/60 py-2 text-sm font-semibold hover:text-primary"
                       >
-                        <span>{navLabel(n)}</span>
-                        <span aria-hidden className="text-muted-foreground group-hover:text-primary">
+                        <span>
+                          {a.nomeCurto}
+                          {a.emBreve && (
+                            <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                              em breve
+                            </span>
+                          )}
+                        </span>
+                        <span
+                          aria-hidden
+                          className="text-muted-foreground group-hover:text-primary"
+                        >
                           →
                         </span>
                       </Link>
@@ -113,5 +223,56 @@ function NicheContent({ niche }: { niche: Niche }) {
         </section>
       )}
     </div>
+  );
+}
+
+/** Assunto ainda sem artigo: continua visível, avisa e convida (sem bloquear a leitura). */
+function EmptyNiche({
+  assunto,
+  proximos,
+}: {
+  assunto: { nomeCurto: string; nome: string };
+  proximos: Post[];
+}) {
+  return (
+    <section aria-labelledby="empty-niche-title" className="mt-10 border-t border-border pt-8">
+      <h2 id="empty-niche-title" className="text-xl font-bold">
+        Estamos preparando os primeiros artigos sobre {assunto.nomeCurto}.
+      </h2>
+      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+        Este assunto já está no índice, mas ainda não tem texto publicado. Deixe seu e-mail para ser
+        avisado quando o primeiro sair — ou procure outro tema enquanto isso.
+      </p>
+
+      <div className="mt-5 max-w-xl">
+        <EmailSignup variante="assunto" assunto={assunto.nomeCurto} />
+      </div>
+
+      {proximos.length > 0 && (
+        <>
+          <h3 className="mt-10 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+            Enquanto isso, leia
+          </h3>
+          <div className="mt-4 grid gap-8 md:grid-cols-3">
+            {proximos.map((p) => (
+              <div key={p.id} className="[&_article]:grid-cols-1">
+                <ListCard
+                  post={p}
+                  box="(min-width: 1152px) 300px, (min-width: 768px) 33vw, 100vw"
+                />
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <Link
+        to="/busca"
+        search={{ q: "" }}
+        className="mt-6 inline-block text-sm font-bold text-primary hover:underline"
+      >
+        Buscar em todos os assuntos →
+      </Link>
+    </section>
   );
 }
