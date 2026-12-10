@@ -44,6 +44,7 @@ Para montar o sistema do zero, veja o [DEPLOY.md](../DEPLOY.md). Aqui está o di
 2. GitHub → Actions → **Robô de posts (IA)**. Se o workflow estiver desativado, clique em "Enable workflow". O GitHub desliga agendamentos de repositório público depois de 60 dias sem atividade; o workflow **Manter agendamentos ativos** reativa tudo toda segunda-feira.
 3. Se a última execução está vermelha, abra o passo que falhou. Se aparecer "SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são obrigatórios", falta um secret ou uma variable (veja o DEPLOY.md, seção 3).
 4. Se está verde e não há posts novos, é normal em dois casos: nenhum nicho venceu ainda (cada nicho publica no máximo 1 vez por dia, na hora configurada) ou o nicho está pausado ou desativado.
+   - "Na fila" não é erro: a hora marcada é quando o assunto entra na fila, e ele é publicado na rodada seguinte. Se sobrar fila, a rodada já pede a próxima na hora (até 6 seguidas), porque o GitHub atrasa e às vezes pula horários agendados.
 5. Para testar agora: Actions → Robô de posts (IA) → Run workflow.
 
 ### Um nicho aparece como "Pausado"
@@ -51,9 +52,6 @@ O robô tenta de novo com espera crescente e só pausa depois de 5 falhas em 24 
 
 ### Aprovei ou editei algo e o site não mudou
 A mudança entra no ar em até uns 20 minutos (a próxima rodada do robô pede a recriação). Saúde do robô → Site mostra se há mudanças esperando. Se passar muito disso, abra Actions → **Publicar site**: se estiver vermelho, o passo "Verificar o site gerado" diz o que faltou, e o site anterior continua no ar enquanto isso. Só como último recurso, crie a variável `VERIFY_BUILD` com o valor `off` para publicar sem a verificação.
-
-### Clico num post ou assunto e a página não muda (só abre recarregando)
-Isso aconteceu no site ao vivo em 09/12/2026 e a causa era o site publicado estar desatualizado: o rodapé da versão antiga dizia "Powered by Supabase & Next.js" e mostrava seções ("Mais lidas", "Também pode gostar") que não existem no código atual. O código atual usa `<Link>` do roteador em todos os links internos, com o prefixo da subpasta (`/Blog/`), e a navegação sem recarregar é coberta pelo teste `src/test/app-routing.test.tsx` (navega da home para um post e um nicho e volta). Se voltar a acontecer: abra Actions → **Publicar site** e veja se a última execução está verde — se estiver vermelha, o site antigo continua no ar e o passo "Verificar o site gerado" diz o motivo. Depois de um deploy verde, limpe o cache do navegador (ou abra em aba anônima) e clique de novo sem recarregar.
 
 ### Erros do Gemini
 - **429 / limite de uso:** a cota é da chave daquele nicho. O robô tenta aquele nicho de novo em 1 hora e segue para os outros, que têm chaves próprias. Se a cota do dia acabou, só volta quando ela renovar.
@@ -104,42 +102,6 @@ Cada arquivo de `supabase/patches/` termina com um bloco "DESFAZER". Rode só o 
 - **Supabase:** confira os limites do seu plano. Projetos gratuitos podem ser pausados por inatividade; o robô, rodando, mantém o projeto ativo.
 - Cada nicho publica no máximo 1 artigo por dia (o intervalo mínimo é 1 dia).
 - O site em subpasta do `github.io` tem limites de SEO (por exemplo, o `robots.txt` do site é ignorado). Envie o `sitemap.xml` ao Google Search Console.
-
-## Segurança
-
-Checklist (confirmado em 09/12/2026, salvo o último item):
-
-- [x] Patch `003b` rodado no Supabase: visitantes leem só as colunas públicas dos nichos; comentários e avaliações só entram pelas funções `add_comment` e `rate_post`.
-- [x] Cadastro público desligado (Supabase → Authentication → Sign In / Providers → "Allow new users to sign up" desligado).
-- [x] Verificação em duas etapas (MFA/TOTP) ligada na conta admin.
-- [x] Backup semanal num balde **privado** (`backups`); não inclui a chave do Gemini.
-- [ ] **Pendente — só no painel do GitHub:** Settings → Code security → ligar **Secret scanning** e **Push protection**; Settings → Secrets and variables → Actions → apagar o secret **`GEMINI_API_KEY`** (não é mais usada: a chave do Gemini hoje é uma por nicho, em Admin → Nichos → Inteligência artificial). A API do GitHub não permite verificar esses itens por aqui — confira no painel.
-
-### O que a CI verifica (e o que ainda não bloqueia)
-
-- **Bloqueiam o merge:** testes do robô (`scripts/tests/*.check.ts`), testes do site (Vitest), verificação de segredos (`scripts/check-secrets.ts`) e lint **só dos arquivos alterados** no PR.
-- **Ainda informativos:** `tsc --noEmit` (9 erros pré-existentes: 8 em `src/lib/pipeline-core.ts`, 1 em `src/routes/post.$slug.tsx`) e o lint do repositório inteiro (1.312 problemas, a maioria Prettier). Não rode formatação no repo inteiro para limpar isso: o diff ficaria enorme. Quando esses erros forem corrigidos, tire o `continue-on-error` do passo "Tipos" em `.github/workflows/ci.yml`.
-- **Dependabot:** atualizações semanais de GitHub Actions e npm (`.github/dependabot.yml`, inclui `scripts/`). Revise os PRs dele como qualquer outro PR.
-
-### Verificação de segredos
-
-`scripts/check-secrets.ts` procura padrões de chave de verdade (JWT do Supabase, chave do Google, `sk-...`, atribuição de segredo com valor) nos arquivos versionados. Referências como `${{ secrets.X }}` e `process.env.X` não disparam. **Nunca imprime valores** — só arquivo, linha e o nome do padrão. Para rodar local:
-
-```sh
-node --experimental-strip-types scripts/check-secrets.ts
-```
-
-### Política de segurança do site (CSP)
-
-O GitHub Pages não permite cabeçalhos HTTP, então a proteção vai por meta tag em `src/routes/__root.tsx`: nada de plugins, nada de `<base>` externo, formulários só para o próprio site, estilos e fontes só do próprio site, imagens do próprio site/`data:`/https, e rede só para o próprio site, o Supabase e as APIs do Google usadas pelo painel (teste da chave do Gemini e PageSpeed). Por isso o script do tema é um arquivo externo (`public/theme-init.js`), o campo-isca dos comentários é uma classe CSS (`.comment-honeypot`) e a cor da capa sem imagem vai por variável CSS via JavaScript (`.cover-color-field`).
-
-O que a meta **não** cobre, de propósito: não há `script-src` — o HTML pré-renderizado do TanStack Start embute scripts inline de inicialização (hidratação e rolagem) que um `script-src 'self'` bloquearia e quebraria a navegação, e o Pages não entrega nonce nem cabeçalho por resposta. `frame-ancestors` e `X-Content-Type-Options` também não funcionam por meta. O componente de gráficos (`src/components/ui/chart.tsx`) injeta um bloco `<style>` que uma CSP estrita bloquearia — hoje ele não é usado por nenhum código do site; se voltar a ser usado, converta as variáveis para CSSOM como em `Cover.tsx`.
-
-### Se uma chave vazar
-
-1. Revogue a chave na origem (Supabase → Project Settings → API → girar a chave; Google AI Studio → apagar a chave do Gemini).
-2. Atualize o secret no GitHub (Settings → Secrets and variables → Actions) — nunca cole a chave nova em conversa, print ou arquivo.
-3. Se a chave chegou a entrar num commit, avise antes de reescrever o histórico: o projeto é conectado ao Lovable e reescrever commits publicados pode perder o histórico de lá.
 
 ## Para quem altera o código
 
@@ -271,10 +233,3 @@ Os arquivos ficam em `public/`: `favicon.ico` (16 a 256 px), `icon-32.png`, `ico
 O `head` declara os ícones e o `site.webmanifest` em `src/routes/__root.tsx`. A imagem de compartilhamento padrão é `site_settings.og_image_url`; cada artigo usa a própria capa quando existe.
 
 Para trocar a marca, exporte o PNG com fundo transparente, gere os tamanhos e substitua os arquivos em `public/`. Manter os mesmos nomes evita mexer no código.
-
-## Tema escuro, menu mobile e estados vazios (dezembro/2026)
-
-- **Tema escuro:** botão de sol/lua no cabeçalho (sempre visível, inclusive no celular). A escolha é salva no navegador do visitante; sem escolha, vale a preferência do sistema.
-- **Menu mobile:** o botão hambúrguer anuncia se está aberto ou fechado, fecha com Escape e ao trocar de página, e o painel traz um campo de busca.
-- **Home sem repetição:** quando não há artigos fora do destaque, a seção "Últimas publicações" mostra um convite para ver todos os artigos, em vez de repetir os destaques.
-- **Nicho sem artigos:** a página do assunto explica que ainda não há artigos e oferece os botões "Ver todos os artigos" e "Buscar artigos".

@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { Panel } from "./AdminApp";
 
 const db = () => supabase!;
-const STALE_MIN = 60; // o robô roda a cada ~15 min; o GitHub às vezes atrasa
+const STALE_MIN = 60; // o robô tenta a cada ~5 min; 1 h sem nada já merece atenção
 const REFRESH = 60_000;
 
 interface RobotStatus {
@@ -52,7 +52,8 @@ const tones = {
 function nicheState(n: NicheRow) {
   if (!n.active) return { label: "Desativado", cls: "bg-secondary text-muted-foreground" };
   if (n.paused_reason) return { label: "Pausado", cls: "bg-red-100 text-red-800" };
-  if (new Date(n.next_run_at).getTime() <= Date.now()) return { label: "Vencido — entra na fila", cls: "bg-amber-100 text-amber-900" };
+  if (new Date(n.next_run_at).getTime() <= Date.now())
+    return { label: "Na fila — publica na próxima rodada", cls: "bg-amber-100 text-amber-900" };
   return { label: "Aguardando a hora", cls: "bg-green-100 text-green-900" };
 }
 
@@ -68,13 +69,21 @@ export function HealthTab() {
   const site = useQuery({
     queryKey: ["health-site"],
     refetchInterval: REFRESH,
-    queryFn: async () => ((await db().from("site_state").select("*").eq("id", 1).maybeSingle()).data as SiteState | null) ?? null,
+    queryFn: async () =>
+      ((await db().from("site_state").select("*").eq("id", 1).maybeSingle())
+        .data as SiteState | null) ?? null,
   });
   const niches = useQuery({
     queryKey: ["health-niches"],
     refetchInterval: REFRESH,
     queryFn: async () =>
-      ((await db().from("niches").select("id,name,active,paused_reason,next_run_at").order("sort_order").order("name")).data ?? []) as NicheRow[],
+      ((
+        await db()
+          .from("niches")
+          .select("id,name,active,paused_reason,next_run_at")
+          .order("sort_order")
+          .order("name")
+      ).data ?? []) as NicheRow[],
   });
   const lastPosts = useQuery({
     queryKey: ["health-last-posts"],
@@ -96,7 +105,13 @@ export function HealthTab() {
   const pending = useQuery({
     queryKey: ["health-pending"],
     refetchInterval: REFRESH,
-    queryFn: async () => (await db().from("posts").select("id", { count: "exact", head: true }).eq("status", "pending")).count ?? 0,
+    queryFn: async () =>
+      (
+        await db()
+          .from("posts")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending")
+      ).count ?? 0,
   });
   const errors = useQuery({
     queryKey: ["health-errors"],
@@ -114,7 +129,9 @@ export function HealthTab() {
 
   const row = status.data?.row ?? null;
   const missing = status.data?.missing ?? false;
-  const ageMin = row?.last_run_at ? (Date.now() - new Date(row.last_run_at).getTime()) / 60000 : null;
+  const ageMin = row?.last_run_at
+    ? (Date.now() - new Date(row.last_run_at).getTime()) / 60000
+    : null;
   const stale = ageMin != null && ageMin > STALE_MIN;
   const tone: keyof typeof tones = missing || ageMin == null ? "amber" : stale ? "red" : "green";
   const headline = status.isLoading
@@ -124,7 +141,7 @@ export function HealthTab() {
       : ageMin == null
         ? "O robô ainda não registrou nenhuma execução."
         : stale
-          ? `O robô parece parado: última execução ${ago(row?.last_run_at)} (o esperado é a cada ~15 min).`
+          ? `O robô parece parado: última execução ${ago(row?.last_run_at)} (o esperado é de 5 em 5 minutos).`
           : `Robô ativo — última execução ${ago(row?.last_run_at)}.`;
 
   const changedAt = site.data ? new Date(site.data.content_changed_at).getTime() : 0;
@@ -139,8 +156,9 @@ export function HealthTab() {
         {headline}
         {stale && (
           <p className="mt-2 font-normal">
-            Abra o GitHub → Actions → "Robô de posts" e veja o último resultado. O GitHub desliga agendamentos de repositório público depois de 60 dias
-            sem atividade; o workflow "Manter agendamentos ativos" existe para evitar isso (se estiver desligado, ative-o em Actions).
+            Abra o GitHub → Actions → "Robô de posts" e veja o último resultado. O GitHub desliga
+            agendamentos de repositório público depois de 60 dias sem atividade; o workflow "Manter
+            agendamentos ativos" existe para evitar isso (se estiver desligado, ative-o em Actions).
           </p>
         )}
       </div>
@@ -149,18 +167,26 @@ export function HealthTab() {
         <Panel title="Robô">
           <dl className="space-y-3 text-sm">
             <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Última execução</dt>
+              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Última execução
+              </dt>
               <dd>
                 {when(row?.last_run_at ?? null)}
-                {row?.last_result ? <span className="block text-muted-foreground">{row.last_result}</span> : null}
+                {row?.last_result ? (
+                  <span className="block text-muted-foreground">{row.last_result}</span>
+                ) : null}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Último post publicado pelo robô</dt>
+              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Último post publicado pelo robô
+              </dt>
               <dd>{when(row?.last_publish_at ?? null)}</dd>
             </div>
             <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Último erro</dt>
+              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Último erro
+              </dt>
               <dd>
                 {row?.last_error ? (
                   <>
@@ -178,17 +204,21 @@ export function HealthTab() {
         <Panel title="Site">
           <dl className="space-y-3 text-sm">
             <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Atualização do site</dt>
+              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Atualização do site
+              </dt>
               <dd>
                 {!site.data
                   ? "Indisponível (rode o patch SQL 002)."
                   : waitingDeploy
-                    ? "Há mudanças aguardando publicação — entram no ar na próxima rodada do robô (até ~20 min)."
+                    ? "Há mudanças aguardando publicação — entram no ar na próxima rodada do robô."
                     : "Site em dia com o conteúdo."}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Posts aguardando revisão</dt>
+              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Posts aguardando revisão
+              </dt>
               <dd>{pending.data ?? 0}</dd>
             </div>
           </dl>
@@ -213,8 +243,14 @@ export function HealthTab() {
                   <tr key={n.id} className="border-t align-top">
                     <td className="py-2 pr-4 font-semibold">{n.name}</td>
                     <td className="py-2 pr-4">
-                      <span className={`inline-block px-2 py-0.5 text-xs font-bold ${st.cls}`}>{st.label}</span>
-                      {n.paused_reason ? <span className="mt-1 block max-w-md break-words text-xs text-red-700">{n.paused_reason}</span> : null}
+                      <span className={`inline-block px-2 py-0.5 text-xs font-bold ${st.cls}`}>
+                        {st.label}
+                      </span>
+                      {n.paused_reason ? (
+                        <span className="mt-1 block max-w-md break-words text-xs text-red-700">
+                          {n.paused_reason}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="py-2 pr-4">{when(n.next_run_at)}</td>
                     <td className="py-2">{ago(lastPosts.data?.[n.id])}</td>
@@ -224,6 +260,12 @@ export function HealthTab() {
             </tbody>
           </table>
         </div>
+        <p className="mt-4 text-xs text-muted-foreground">
+          A hora marcada é quando o assunto entra na fila — ele é publicado na rodada seguinte, um
+          assunto por vez. O GitHub dispara as rodadas com alguns minutos de atraso e, quando está
+          sobrecarregado, pula horários; por isso a rodada que encontra fila já pede a próxima na
+          hora. Um assunto que ficou "na fila" por muito tempo aparece no bloco acima.
+        </p>
       </Panel>
 
       <Panel title="Erros recentes do pipeline">
@@ -233,8 +275,11 @@ export function HealthTab() {
           <ul className="divide-y text-sm">
             {(errors.data ?? []).map((e) => (
               <li key={e.id} className="py-2">
-                <span className="font-semibold">{e.niche?.name ?? "—"}</span> · {e.step} · <span className="text-muted-foreground">{when(e.created_at)}</span>
-                <span className="block break-words text-red-700">{(e.message ?? "").slice(0, 300)}</span>
+                <span className="font-semibold">{e.niche?.name ?? "—"}</span> · {e.step} ·{" "}
+                <span className="text-muted-foreground">{when(e.created_at)}</span>
+                <span className="block break-words text-red-700">
+                  {(e.message ?? "").slice(0, 300)}
+                </span>
               </li>
             ))}
           </ul>

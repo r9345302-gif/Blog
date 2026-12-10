@@ -2,8 +2,16 @@ name: Robô de posts (IA)
 
 on:
   schedule:
-    - cron: "7,22,37,52 * * * *" # evita o minuto :00, quando o GitHub mais atrasa os agendamentos
+    # De 5 em 5 minutos, fora do minuto :00 (o GitHub atrasa mais nos horários cheios e pode pular
+    # horários quando está sobrecarregado). O passo "Continuar a fila" cobre os pulos.
+    - cron: "2-59/5 * * * *"
   workflow_dispatch:
+    inputs:
+      chain:
+        description: "Rodada encadeada (deixe 0). Uso interno do próprio robô."
+        required: false
+        default: "0"
+        type: string
 
 permissions:
   contents: read
@@ -54,3 +62,48 @@ jobs:
         run: gh workflow run deploy.yml --ref ${{ github.ref_name }}
         env:
           GH_TOKEN: ${{ github.token }}
+      # O agendamento do GitHub atrasa e às vezes pula horários. Depois de cada rodada, conferimos
+      # no banco se ainda sobrou nicho vencido; se sobrou, a próxima rodada é pedida na hora.
+      - name: Conferir se a fila ainda tem nicho vencido
+        id: fila
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::warning::sem SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY; não dá para conferir a fila."
+            echo "more=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          headers=$(curl -sS -D - -o /dev/null -G "$SUPABASE_URL/rest/v1/niches" \
+            --data-urlencode "select=id" \
+            --data-urlencode "active=eq.true" \
+            --data-urlencode "paused_reason=is.null" \
+            --data-urlencode "next_run_at=lte.$now" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Prefer: count=exact" | tr -d '\r')
+          # Ex.: "content-range: 0-2/3" → 3 nichos vencidos.
+          total=$(printf '%s' "$headers" | awk 'tolower($1) == "content-range:" { print $2 }' | sed 's#.*/##')
+          case "$total" in
+            ''|*[!0-9]*) total=0 ;;
+          esac
+          echo "Nichos vencidos depois desta rodada: $total"
+          if [ "$total" -gt 0 ]; then echo "more=true" >> "$GITHUB_OUTPUT"; else echo "more=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Continuar a fila
+        if: steps.fila.outputs.more == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHAIN: ${{ inputs.chain || '0' }}
+        run: |
+          case "$CHAIN" in
+            ''|*[!0-9]*) CHAIN=0 ;;
+          esac
+          if [ "$CHAIN" -ge 6 ]; then
+            echo "Já foram 6 rodadas seguidas; a fila continua no próximo horário agendado."
+            exit 0
+          fi
+          NEXT=$((CHAIN + 1))
+          echo "Ainda há nichos vencidos: pedindo a rodada $NEXT."
+          gh workflow run generate.yml --ref main -f chain="$NEXT"
