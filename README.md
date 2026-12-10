@@ -2,20 +2,10 @@
 
 Sistema de blogs por assunto ("nichos") que se escreve e se publica sozinho.
 
-- **Site:** React 19 + TanStack Start 1.168, publicado como site estático (uma página HTML por artigo) no GitHub Pages.
-- **Estilo:** Tailwind CSS 4.2.1 + shadcn/ui (Radix). Os tokens de cor vivem em `src/styles/tokens.css` (`:root` claro, `.dark` escuro) e a tipografia do artigo em `src/styles/article.css`.
+- **Site:** React + TanStack Start, publicado como site estático (uma página HTML por artigo) no GitHub Pages.
 - **Dados, login e imagens:** Supabase (banco, autenticação e Storage).
-- **Robô:** GitHub Actions (`.github/workflows/generate.yml`, a cada ~15 minutos). Usa o Gemini para criar ideias, tópicos, artigo, SEO e capa, e publica.
+- **Robô:** GitHub Actions (`.github/workflows/generate.yml`, de 5 em 5 minutos). Usa o Gemini para criar ideias, tópicos, artigo, SEO e capa, e publica.
 - **Painel:** `/admin` — nichos, posts, comentários, estatísticas, saúde do robô e configurações gerais.
-- **SEO:** pré-render estático (`STATIC_EXPORT=1`, `vite.config.ts`) das páginas principais; o `crawlLinks` alcança os artigos e nichos linkados. O workflow de deploy (`.github/workflows/deploy.yml`) já chama `scripts/build-sitemap.ts`, que gera `sitemap.xml`, `robots.txt`, `feed.xml` e `atom.xml` na pasta de saída. Próximo passo, se quiser: listar explicitamente `/post/*` e `/nicho/*` no pré-render, em vez de depender só dos links rastreados.
-
-## Tema escuro
-
-O botão de sol/lua no cabeçalho alterna entre claro e escuro e salva a escolha em `localStorage` (`blog-theme`). Sem escolha salva, vale a preferência do sistema. Um script inline no `<head>` (`src/routes/__root.tsx`) aplica a classe `.dark` antes do CSS carregar, para não piscar o tema claro. Os valores escuros estão no bloco `.dark` de `src/styles/tokens.css`.
-
-## Posts de exemplo (prévia sem banco)
-
-Sem as variáveis do Supabase, o site usa `src/lib/sample-data.ts`: 4 nichos (Finanças, Tecnologia, Saúde, Viagens) e 10 posts de exemplo — os dois últimos, de 2026-12-09, cobrem mente (Saúde) e bolso (Finanças) com textos práticos e sem estatísticas inventadas. Eles somem sozinhos quando o banco estiver conectado; a publicação real é feita no `/admin` ou direto no Supabase, nunca em Markdown no repositório.
 
 ## Como o robô trabalha
 
@@ -24,7 +14,8 @@ Sem as variáveis do Supabase, o site usa `src/lib/sample-data.ts`: 4 nichos (Fi
 3. Se algo falha, tenta de novo com espera crescente. Só pausa um nicho depois de várias falhas, e a pausa se desfaz sozinha.
 4. Depois dos posts: gera capas com IA (se estiver ligado) e reestrutura artigos antigos sem quebras de linha.
 5. Se o conteúdo público mudou (post aprovado, configuração editada...), pede a recriação do site. O site também é recriado todo dia às 06:00 UTC.
-6. Toda semana, copia os dados para um balde privado do Supabase (backup).
+6. Se ainda sobrou assunto na fila, a rodada pede a próxima na hora (até 6 seguidas), sem depender do próximo horário do GitHub.
+7. Toda semana, copia os dados para um balde privado do Supabase (backup).
 
 ## Documentos
 
