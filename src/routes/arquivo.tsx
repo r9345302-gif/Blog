@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { formatDate, nicheCountsQuery, nichesQuery, postsQuery } from "@/lib/api";
+import { nicheCountsQuery, nichesQuery, postsQuery } from "@/lib/api";
 import { gruposDeAssuntos } from "@/lib/taxonomy";
 import { blogConfig } from "@/data/blog.config";
+import { Cover, NicheBadge } from "@/components/blog/Cover";
+import { Meta } from "@/components/blog/PostCards";
 import { loadSite, seoHead } from "@/lib/seo";
 
 const POR_PAGINA = blogConfig.porPagina;
@@ -50,7 +52,7 @@ function Archive() {
   const assuntoAtual = grupos.flatMap((g) => g.assuntos).find((a) => a.slug === assunto);
 
   return (
-    <div className="site-gutter mx-auto max-w-3xl py-12">
+    <div className="site-gutter mx-auto max-w-4xl py-12">
       <h1 className="text-[clamp(1.65rem,3.3vw,2.35rem)] font-black">Todos os artigos</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         {filtrados.length} {filtrados.length === 1 ? "artigo" : "artigos"}
@@ -92,19 +94,49 @@ function Archive() {
       {visiveis.length === 0 ? (
         <p className="mt-10 text-muted-foreground">Nenhum artigo neste assunto ainda.</p>
       ) : (
-        <ul className="mt-8 divide-y">
+        <ul className="mt-8 space-y-4">
           {visiveis.map((p) => (
-            <li key={p.id} className="flex items-baseline justify-between gap-4 py-3">
+            <li key={p.id}>
+              {/* O cartão inteiro é um único link: miniatura, selo, título,
+                  resumo, tempo de leitura e seta — tudo clicável, com hover
+                  visível. Antes era só uma linha de texto com o título
+                  linkado e a data, sem apelo visual. */}
               <Link
                 to="/post/$slug"
                 params={{ slug: p.slug }}
-                className="font-semibold hover:text-primary"
+                className="group grid grid-cols-[118px_1fr] gap-4 overflow-hidden rounded-[16px] border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-primary sm:grid-cols-[180px_1fr] sm:gap-5"
               >
-                {p.title}
+                <div className="aspect-[4/3] overflow-hidden sm:aspect-auto sm:h-full sm:min-h-[148px]">
+                  <Cover
+                    post={p}
+                    size="sm"
+                    className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+                    box="(min-width: 640px) 180px, 118px"
+                  />
+                </div>
+                <div className="min-w-0 py-4 pr-4 sm:py-5 sm:pr-5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <NicheBadge post={p} />
+                  </div>
+                  <h3 className="mt-2 text-[17px] font-extrabold leading-snug group-hover:text-primary sm:text-lg">
+                    {p.title}
+                  </h3>
+                  {p.excerpt ? (
+                    <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                      {p.excerpt}
+                    </p>
+                  ) : null}
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <Meta post={p} />
+                    <span
+                      aria-hidden
+                      className="text-sm font-bold text-primary transition-transform group-hover:translate-x-1"
+                    >
+                      Ler →
+                    </span>
+                  </div>
+                </div>
               </Link>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {formatDate(p.published_at)}
-              </span>
             </li>
           ))}
         </ul>

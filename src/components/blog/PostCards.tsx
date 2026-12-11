@@ -23,7 +23,11 @@ export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
     <Link
       to="/post/$slug"
       params={{ slug: post.slug }}
-      className="group relative block h-full min-h-[300px] overflow-hidden rounded-[18px] shadow-sm transition hover:shadow-lg"
+      // No mobile o cartão precisa de altura mínima para a imagem aparecer;
+      // no desktop a altura vem das linhas da grade (252px cada) — um
+      // min-h fixo de 300px aqui estourava a linha de 252px e o cartão
+      // invadia a linha vizinha e a seção seguinte.
+      className="group relative block h-full min-h-[280px] overflow-hidden rounded-[18px] shadow-sm transition hover:shadow-lg md:min-h-0"
     >
       <Cover
         post={post}
@@ -86,31 +90,30 @@ export function ListCard({
 }
 
 /** Linha horizontal das "Últimas publicações" (MVP): thumb 118px à esquerda,
-    texto à direita, sem cartão — selo, título 16px e meta 12.5px. */
+    texto à direita, sem cartão — selo, título 16px e meta 12.5px.
+    A linha inteira é um único link, para o artigo ser clicável em qualquer ponto. */
 export function RowCard({ post }: { post: Post }) {
   return (
-    <article className="group grid grid-cols-[118px_1fr] gap-4">
-      <Link
-        to="/post/$slug"
-        params={{ slug: post.slug }}
-        className="block aspect-[4/3] overflow-hidden rounded-[10px]"
-      >
+    <Link
+      to="/post/$slug"
+      params={{ slug: post.slug }}
+      className="group grid grid-cols-[118px_1fr] gap-4 rounded-[12px] p-1 transition hover:bg-card hover:shadow-sm"
+    >
+      <div className="block aspect-[4/3] overflow-hidden rounded-[10px]">
         <Cover post={post} size="sm" className="h-full w-full transition-transform duration-500 group-hover:scale-105" box="118px" />
-      </Link>
+      </div>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <NicheBadge post={post} />
         </div>
-        <Link to="/post/$slug" params={{ slug: post.slug }}>
-          <h3 className="mt-1.5 text-base font-extrabold leading-snug group-hover:text-primary">
-            {post.title}
-          </h3>
-        </Link>
+        <h3 className="mt-1.5 text-base font-extrabold leading-snug group-hover:text-primary">
+          {post.title}
+        </h3>
         <div className="mt-1 text-xs text-muted-foreground">
           <Meta post={post} />
         </div>
       </div>
-    </article>
+    </Link>
   );
 }
 
