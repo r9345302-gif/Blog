@@ -390,6 +390,39 @@ export function contentWords(text: string): string[] {
     .filter((w) => w.length >= 4 && !TITLE_STOP.has(w));
 }
 
+/**
+ * Caracteres de alfabetos que não são o latino — o defeito que publicou
+ * "set십 horas" no lugar de "sete horas". Cobre coreano (hangul), chinês,
+ * japonês (hiragana/katakana), cirílico, grego, árabe, hebraico, armênio,
+ * georgiano, tailandês/lao e escritas índicas, além de formas de largura
+ * total (ex.: ｓｅｔｅ) e símbolos alfanuméricos matemáticos (ex.: 𝐬𝐞𝐭𝐞),
+ * que são letras "disfarçadas" de outro conjunto. O alfabeto latino com
+ * acentos do português (á, ç, ã...), dígitos, pontuação e símbolos comuns
+ * (€, %, R$) NÃO entram aqui — passam limpos.
+ */
+const FOREIGN_RE =
+  /[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF\u0B00-\u0B7F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F\u0E00-\u0E7F\u0E80-\u0EFF\u10A0-\u10FF\u1100-\u11FF\u13A0-\u13FF\u16A0-\u16FF\u1780-\u17FF\u1800-\u18AF\u3040-\u309F\u30A0-\u30FF\u3100-\u312F\u3130-\u318F\u31F0-\u31FF\u3400-\u4DBF\u4E00-\u9FFF\uA960-\uA97F\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF\u{1D400}-\u{1D7FF}\u{20000}-\u{2A6DF}]/u;
+const FOREIGN_RE_G = new RegExp(FOREIGN_RE.source, "gu");
+
+/** Caracteres distintos de outro alfabeto encontrados no texto (no máximo 10). */
+export function foreignChars(text: string): string[] {
+  const found = new Set<string>();
+  for (const m of String(text ?? "").matchAll(FOREIGN_RE_G)) found.add(m[0]);
+  return [...found].slice(0, 10);
+}
+
+/** Palavras que misturam letras latinas com caracteres de outro alfabeto — o
+ *  padrão exato do erro publicado ("set십"): a palavra parece portuguesa, mas
+ *  carrega uma letra estrangeira no meio. */
+export function foreignWords(text: string): string[] {
+  const out: string[] = [];
+  for (const token of String(text ?? "").split(/[\s,;:.!?()[\]{}"'«»“”‘’—–\-/|\\]+/)) {
+    if (!token) continue;
+    if (/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(token) && FOREIGN_RE.test(token)) out.push(token);
+  }
+  return [...new Set(out)].slice(0, 5);
+}
+
 /** Título com dois assuntos: "Ordem dos filmes X e Segredos do Y". Comparação não conta como mistura. */
 export function mixedTitle(title: string): boolean {
   const t = (title ?? "").trim();
@@ -593,6 +626,22 @@ const NARRATIVE_RULES = `Narrativa e copywriting:
 - O título promete algo específico e o texto entrega exatamente isso; o resumo repete a promessa com outras palavras.
 - Recursos visuais: use "quote" (callout) no máximo 2 vezes, logo depois da seção que apresenta o conceito, com título curto em negrito (ex.: "**TL;DR**", "**Checkpoint**", "**Erro comum**"). Use "image" no máximo 1 vez, só quando a foto ambientar o tema melhor que uma frase (a casa, a mesa de contas, a mudança) — nunca no primeiro parágrafo; a legenda diz o que olhar e o robô acrescenta o crédito.`;
 
+/**
+ * Idioma — regra dura, sem exceção. Foi o defeito que publicou "set십 horas"
+ * no lugar de "sete horas": o modelo misturou uma letra coreana no meio de
+ * uma palavra portuguesa. Vale para título, resumo, seções, parágrafos,
+ * listas, tabelas e tags. "photo_keyword" e "cover_description" continuam
+ * em inglês, como já indicado em cada prompt — a regra vale para o texto
+ * do artigo. A validação em `foreignChars` (abaixo) é a rede de segurança:
+ * se mesmo assim algum caractere passar, o artigo é refeito e, persistindo,
+ * vai para revisão em vez de publicar com o erro.
+ */
+const LANGUAGE_RULES = `Idioma — regra dura, sem exceção:
+- O artigo inteiro (título, resumo, seções, parágrafos, listas, tabelas e tags) é em português brasileiro, só com o alfabeto latino e os acentos do português (á, é, í, ó, ú, â, ê, ô, ã, õ, ç).
+- NUNCA use caracteres de outro alfabeto no meio do português: nada de coreano (ex.: 십), chinês, japonês, cirílico, árabe, hebraico, grego ou qualquer outro — nem uma letra só dentro de uma palavra portuguesa. Escrever "set십" no lugar de "sete" é erro grave.
+- NUNCA troque letra por número ou símbolo parecido ("s3te", "s3t3", "set3", "troc4r"): escreva a palavra por extenso, com letras.
+- Nomes próprios estrangeiros e termos consagrados mantêm a grafia original latina (ex.: "Sharingan", "Rasengan").`;
+
 /** Steps 3 + 5 + 6 — write the article, optimise it for search and save/publish it. */
 export async function writeAndPublish(c: Ctx, sub: { id: string; title: string; angle: string }) {
   if (c.author === undefined) c.author = await resolveAuthor(c);
@@ -613,6 +662,8 @@ Estrutura obrigatória:
 ${structure}
 
 ${NARRATIVE_RULES}
+
+${LANGUAGE_RULES}
 
 ${yearAndImageRules()}
 
@@ -659,7 +710,26 @@ ${recent.map((r) => `- ${r.title} → /post/${r.slug}`).join("\n") || "(nenhum)"
       ),
     );
   }
-  await log(c, "write", "ok", `"${draft.title}" — ${words(draft.content)} palavras`);
+  // Idioma: se a versão veio com caracteres de outro alfabeto no meio do português
+  // (ex.: "set십" no lugar de "sete"), pede uma reescrita apontando o erro — igual
+  // ao retry de texto curto acima. Se a segunda versão ainda tiver, o artigo segue
+  // para `finishPost`, que o manda para revisão em vez de publicar com o erro.
+  let foreignRefetch = false;
+  const foreignIn = (d: Draft) => foreignChars(`${d.title}\n${d.excerpt}\n${d.content}`);
+  let foreign = foreignIn(draft);
+  if (foreign.length) {
+    const wordsFound = foreignWords(`${draft.title}\n${draft.excerpt}\n${draft.content}`);
+    foreignRefetch = true;
+    draft = toDraft(
+      await callGemini<RawDraft>(
+        c.gemini,
+        `${writePrompt}\n\nATENÇÃO: a versão anterior continha caracteres de outro idioma no meio do português (${wordsFound.length ? `palavras com o erro: ${wordsFound.map((w) => `"${w}"`).join(", ")}` : `caracteres: ${foreign.join(" ")}`}) — por exemplo, "set십" no lugar de "sete". Reescreva o artigo inteiro em português brasileiro, só com o alfabeto latino e os acentos do português, sem nenhum caractere de outro alfabeto e sem trocar letras por números:\n\n${draft.content}`,
+        draftSchema,
+      ),
+    );
+    foreign = foreignIn(draft);
+  }
+  await log(c, "write", "ok", `"${draft.title}" — ${words(draft.content)} palavras${foreignRefetch ? (foreign.length ? ` | caracteres de outro idioma persistem (${foreign.join(" ")}): vai para revisão` : " | caracteres de outro idioma na 1ª versão, refeito") : ""}`);
   if (draft.blocks?.some((b) => b.type === "image")) {
     draft.content = await renderBlocks(c, draft.blocks);
   }
@@ -682,6 +752,7 @@ async function finishPost(c: Ctx, draft: Draft, extra: PostExtra) {
   // Step 5 — SEO (só os metadados; o texto não é reescrito)
   const seoPrompt = `Você é especialista em SEO para blogs (${c.settings.language}, região ${c.settings.region}).
 Crie os metadados do artigo abaixo, SEM reescrever o texto:
+- O título, a meta descrição e as tags saem em português brasileiro, só com o alfabeto latino e os acentos do português — nunca use caracteres de outro alfabeto no meio do português (nada de coreano, chinês, japonês, cirílico etc., nem letra trocada por número).
 - "title": título de cauda longa, de 40 a 65 caracteres, começando pela expressão que a pessoa digitaria no Google (dúvida concreta + recorte de público, situação, valor, prazo ou lugar). Mantenha o recorte específico do TÍTULO ATUAL; se ele já for específico, só ajuste tamanho e clareza. Proibido manchete vaga ("guia definitivo", "tudo sobre", "o que ninguém te conta") e dois assuntos unidos por "e".
 - "meta_description": 140 a 160 caracteres, repetindo a dúvida principal e dizendo o que o leitor leva (cálculo, passo a passo, comparação, resposta direta). Sem "clique aqui".
 - "slug": curto, minúsculo, com hífens, sem acentos.
@@ -724,12 +795,20 @@ ${draft.content.slice(0, 3500)}`;
   const finalWords = words(content);
   const tooShort = finalWords < min * 0.8;
   const incomplete = finalWords < min * 0.4;
+  // Rede de segurança do idioma: mesmo depois da retentativa, se título, resumo,
+  // texto, meta descrição ou tags ainda trouxerem caracteres de outro alfabeto
+  // (ex.: "set십"), o artigo NÃO publica — vai para revisão, com o motivo no aviso.
+  const foreign = foreignChars([safeTitle, draft.excerpt, content, seo.meta_description, ...(seo.tags ?? [])].join("\n"));
+  const foreignFound = foreignWords(content);
   const byline = c.author?.name ?? c.niche.author_name;
-  const needsReview = c.niche.require_review || !!c.niche.sensitive || incomplete;
+  const needsReview = c.niche.require_review || !!c.niche.sensitive || incomplete || foreign.length > 0;
   const avisos = [
     tooShort ? `texto curto (${finalWords} de ${min} palavras)` : "",
     extra.reviewReason ?? "",
     ...(mixedTitle(safeTitle) ? ["título com dois assuntos"] : []),
+    ...(foreign.length
+      ? [`caracteres de outro idioma: ${foreign.join(" ")}${foreignFound.length ? ` (ex.: "${foreignFound[0]}")` : ""}`]
+      : []),
     ...depthIssues(content).map((x) => `estrutura: ${x}`),
   ].filter(Boolean).join("; ");
   const status = needsReview ? "pending" : "published";
@@ -941,6 +1020,8 @@ ${structure}
 
 ${NARRATIVE_RULES}
 
+${LANGUAGE_RULES}
+
 ${yearAndImageRules()}
 
 Diretrizes estritas:
@@ -1011,7 +1092,14 @@ export async function runFromSources(c: Ctx) {
     // o modelo juntava dois temas no título ("ordem dos filmes" + "segredos do Sharingan").
     const idx = [...new Set((r.used_sources ?? []).map((n) => n - 1).filter((n) => n >= 0 && n < items.length))].slice(0, 2);
     const used = (idx.length ? idx : [0]).map((i) => items[i]).filter((x): x is SourceItem => !!x);
-    return { r, content, used, copied: copiedPhrases(content, used.map((u) => u.text)) };
+    return {
+      r,
+      content,
+      used,
+      copied: copiedPhrases(content, used.map((u) => u.text)),
+      foreign: foreignChars(`${r.title}\n${r.excerpt}\n${content}`),
+      foreignWordsFound: foreignWords(content),
+    };
   };
   // Até 3 tentativas: o modelo varia muito de uma chamada para outra. Fica a versão que menos
   // se parece com o original. Nomes próprios e fatos com nome não contam como cópia; quando a
@@ -1025,16 +1113,21 @@ export async function runFromSources(c: Ctx) {
   // Título com dois assuntos é o defeito mais visível do robô: o texto vira dois artigos colados.
   // A versão é refeita; se o modelo insistir, o artigo é publicado com aviso (revisão do nicho manda).
   const mixed = (x: { r: SourceDraft }) => mixedTitle(x.r.title ?? "");
-  const ready = (x: { copied: string[]; content: string; r: SourceDraft }) => !tooSimilar(x) && !tooShort(x) && !mixed(x);
+  const hasForeign = (x: { foreign: string[] }) => x.foreign.length > 0;
+  const ready = (x: { copied: string[]; content: string; r: SourceDraft; foreign: string[] }) =>
+    !tooSimilar(x) && !tooShort(x) && !mixed(x) && !hasForeign(x);
   // Entre versões imperfeitas, fica a que não copia; depois a de um assunto só; depois a mais completa.
-  const score = (x: { copied: string[]; content: string; r: SourceDraft }) =>
-    (tooSimilar(x) ? 0 : 1_000_000) + (mixed(x) ? -500_000 : 0) + wordCount(x.content);
+  // Versão com caracteres de outro idioma perde feio: se nenhuma versão ficar limpa, a rede de
+  // segurança de finishPost manda o artigo para revisão em vez de publicar com o erro.
+  const score = (x: { copied: string[]; content: string; r: SourceDraft; foreign: string[] }) =>
+    (tooSimilar(x) ? 0 : 1_000_000) + (mixed(x) ? -500_000 : 0) + (hasForeign(x) ? -1_000_000 : 0) + wordCount(x.content);
   let out = await ask();
   for (let attempt = 2; attempt <= 3 && !ready(out); attempt++) {
     const notes: string[] = [];
     if (tooSimilar(out)) notes.push(`a versão anterior copiou ${out.copied.length} trechos do original (${out.copied.slice(0, 6).map((x) => `"${x}"`).join("; ")}); reescreva do zero, com outras frases e outra ordem`);
     if (tooShort(out)) notes.push(`o texto ficou com ${wordCount(out.content)} palavras e o mínimo é ${c.niche.min_words}: aprofunde cada seção com análise, contexto, comparações e perguntas frequentes`);
     if (mixed(out)) notes.push(`o título "${out.r.title}" junta dois assuntos; escolha um só, tire o outro do título e das seções, e no lugar dele aprofunde o assunto principal`);
+    if (hasForeign(out)) notes.push(`a versão anterior continha caracteres de outro idioma no meio do português (${out.foreignWordsFound.length ? `ex.: "${out.foreignWordsFound[0]}"` : `caracteres: ${out.foreign.join(" ")}`}); reescreva tudo em português brasileiro, só com o alfabeto latino e os acentos do português, sem nenhum caractere de outro alfabeto e sem trocar letras por números`);
     const next = await ask(`\n\nATENÇÃO: ${notes.join(". ")}.`);
     if (score(next) > score(out)) out = next;
     if (ready(out)) break;
@@ -1042,6 +1135,7 @@ export async function runFromSources(c: Ctx) {
   const reasons: string[] = [];
   if (tooSimilar(out)) reasons.push(`${out.copied.length} trechos iguais ao original`);
   if (mixed(out)) reasons.push(`título com dois assuntos ("${out.r.title}")`);
+  if (hasForeign(out)) reasons.push(`caracteres de outro idioma: ${out.foreign.join(" ")}${out.foreignWordsFound.length ? ` (ex.: "${out.foreignWordsFound[0]}")` : ""}`);
   // A estrutura da casa também é referência: "30 segundos" no subtítulo não é dado inventado.
   const invented = inventedNumbers(out.content, [...out.used.map((u) => u.text), structure]);
   if (invented.length) reasons.push(`números que não estão nas fontes: ${invented.slice(0, 5).join(", ")}`);
