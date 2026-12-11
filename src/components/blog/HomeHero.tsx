@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { chamadaEntrada, type EntradaHero } from "@/lib/hero-entradas";
 import { blogConfig } from "@/data/blog.config";
@@ -13,14 +13,27 @@ import { withBase } from "@/lib/utils";
  *
  * Imagem: a ilustração do hero da home do MVP — um casal em casa, à noite,
  * organizando as contas à mesa (public/hero-home.webp, "Capa: ilustração
- * editorial do Pauta"). Enquanto o arquivo ainda não estiver no repositório
- * remoto (o push pelo conector só aceita texto — ver o commit), o <img> cai
- * para a foto anterior do Pexels (Askar Abayev, mesa posta ao anoitecer)
- * em vez de mostrar imagem quebrada; com o arquivo no ar, a ilustração
- * aparece e o fallback nunca dispara.
+ * editorial do Pauta").
+ *
+ * POR QUE O FALLBACK NÃO É SÓ onError: o <img> do hero é pré-renderizado
+ * (o site é estático) e carrega com prioridade alta, então ele pode dar 404
+ * ANTES de o React hidratar e anexar o onError — nesse caso o erro já passou
+ * e o handler nunca dispara, e o navegador deixa o retângulo preto com o
+ * ícone de imagem quebrada. Foi exatamente o que aconteceu no ar com o
+ * a801493: o onError existia no código, mas não salvou a imagem.
+ *
+ * Por isso a fonte inicial é SEMPRE a foto do Pexels (que existe), e a
+ * ilustração só entra depois de um teste de carga em segundo plano
+ * (new Image() em useEffect): se hero-home.webp carregar, trocamos para
+ * ela; se falhar, ficamos no Pexels. O onError continua como segunda rede
+ * de segurança, junto com uma checagem de imagem já falhada no ref — mas
+ * nenhum dos dois é mais o único caminho.
  */
 const HERO_HOME = withBase("hero-home.webp");
-const PEXELS_FALLBACK = "https://images.pexels.com/photos/5638815/pexels-photo-5638815.jpeg?auto=compress&cs=tinysrgb&w=1600";
+const pexelsUrl = (w: number) =>
+  `https://images.pexels.com/photos/5638815/pexels-photo-5638815.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
+const PEXELS_FALLBACK = pexelsUrl(1600);
+const PEXELS_SRCSET = `${pexelsUrl(1200)} 1200w, ${pexelsUrl(1600)} 1600w, ${pexelsUrl(2000)} 2000w, ${pexelsUrl(2400)} 2400w`;
 
 export function HomeHero({
   pitch,
@@ -40,13 +53,37 @@ export function HomeHero({
   const [antes, depois] = pitch.includes("cada assunto")
     ? pitch.split("cada assunto")
     : [pitch, ""];
-  // Ilustração do MVP; se o arquivo ainda não estiver no repositório remoto,
-  // cai para a foto anterior do Pexels em vez de mostrar imagem quebrada.
-  const [fotoSrc, setFotoSrc] = useState(HERO_HOME);
+  // Fonte inicial SEMPRE o Pexels (existe): a ilustração só entra depois
+  // de provar que carrega (useEffect abaixo). Assim o hero nunca nasce
+  // quebrado, mesmo que hero-home.webp ainda não esteja no ar.
+  const [fotoSrc, setFotoSrc] = useState(PEXELS_FALLBACK);
   const fotoAlt =
     fotoSrc === HERO_HOME
       ? "Ilustração de um casal em casa, à noite, organizando as contas à mesa"
       : "Mesa posta em casa ao anoitecer — foto de Askar Abayev no Pexels";
+  // Se hero-home.webp já estiver no ar, troca para a ilustração; se der
+  // 404, fica no Pexels. O teste roda em segundo plano, sem tocar no <img>.
+  useEffect(() => {
+    let cancelado = false;
+    const prova = new Image();
+    prova.onload = () => {
+      if (!cancelado) setFotoSrc(HERO_HOME);
+    };
+    prova.onerror = () => {
+      /* hero-home.webp ausente: fica no Pexels, sem imagem quebrada */
+    };
+    prova.src = HERO_HOME;
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+  // Rede extra: se o <img> já chegou falhado na montagem (erro antes da
+  // hidratação), volta para o Pexels na hora.
+  const aoMontarImg = (el: HTMLImageElement | null) => {
+    if (el && el.complete && el.naturalWidth === 0) {
+      setFotoSrc((atual) => (atual === PEXELS_FALLBACK ? atual : PEXELS_FALLBACK));
+    }
+  };
 
   return (
     <section
@@ -96,9 +133,12 @@ export function HomeHero({
             pequeno ao lado do texto. */}
         <div className="relative mt-10 overflow-hidden rounded-[28px]">
           <img
+            ref={aoMontarImg}
             src={fotoSrc}
+            srcSet={fotoSrc === PEXELS_FALLBACK ? PEXELS_SRCSET : undefined}
+            sizes={fotoSrc === PEXELS_FALLBACK ? "100vw" : undefined}
             onError={() => {
-              if (fotoSrc !== PEXELS_FALLBACK) setFotoSrc(PEXELS_FALLBACK);
+              setFotoSrc((atual) => (atual === PEXELS_FALLBACK ? atual : PEXELS_FALLBACK));
             }}
             alt={fotoAlt}
             width={1920}
