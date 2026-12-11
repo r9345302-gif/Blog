@@ -11,6 +11,14 @@ import { withBase } from "@/lib/utils";
  * H1 com no máximo 52px (ainda menor que o "pauta." de 64px) e, na base,
  * "Comece por aqui" com os cartões de entrada.
  *
+ * PADRÃO DA HEAD (pedido do dono, com a captura): a base da ilustração tem
+ * um degradê escuro forte (de transparente para o fundo escuro da head) e
+ * a seção "Comece por aqui" sobe com margem negativa sobre esse degradê,
+ * ficando um pouco em cima da imagem — uma camada sobre a outra, dando
+ * textura à transição entre o hero e o resto da página. Nenhum crédito
+ * visível sobre a imagem: sem legenda de capa/foto no hero (o alt continua,
+ * só não é exibido na tela).
+ *
  * CORTE FULL-BLEED (pedido do dono, com a captura): a ilustração vai de um
  * canto ao outro da tela — sai do container max-w-7xl, ocupa 100% da
  * largura sem cantos arredondados e sem margem lateral, com object-cover
@@ -20,8 +28,8 @@ import { withBase } from "@/lib/utils";
  * centralizado, com os espaçamentos laterais aprovados.
  *
  * Imagem: a ilustração do hero da home do MVP — um casal em casa, à noite,
- * organizando as contas à mesa (public/hero-home.webp, "Capa: ilustração
- * editorial do Pauta").
+ * organizando as contas à mesa (public/hero-home.webp). Sem crédito visível
+ * sobre ela.
  *
  * POR QUE O FALLBACK NÃO É SÓ onError: o <img> do hero é pré-renderizado
  * (o site é estático) e carrega com prioridade alta, então ele pode dar 404
@@ -159,15 +167,17 @@ export function HomeHero({
           decoding="async"
           className="h-[300px] w-full object-cover object-center sm:h-[400px] lg:h-[520px] xl:h-[600px]"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink/50 via-transparent to-transparent" />
-        <p className="absolute bottom-4 left-[clamp(1.25rem,4.5vw,3.5rem)] text-xs text-ink-foreground/85">
-          {fotoSrc === HERO_HOME ? "Capa: ilustração editorial do Pauta" : "Foto: Askar Abayev / Pexels"}
-        </p>
+        <div className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-ink via-ink/70 to-transparent" />
       </div>
 
-      <div className="site-gutter mx-auto max-w-7xl pb-12">
+      {/* "Comece por aqui" sobreposto à base da imagem: margem negativa
+          sobre o degradê, para a seção ficar um pouco em cima do hero e
+          dar a textura de camada da captura. Os cartões têm fundo sólido
+          (bg-ink) para o texto continuar legível sobre a imagem nos dois
+          temas — nada de fundo translúcido sobre a ilustração. */}
+      <div className="site-gutter relative z-10 mx-auto -mt-16 max-w-7xl pb-12 sm:-mt-20 lg:-mt-24">
         {entradas.length > 0 && (
-          <div className="mt-12 border-t border-ink-foreground/30 pt-6">
+          <div className="border-t border-ink-foreground/30 pt-6">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h2 className="text-[13px] font-extrabold uppercase tracking-[0.2em] text-ink-muted">
                 Comece por aqui
@@ -192,7 +202,7 @@ export function HomeHero({
                   <Link
                     to="/nicho/$slug"
                     params={{ slug: e.slug }}
-                    className="group flex h-full flex-col rounded-[18px] border border-ink-foreground/10 bg-ink-foreground/5 p-6 transition hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                    className="group flex h-full flex-col rounded-[18px] border border-ink-foreground/10 bg-ink p-6 shadow-lg transition hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                   >
                     <span className="flex flex-wrap items-center gap-2 text-xs font-extrabold uppercase tracking-[0.16em] text-primary-bright">
                       {e.grupo}
@@ -219,7 +229,7 @@ export function HomeHero({
                 <li>
                   <Link
                     to="/assuntos"
-                    className="group flex h-full flex-col justify-between rounded-[18px] border border-dashed border-ink-foreground/50 bg-ink-foreground/5 p-6 transition hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                    className="group flex h-full flex-col justify-between rounded-[18px] border border-dashed border-ink-foreground/50 bg-ink p-6 shadow-lg transition hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                   >
                     <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-ink-muted">
                       O blog inteiro
