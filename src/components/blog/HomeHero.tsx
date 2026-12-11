@@ -11,6 +11,14 @@ import { withBase } from "@/lib/utils";
  * H1 com no máximo 52px (ainda menor que o "pauta." de 64px) e, na base,
  * "Comece por aqui" com os cartões de entrada.
  *
+ * CORTE FULL-BLEED (pedido do dono, com a captura): a ilustração vai de um
+ * canto ao outro da tela — sai do container max-w-7xl, ocupa 100% da
+ * largura sem cantos arredondados e sem margem lateral, com object-cover
+ * em corte panorâmico (altura fixa por breakpoint). O charme é esse corte:
+ * estante à esquerda, janela com a cidade à noite no centro e o casal à
+ * direita, como na captura. Texto e botões continuam dentro do container
+ * centralizado, com os espaçamentos laterais aprovados.
+ *
  * Imagem: a ilustração do hero da home do MVP — um casal em casa, à noite,
  * organizando as contas à mesa (public/hero-home.webp, "Capa: ilustração
  * editorial do Pauta").
@@ -90,7 +98,7 @@ export function HomeHero({
       aria-labelledby="home-hero"
       className="w-full overflow-hidden rounded-b-[28px] bg-ink text-ink-foreground"
     >
-      <div className="site-gutter mx-auto max-w-7xl pb-12 pt-14 md:pt-16">
+      <div className="site-gutter mx-auto max-w-7xl pb-10 pt-14 md:pt-16">
         <div className="max-w-4xl">
           {grupos.length > 0 && (
             <p className="text-sm font-extrabold uppercase tracking-[0.22em] text-primary-bright">
@@ -127,33 +135,37 @@ export function HomeHero({
             </Link>
           </div>
         </div>
+      </div>
 
-        {/* Ilustração em destaque, em largura quase total, como na captura:
-            banner grande abaixo do texto e dos botões, não mais um cartão
-            pequeno ao lado do texto. */}
-        <div className="relative mt-10 overflow-hidden rounded-[28px]">
-          <img
-            ref={aoMontarImg}
-            src={fotoSrc}
-            srcSet={fotoSrc === PEXELS_FALLBACK ? PEXELS_SRCSET : undefined}
-            sizes={fotoSrc === PEXELS_FALLBACK ? "100vw" : undefined}
-            onError={() => {
-              setFotoSrc((atual) => (atual === PEXELS_FALLBACK ? atual : PEXELS_FALLBACK));
-            }}
-            alt={fotoAlt}
-            width={1920}
-            height={1280}
-            loading="eager"
-            fetchPriority="high"
-            decoding="async"
-            className="aspect-[4/3] w-full object-cover md:aspect-[16/9] md:min-h-[520px]"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-ink/50 via-transparent to-transparent" />
-          <p className="absolute bottom-4 left-5 text-xs text-ink-foreground/85">
-            {fotoSrc === HERO_HOME ? "Capa: ilustração editorial do Pauta" : "Foto: Askar Abayev / Pexels"}
-          </p>
-        </div>
+      {/* Ilustração full-bleed, de um canto ao outro da tela, como na
+          captura: fora do container, sem cantos arredondados e sem margem
+          lateral, com corte panorâmico (object-cover, altura por
+          breakpoint). A lógica de fonte inicial (Pexels) + probe para
+          hero-home.webp continua igual — só mudou o corte. */}
+      <div className="relative w-full overflow-hidden">
+        <img
+          ref={aoMontarImg}
+          src={fotoSrc}
+          srcSet={fotoSrc === PEXELS_FALLBACK ? PEXELS_SRCSET : undefined}
+          sizes={fotoSrc === PEXELS_FALLBACK ? "100vw" : undefined}
+          onError={() => {
+            setFotoSrc((atual) => (atual === PEXELS_FALLBACK ? atual : PEXELS_FALLBACK));
+          }}
+          alt={fotoAlt}
+          width={1920}
+          height={1280}
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+          className="h-[300px] w-full object-cover object-center sm:h-[400px] lg:h-[520px] xl:h-[600px]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink/50 via-transparent to-transparent" />
+        <p className="absolute bottom-4 left-[clamp(1.25rem,4.5vw,3.5rem)] text-xs text-ink-foreground/85">
+          {fotoSrc === HERO_HOME ? "Capa: ilustração editorial do Pauta" : "Foto: Askar Abayev / Pexels"}
+        </p>
+      </div>
 
+      <div className="site-gutter mx-auto max-w-7xl pb-12">
         {entradas.length > 0 && (
           <div className="mt-12 border-t border-ink-foreground/30 pt-6">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
