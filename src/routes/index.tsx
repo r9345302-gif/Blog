@@ -91,7 +91,7 @@ function Home() {
         </div>
       </section>
 
-      <div className="site-gutter mx-auto max-w-6xl">
+      <div className="site-gutter mx-auto max-w-7xl">
         {posts.length === 0 ? (
           <EmptyHome />
         ) : (
@@ -139,7 +139,7 @@ function HomeSectionTitle({ title, link }: { title: string; link?: ReactNode }) 
   const ultima = palavras.pop();
   return (
     <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
-      <h2 className="text-[clamp(1.5rem,3vw,2rem)] font-black tracking-tight">
+      <h2 className="text-[clamp(1.75rem,3.2vw,2.25rem)] font-black tracking-tight">
         {palavras.join(" ")}{" "}
         <em className="font-serif italic text-primary">{ultima}</em>
       </h2>
@@ -191,7 +191,7 @@ function Featured({ posts }: { posts: Post[] }) {
   return (
     <section aria-label="Em destaque" className="mt-6">
       {titulo}
-      <div className="grid gap-4 md:h-[480px] md:grid-cols-[1.5fr_1fr] md:grid-rows-2">
+      <div className="grid gap-4 md:h-[520px] md:grid-cols-[1.5fr_1fr] md:grid-rows-2">
         <div className="md:row-span-2">
           <FeaturedTile post={a} large />
         </div>
@@ -313,7 +313,7 @@ function AllSubjects({ grupos }: { grupos: ReturnType<typeof gruposDeAssuntos> }
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2
           id="all-subjects-title"
-          className="text-[clamp(1.5rem,3vw,2rem)] font-black tracking-tight"
+          className="text-[clamp(1.75rem,3.2vw,2.25rem)] font-black tracking-tight"
         >
           Todos os <em className="font-serif italic text-primary">assuntos</em>
         </h2>
