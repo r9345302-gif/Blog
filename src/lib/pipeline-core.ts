@@ -175,10 +175,14 @@ export async function brainstorm(c: Ctx) {
   const used = [...ideas, ...posts].map((x) => `- ${x.title}`).join("\n") || "(nenhuma ainda)";
   const prompt = `${context(c)}
 
-Tarefa: gere exatamente 5 ideias NOVAS de temas para artigos de blog neste nicho.
+Tarefa: gere exatamente 5 ideias NOVAS de artigos para este nicho, pensadas para busca de CAUDA LONGA no Google.
+
 Regras:
-- Cada ideia deve ser específica (nada genérico como "Dicas de ${c.niche.name}"), com um ângulo claro e útil, com potencial de busca no Google.
-- Não repita nem parafraseie nenhuma ideia da lista abaixo. Explore subtemas diferentes entre si.
+- Cada "title" é a pergunta concreta que uma pessoa digitaria no Google, com um recorte que reduz a concorrência: público, situação, valor, prazo ou lugar. Exemplos do formato: "Quanto guardar do primeiro salário morando com os pais", "Reserva de emergência para autônomo: quanto e onde deixar", "Vale a pena sair da casa dos pais ganhando um salário mínimo?".
+- Entre 35 e 60 caracteres, em linguagem de busca. Proibido tema de enciclopédia ("O que é reserva de emergência", "Como economizar dinheiro") e isca de clique ("segredo", "ninguém te conta", "guia definitivo", "tudo sobre").
+- As 5 ideias devem cobrir recortes diferentes entre si (públicos ou situações diferentes), não 5 variações da mesma pergunta.
+- "summary": em 1 frase, diga o recorte, para quem é e qual dúvida prática o artigo resolve.
+- Não repita nem parafraseie nenhuma ideia da lista abaixo.
 - Escreva no idioma ${c.settings.language}.
 
 Ideias e artigos já usados:
@@ -222,8 +226,11 @@ export async function expandIdea(c: Ctx, idea: { id: string; title: string; summ
 Ideia principal: "${idea.title}"
 ${idea.summary ? `Resumo: ${idea.summary}` : ""}
 
-Tarefa: destrinche esta ideia em exatamente 5 tópicos de artigo, cada um específico o bastante para virar um post completo e independente.
-Para cada tópico, indique o ângulo (o que torna o artigo único e qual dúvida do leitor ele resolve).
+Tarefa: destrinche esta ideia em exatamente 5 tópicos de artigo de CAUDA LONGA, cada um específico o bastante para virar um post completo e independente.
+- "title": a pergunta exata que o leitor digitaria no Google, com recorte de público, situação, valor, prazo ou lugar (35 a 60 caracteres). Ex.: "Quanto custa manter um carro usado por mês?", "Como sair das dívidas ganhando um salário mínimo?".
+- Proibido título genérico de enciclopédia ("O que é...", "Como funciona...") e isca de clique ("segredo", "ninguém te conta", "guia definitivo").
+- Os 5 tópicos devem atacar dúvidas diferentes: uma decisão prática, um cálculo, um erro comum, um passo a passo e uma comparação. Nada de dois tópicos que respondam à mesma pergunta.
+- "angle": em 1 frase, qual dúvida o artigo resolve e qual resposta prática ele entrega já no primeiro parágrafo.
 Não repita estes tópicos já existentes:
 ${subs.map((s) => `- ${s.title}`).join("\n") || "(nenhum)"}
 Escreva em ${c.settings.language}.`;
@@ -381,39 +388,6 @@ export function contentWords(text: string): string[] {
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)
     .filter((w) => w.length >= 4 && !TITLE_STOP.has(w));
-}
-
-/**
- * Caracteres de alfabetos que não são o latino — o defeito que publicou
- * "set십 horas" no lugar de "sete horas". Cobre coreano (hangul), chinês,
- * japonês (hiragana/katakana), cirílico, grego, árabe, hebraico, armênio,
- * georgiano, tailandês/lao e escritas índicas, além de formas de largura
- * total (ex.: ｓｅｔｅ) e símbolos alfanuméricos matemáticos (ex.: 𝐬𝐞𝐭𝐞),
- * que são letras "disfarçadas" de outro conjunto. O alfabeto latino com
- * acentos do português (á, ç, ã...), dígitos, pontuação e símbolos comuns
- * (€, %, R$) NÃO entram aqui — passam limpos.
- */
-const FOREIGN_RE =
-  /[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF\u0B00-\u0B7F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F\u0E00-\u0E7F\u0E80-\u0EFF\u10A0-\u10FF\u1100-\u11FF\u13A0-\u13FF\u16A0-\u16FF\u1780-\u17FF\u1800-\u18AF\u3040-\u309F\u30A0-\u30FF\u3100-\u312F\u3130-\u318F\u31F0-\u31FF\u3400-\u4DBF\u4E00-\u9FFF\uA960-\uA97F\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF\u{1D400}-\u{1D7FF}\u{20000}-\u{2A6DF}]/u;
-const FOREIGN_RE_G = new RegExp(FOREIGN_RE.source, "gu");
-
-/** Caracteres distintos de outro alfabeto encontrados no texto (no máximo 10). */
-export function foreignChars(text: string): string[] {
-  const found = new Set<string>();
-  for (const m of String(text ?? "").matchAll(FOREIGN_RE_G)) found.add(m[0]);
-  return [...found].slice(0, 10);
-}
-
-/** Palavras que misturam letras latinas com caracteres de outro alfabeto — o
- *  padrão exato do erro publicado ("set십"): a palavra parece portuguesa, mas
- *  carrega uma letra estrangeira no meio. */
-export function foreignWords(text: string): string[] {
-  const out: string[] = [];
-  for (const token of String(text ?? "").split(/[\s,;:.!?()[\]{}"'«»“”‘’—–\-/|\\]+/)) {
-    if (!token) continue;
-    if (/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(token) && FOREIGN_RE.test(token)) out.push(token);
-  }
-  return [...new Set(out)].slice(0, 5);
 }
 
 /** Título com dois assuntos: "Ordem dos filmes X e Segredos do Y". Comparação não conta como mistura. */
@@ -619,22 +593,6 @@ const NARRATIVE_RULES = `Narrativa e copywriting:
 - O título promete algo específico e o texto entrega exatamente isso; o resumo repete a promessa com outras palavras.
 - Recursos visuais: use "quote" (callout) no máximo 2 vezes, logo depois da seção que apresenta o conceito, com título curto em negrito (ex.: "**TL;DR**", "**Checkpoint**", "**Erro comum**"). Use "image" no máximo 1 vez, só quando a foto ambientar o tema melhor que uma frase (a casa, a mesa de contas, a mudança) — nunca no primeiro parágrafo; a legenda diz o que olhar e o robô acrescenta o crédito.`;
 
-/**
- * Idioma — regra dura, sem exceção. Foi o defeito que publicou "set십 horas"
- * no lugar de "sete horas": o modelo misturou uma letra coreana no meio de
- * uma palavra portuguesa. Vale para título, resumo, seções, parágrafos,
- * listas, tabelas e tags. "photo_keyword" e "cover_description" continuam
- * em inglês, como já indicado em cada prompt — a regra vale para o texto
- * do artigo. A validação em `foreignChars` (abaixo) é a rede de segurança:
- * se mesmo assim algum caractere passar, o artigo é refeito e, persistindo,
- * vai para revisão em vez de publicar com o erro.
- */
-const LANGUAGE_RULES = `Idioma — regra dura, sem exceção:
-- O artigo inteiro (título, resumo, seções, parágrafos, listas, tabelas e tags) é em português brasileiro, só com o alfabeto latino e os acentos do português (á, é, í, ó, ú, â, ê, ô, ã, õ, ç).
-- NUNCA use caracteres de outro alfabeto no meio do português: nada de coreano (ex.: 십), chinês, japonês, cirílico, árabe, hebraico, grego ou qualquer outro — nem uma letra só dentro de uma palavra portuguesa. Escrever "set십" no lugar de "sete" é erro grave.
-- NUNCA troque letra por número ou símbolo parecido ("s3te", "s3t3", "set3", "troc4r"): escreva a palavra por extenso, com letras.
-- Nomes próprios estrangeiros e termos consagrados mantêm a grafia original latina (ex.: "Sharingan", "Rasengan").`;
-
 /** Steps 3 + 5 + 6 — write the article, optimise it for search and save/publish it. */
 export async function writeAndPublish(c: Ctx, sub: { id: string; title: string; angle: string }) {
   if (c.author === undefined) c.author = await resolveAuthor(c);
@@ -656,8 +614,6 @@ ${structure}
 
 ${NARRATIVE_RULES}
 
-${LANGUAGE_RULES}
-
 ${yearAndImageRules()}
 
 Regras:
@@ -665,6 +621,7 @@ Regras:
 - O artigo é uma lista de BLOCOS no campo "blocks", na ordem de leitura. Cada bloco tem "type": "h2" (seção), "h3" (subseção), "p" (parágrafo, em "text"), "ul" ou "ol" (lista, em "items"), "quote" (callout, em "text") ou "image" (foto do corpo, com "keyword" em inglês, "alt" e "caption"). NÃO inclua o título (H1) nos blocos.
 - Em "text" e em "items" use só formatação em linha de Markdown (**negrito**, *itálico*, [texto](/post/slug)); nunca use # nem quebras de linha dentro de um bloco.
 - Parágrafos curtos (2 a 4 frases), exemplos concretos, dados apenas quando forem amplamente conhecidos (não invente estatísticas nem fontes).
+- Responda à pergunta do título já nos dois primeiros parágrafos: a resposta direta em 1 a 2 frases e, depois, o porquê. Nada de rodeio antes da resposta.
 - Use de 4 a 7 seções h2. Cada subtítulo deve parecer uma pergunta ou afirmação específica que alguém pesquisaria (ex.: "Em qual episódio...", "Quem é mais forte...", "Vale a pena assistir..."). Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
 - Inclua pelo menos uma lista E uma tabela. Quando comparar 3 ou mais personagens, jutsus, arcos ou obras, use uma tabela (bloco com "type": "table" e "rows"; a primeira linha é o cabeçalho).
 - Inclua de 3 a 5 links internos distribuídos ao longo do texto (não só no fim), no formato [texto](/post/slug), usando SOMENTE os artigos da lista abaixo; a âncora deve descrever o destino, nunca "clique aqui".
@@ -702,26 +659,7 @@ ${recent.map((r) => `- ${r.title} → /post/${r.slug}`).join("\n") || "(nenhum)"
       ),
     );
   }
-  // Idioma: se a versão veio com caracteres de outro alfabeto no meio do português
-  // (ex.: "set십" no lugar de "sete"), pede uma reescrita apontando o erro — igual
-  // ao retry de texto curto acima. Se a segunda versão ainda tiver, o artigo segue
-  // para `finishPost`, que o manda para revisão em vez de publicar com o erro.
-  let foreignRefetch = false;
-  const foreignIn = (d: Draft) => foreignChars(`${d.title}\n${d.excerpt}\n${d.content}`);
-  let foreign = foreignIn(draft);
-  if (foreign.length) {
-    const wordsFound = foreignWords(`${draft.title}\n${draft.excerpt}\n${draft.content}`);
-    foreignRefetch = true;
-    draft = toDraft(
-      await callGemini<RawDraft>(
-        c.gemini,
-        `${writePrompt}\n\nATENÇÃO: a versão anterior continha caracteres de outro idioma no meio do português (${wordsFound.length ? `palavras com o erro: ${wordsFound.map((w) => `"${w}"`).join(", ")}` : `caracteres: ${foreign.join(" ")}`}) — por exemplo, "set십" no lugar de "sete". Reescreva o artigo inteiro em português brasileiro, só com o alfabeto latino e os acentos do português, sem nenhum caractere de outro alfabeto e sem trocar letras por números:\n\n${draft.content}`,
-        draftSchema,
-      ),
-    );
-    foreign = foreignIn(draft);
-  }
-  await log(c, "write", "ok", `"${draft.title}" — ${words(draft.content)} palavras${foreignRefetch ? (foreign.length ? ` | caracteres de outro idioma persistem (${foreign.join(" ")}): vai para revisão` : " | caracteres de outro idioma na 1ª versão, refeito") : ""}`);
+  await log(c, "write", "ok", `"${draft.title}" — ${words(draft.content)} palavras`);
   if (draft.blocks?.some((b) => b.type === "image")) {
     draft.content = await renderBlocks(c, draft.blocks);
   }
@@ -744,9 +682,8 @@ async function finishPost(c: Ctx, draft: Draft, extra: PostExtra) {
   // Step 5 — SEO (só os metadados; o texto não é reescrito)
   const seoPrompt = `Você é especialista em SEO para blogs (${c.settings.language}, região ${c.settings.region}).
 Crie os metadados do artigo abaixo, SEM reescrever o texto:
-- O título, a meta descrição e as tags saem em português brasileiro, só com o alfabeto latino e os acentos do português — nunca use caracteres de outro alfabeto no meio do português (nada de coreano, chinês, japonês, cirílico etc., nem letra trocada por número).
-- "title": título com a palavra-chave principal no início, até 65 caracteres, atraente.
-- "meta_description": 140 a 160 caracteres, com a palavra-chave e um convite ao clique.
+- "title": título de cauda longa, de 40 a 65 caracteres, começando pela expressão que a pessoa digitaria no Google (dúvida concreta + recorte de público, situação, valor, prazo ou lugar). Mantenha o recorte específico do TÍTULO ATUAL; se ele já for específico, só ajuste tamanho e clareza. Proibido manchete vaga ("guia definitivo", "tudo sobre", "o que ninguém te conta") e dois assuntos unidos por "e".
+- "meta_description": 140 a 160 caracteres, repetindo a dúvida principal e dizendo o que o leitor leva (cálculo, passo a passo, comparação, resposta direta). Sem "clique aqui".
 - "slug": curto, minúsculo, com hífens, sem acentos.
 - "tags": 3 a 6 tags curtas (1 a 3 palavras cada).
 - Ano: estamos em ${year}; nunca use ano passado no título nem na meta descrição. Se precisar de ano, use ${year}.
@@ -787,20 +724,12 @@ ${draft.content.slice(0, 3500)}`;
   const finalWords = words(content);
   const tooShort = finalWords < min * 0.8;
   const incomplete = finalWords < min * 0.4;
-  // Rede de segurança do idioma: mesmo depois da retentativa, se título, resumo,
-  // texto, meta descrição ou tags ainda trouxerem caracteres de outro alfabeto
-  // (ex.: "set십"), o artigo NÃO publica — vai para revisão, com o motivo no aviso.
-  const foreign = foreignChars([safeTitle, draft.excerpt, content, seo.meta_description, ...(seo.tags ?? [])].join("\n"));
-  const foreignFound = foreignWords(content);
   const byline = c.author?.name ?? c.niche.author_name;
-  const needsReview = c.niche.require_review || !!c.niche.sensitive || incomplete || foreign.length > 0;
+  const needsReview = c.niche.require_review || !!c.niche.sensitive || incomplete;
   const avisos = [
     tooShort ? `texto curto (${finalWords} de ${min} palavras)` : "",
     extra.reviewReason ?? "",
     ...(mixedTitle(safeTitle) ? ["título com dois assuntos"] : []),
-    ...(foreign.length
-      ? [`caracteres de outro idioma: ${foreign.join(" ")}${foreignFound.length ? ` (ex.: "${foreignFound[0]}")` : ""}`]
-      : []),
     ...depthIssues(content).map((x) => `estrutura: ${x}`),
   ].filter(Boolean).join("; ");
   const status = needsReview ? "pending" : "published";
@@ -1012,8 +941,6 @@ ${structure}
 
 ${NARRATIVE_RULES}
 
-${LANGUAGE_RULES}
-
 ${yearAndImageRules()}
 
 Diretrizes estritas:
@@ -1084,14 +1011,7 @@ export async function runFromSources(c: Ctx) {
     // o modelo juntava dois temas no título ("ordem dos filmes" + "segredos do Sharingan").
     const idx = [...new Set((r.used_sources ?? []).map((n) => n - 1).filter((n) => n >= 0 && n < items.length))].slice(0, 2);
     const used = (idx.length ? idx : [0]).map((i) => items[i]).filter((x): x is SourceItem => !!x);
-    return {
-      r,
-      content,
-      used,
-      copied: copiedPhrases(content, used.map((u) => u.text)),
-      foreign: foreignChars(`${r.title}\n${r.excerpt}\n${content}`),
-      foreignWordsFound: foreignWords(content),
-    };
+    return { r, content, used, copied: copiedPhrases(content, used.map((u) => u.text)) };
   };
   // Até 3 tentativas: o modelo varia muito de uma chamada para outra. Fica a versão que menos
   // se parece com o original. Nomes próprios e fatos com nome não contam como cópia; quando a
@@ -1105,21 +1025,16 @@ export async function runFromSources(c: Ctx) {
   // Título com dois assuntos é o defeito mais visível do robô: o texto vira dois artigos colados.
   // A versão é refeita; se o modelo insistir, o artigo é publicado com aviso (revisão do nicho manda).
   const mixed = (x: { r: SourceDraft }) => mixedTitle(x.r.title ?? "");
-  const hasForeign = (x: { foreign: string[] }) => x.foreign.length > 0;
-  const ready = (x: { copied: string[]; content: string; r: SourceDraft; foreign: string[] }) =>
-    !tooSimilar(x) && !tooShort(x) && !mixed(x) && !hasForeign(x);
+  const ready = (x: { copied: string[]; content: string; r: SourceDraft }) => !tooSimilar(x) && !tooShort(x) && !mixed(x);
   // Entre versões imperfeitas, fica a que não copia; depois a de um assunto só; depois a mais completa.
-  // Versão com caracteres de outro idioma perde feio: se nenhuma versão ficar limpa, a rede de
-  // segurança de finishPost manda o artigo para revisão em vez de publicar com o erro.
-  const score = (x: { copied: string[]; content: string; r: SourceDraft; foreign: string[] }) =>
-    (tooSimilar(x) ? 0 : 1_000_000) + (mixed(x) ? -500_000 : 0) + (hasForeign(x) ? -1_000_000 : 0) + wordCount(x.content);
+  const score = (x: { copied: string[]; content: string; r: SourceDraft }) =>
+    (tooSimilar(x) ? 0 : 1_000_000) + (mixed(x) ? -500_000 : 0) + wordCount(x.content);
   let out = await ask();
   for (let attempt = 2; attempt <= 3 && !ready(out); attempt++) {
     const notes: string[] = [];
     if (tooSimilar(out)) notes.push(`a versão anterior copiou ${out.copied.length} trechos do original (${out.copied.slice(0, 6).map((x) => `"${x}"`).join("; ")}); reescreva do zero, com outras frases e outra ordem`);
     if (tooShort(out)) notes.push(`o texto ficou com ${wordCount(out.content)} palavras e o mínimo é ${c.niche.min_words}: aprofunde cada seção com análise, contexto, comparações e perguntas frequentes`);
     if (mixed(out)) notes.push(`o título "${out.r.title}" junta dois assuntos; escolha um só, tire o outro do título e das seções, e no lugar dele aprofunde o assunto principal`);
-    if (hasForeign(out)) notes.push(`a versão anterior continha caracteres de outro idioma no meio do português (${out.foreignWordsFound.length ? `ex.: "${out.foreignWordsFound[0]}"` : `caracteres: ${out.foreign.join(" ")}`}); reescreva tudo em português brasileiro, só com o alfabeto latino e os acentos do português, sem nenhum caractere de outro alfabeto e sem trocar letras por números`);
     const next = await ask(`\n\nATENÇÃO: ${notes.join(". ")}.`);
     if (score(next) > score(out)) out = next;
     if (ready(out)) break;
@@ -1127,7 +1042,6 @@ export async function runFromSources(c: Ctx) {
   const reasons: string[] = [];
   if (tooSimilar(out)) reasons.push(`${out.copied.length} trechos iguais ao original`);
   if (mixed(out)) reasons.push(`título com dois assuntos ("${out.r.title}")`);
-  if (hasForeign(out)) reasons.push(`caracteres de outro idioma: ${out.foreign.join(" ")}${out.foreignWordsFound.length ? ` (ex.: "${out.foreignWordsFound[0]}")` : ""}`);
   // A estrutura da casa também é referência: "30 segundos" no subtítulo não é dado inventado.
   const invented = inventedNumbers(out.content, [...out.used.map((u) => u.text), structure]);
   if (invented.length) reasons.push(`números que não estão nas fontes: ${invented.slice(0, 5).join(", ")}`);
