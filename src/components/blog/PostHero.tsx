@@ -29,6 +29,10 @@ export function PostHero({ post }: { post: Post }) {
             </Link>
           </>
         )}
+        {" / "}
+        <span aria-current="page" className="inline-block max-w-[40vw] truncate align-bottom">
+          {post.title}
+        </span>
       </nav>
       <section
         aria-labelledby="post-hero"
@@ -60,7 +64,7 @@ export function PostHero({ post }: { post: Post }) {
           <Link
             to="/nicho/$slug"
             params={{ slug: post.niche.slug }}
-            className="w-fit rounded-full bg-ink/60 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-bright hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="w-fit rounded-full bg-primary px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.08em] text-white hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
             {post.niche.name}
           </Link>

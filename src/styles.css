@@ -221,6 +221,10 @@
   .prose-article aside[aria-label] a:hover span {
     color: var(--color-primary);
   }
+  /* Callout do MVP: o negrito de abertura ("Na prática:", "TL;DR") em laranja. */
+  .prose-article aside.callout strong {
+    color: var(--color-primary);
+  }
   /* Destaques e imagens do corpo são cartões montados no componente (post.$slug.tsx), com legenda discreta. */
   .prose-article p > em:only-child {
     display: block;

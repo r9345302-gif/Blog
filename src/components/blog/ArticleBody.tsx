@@ -172,24 +172,10 @@ export function CorpoDoArtigo({
       </span>
     ),
     blockquote: ({ children }) => (
-      <aside className="my-8 rounded-2xl border border-border bg-muted/60 p-5 md:p-6">
-        <div className="flex gap-3">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            className="mt-0.5 h-5 w-5 shrink-0 text-primary"
-            aria-hidden="true"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .9 1.7l.1.5h5.2l.1-.5c.1-.7.4-1.3.9-1.7A6 6 0 0 0 12 3Z"
-            />
-          </svg>
-          <div className="min-w-0 space-y-2">{children}</div>
-        </div>
+      /* Bloco "quote" do robô = callout do MVP (fundo laranja claro, Archivo,
+         título em negrito laranja): "Na prática:", "TL;DR", "Erro comum". */
+      <aside className="callout my-6 space-y-2 rounded-[12px] bg-primary/10 px-5 py-4 font-sans text-[0.95rem] leading-relaxed">
+        {children}
       </aside>
     ),
   };

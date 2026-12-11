@@ -170,13 +170,21 @@ function Form({
 function Item({ c, all, postId }: { c: Comment; all: Comment[]; postId: string }) {
   const [replying, setReplying] = useState(false);
   const replies = all.filter((x) => x.parent_id === c.id);
+  const inicial = (c.author_name.trim().charAt(0) || "?").toUpperCase();
   return (
-    <li className="py-5">
-      <div className="flex items-baseline gap-2">
-        <span className="font-bold">{c.author_name}</span>
+    <li className="flex gap-3 py-4">
+      <span
+        aria-hidden
+        className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-primary/15 text-[13px] font-black text-primary"
+      >
+        {inicial}
+      </span>
+      <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className="text-[14.5px] font-bold">{c.author_name}</span>
         <span className="text-xs text-muted-foreground">{formatDate(c.created_at)}</span>
       </div>
-      <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{c.body}</p>
+      <p className="mt-1 whitespace-pre-line text-[14.5px] leading-relaxed text-muted-foreground">{c.body}</p>
       <button
         onClick={() => setReplying(!replying)}
         aria-expanded={replying}
@@ -196,6 +204,7 @@ function Item({ c, all, postId }: { c: Comment; all: Comment[]; postId: string }
           ))}
         </ul>
       )}
+      </div>
     </li>
   );
 }
@@ -204,9 +213,9 @@ export function Comments({ postId }: { postId: string }) {
   const { data = [] } = useQuery({ ...commentsQuery(postId), enabled: !!supabase });
   const roots = data.filter((c) => !c.parent_id);
   return (
-    <section id="comentarios" aria-labelledby="comentarios-titulo" className="mt-12 scroll-mt-24">
+    <section id="comentarios" aria-labelledby="comentarios-titulo" className="mt-11 scroll-mt-24 border-t-2 border-foreground pt-6">
       {/* Contagem só aparece quando existe comentário: "(0)" não informa nada. */}
-      <h2 id="comentarios-titulo" className="text-2xl font-black">
+      <h2 id="comentarios-titulo" className="text-[1.4rem] font-black">
         Comentários{data.length > 0 ? ` (${data.length})` : ""}
       </h2>
       {data.length === 0 && (

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   formatDate,
   postQuery,
@@ -11,7 +11,7 @@ import {
 } from "@/lib/api";
 import { PostByline, AboutAuthor } from "@/components/blog/PostAuthor";
 import { PostHero, PostCoverCredit, PostFacts } from "@/components/blog/PostHero";
-import { SectionTitle, SideCard } from "@/components/blog/PostCards";
+import { ListCard } from "@/components/blog/PostCards";
 import { Comments } from "@/components/blog/Comments";
 import {
   BarraProgressoLeitura,
@@ -156,6 +156,89 @@ export const Route = createFileRoute("/post/$slug")({
   component: PostPage,
 });
 
+/** Botões do MVP na linha de autoria: salvar (lista local), compartilhar
+ * (Web Share do aparelho, com cópia do link como reserva) e copiar o link.
+ * Tudo no navegador, sem backend — o "salvo" vive no localStorage. */
+function ShareRow({ slug, title }: { slug: string; title: string }) {
+  const [salvo, setSalvo] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  useEffect(() => {
+    try {
+      setSalvo(localStorage.getItem(`pauta:salvo:${slug}`) === "1");
+    } catch {
+      /* modo privado */
+    }
+  }, [slug]);
+  const url = () => `${window.location.origin}${window.location.pathname.replace(/\/$/, "")}/`;
+  async function copiarLink() {
+    try {
+      await navigator.clipboard.writeText(url());
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      /* sem Clipboard API: o link permanece na barra de endereço */
+    }
+  }
+  async function compartilhar() {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, url: url() });
+        return;
+      } catch {
+        return; // usuário cancelou o menu do aparelho
+      }
+    }
+    copiarLink();
+  }
+  function salvar() {
+    const novo = !salvo;
+    setSalvo(novo);
+    try {
+      if (novo) localStorage.setItem(`pauta:salvo:${slug}`, "1");
+      else localStorage.removeItem(`pauta:salvo:${slug}`);
+    } catch {
+      /* modo privado */
+    }
+  }
+  const btn =
+    "flex h-[38px] w-[38px] items-center justify-center rounded-full border border-border bg-card text-sm text-muted-foreground transition hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  return (
+    <div className="ml-auto flex gap-2">
+      <button
+        type="button"
+        onClick={salvar}
+        aria-label={salvo ? "Remover dos salvos" : "Salvar artigo"}
+        title={salvo ? "Remover dos salvos" : "Salvar artigo"}
+        aria-pressed={salvo}
+        className={`${btn} ${salvo ? "border-primary bg-primary text-white hover:text-white" : ""}`}
+      >
+        <span aria-hidden>🔖</span>
+      </button>
+      <button
+        type="button"
+        onClick={compartilhar}
+        aria-label="Compartilhar artigo"
+        title="Compartilhar artigo"
+        className={btn}
+      >
+        <span aria-hidden>↗</span>
+      </button>
+      <button
+        type="button"
+        onClick={copiarLink}
+        aria-label="Copiar link do artigo"
+        title="Copiar link do artigo"
+        className={btn}
+      >
+        <span aria-hidden>{copiado ? "✓" : "🔗"}</span>
+      </button>
+      <span className="sr-only" role="status" aria-live="polite">
+        {copiado ? "Link copiado" : ""}
+      </span>
+    </div>
+  );
+}
+
 function PostPage() {
   const { authorProfile } = Route.useLoaderData();
   const { slug } = Route.useParams();
@@ -181,11 +264,14 @@ function PostPage() {
 
   if (!post) return null;
 
-  const others = nicheCandidates.filter((candidate) => candidate.id !== post.id).slice(0, 4);
-  const sidebarIds = new Set(others.map((candidate) => candidate.id));
   const relatedCandidates = [...nicheCandidates, ...taggedCandidates];
+  const porId = new Map(relatedCandidates.map((candidate) => [candidate.id, candidate]));
+  // Sem excluir os posts do assunto: a sidebar não exibe lista de posts, então
+  // a exclusão antiga só esvaziava o "Leia também" (com 7 posts no ar, quase
+  // nunca sobrava nada). O ranking de relatedPosts já prioriza mesmo assunto/tag.
   const moreToRead = relatedPosts(post, relatedCandidates, { limit: relatedCandidates.length })
-    .filter((candidate) => !sidebarIds.has(candidate.id))
+    .map((candidate) => porId.get(candidate.id))
+    .filter((candidate): candidate is (typeof relatedCandidates)[number] => !!candidate)
     .slice(0, 3);
   const minutes = Math.max(
     1,
@@ -204,8 +290,16 @@ function PostPage() {
       <div className="site-gutter mx-auto max-w-6xl pb-10 pt-4">
         <div className="grid gap-12 lg:grid-cols-[1fr_300px]">
           <article>
-            {/* Linha de autoria: autor, tempo de leitura e datas — sem contagem de palavras. */}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            {/* Linha de autoria do MVP: avatar do autor, autor, tempo de leitura
+                e datas — sem contagem de palavras — e os botões de salvar,
+                compartilhar e copiar link à direita. */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-muted-foreground">
+              <span
+                aria-hidden
+                className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-primary text-[15px] font-black text-white"
+              >
+                {((post.author?.name ?? post.author_name).trim().charAt(0) || "P").toUpperCase()}
+              </span>
               <span>Por</span>
               <PostByline post={post} />
               <span aria-hidden>·</span>
@@ -230,6 +324,7 @@ function PostPage() {
                   </span>
                 </>
               )}
+              <ShareRow slug={post.slug} title={post.title} />
             </div>
 
             {/* Faixa de números: no desktop já aqui, em uma linha; no celular entra depois do 1º parágrafo. */}
@@ -254,7 +349,7 @@ function PostPage() {
                     key={t.id}
                     to="/tag/$slug"
                     params={{ slug: t.slug }}
-                    className="border px-3 py-1 text-xs font-semibold hover:border-primary hover:text-primary"
+                    className="inline-flex min-h-[38px] items-center rounded-full border border-border px-4 py-2 text-[13px] font-bold hover:border-primary hover:text-primary"
                   >
                     {t.name}
                   </Link>
@@ -274,27 +369,18 @@ function PostPage() {
                 aria-labelledby="related-posts-title"
                 className="mt-10 border-t border-border pt-7"
               >
-                <h2 id="related-posts-title" className="text-xl font-bold">
-                  Leia também
+                <h2
+                  id="related-posts-title"
+                  className="text-[clamp(1.5rem,2.6vw,2rem)] font-black tracking-tight"
+                >
+                  Leia{" "}
+                  <span className="font-serif font-medium italic text-primary">também</span>
                 </h2>
-                <ul className="mt-4 space-y-4">
+                <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   {moreToRead.map((item) => (
-                    <li key={item.id}>
-                      <Link
-                        to="/post/$slug"
-                        params={{ slug: item.slug }}
-                        className="font-semibold hover:text-primary"
-                      >
-                        {item.title}
-                      </Link>
-                      {item.excerpt && (
-                        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                          {item.excerpt}
-                        </p>
-                      )}
-                    </li>
+                    <ListCard key={item.id} post={item} />
                   ))}
-                </ul>
+                </div>
               </section>
             )}
 
@@ -307,10 +393,14 @@ function PostPage() {
                   <Link
                     to="/post/$slug"
                     params={{ slug: navigation.previous.slug }}
-                    className="min-w-0 border-l-2 border-border px-4 py-2 hover:border-primary"
+                    className="min-w-0 rounded-[18px] border border-border bg-card p-5 shadow-sm transition hover:border-primary"
                   >
-                    <span className="block text-xs text-muted-foreground">Artigo anterior</span>
-                    <span className="mt-1 block font-semibold">{navigation.previous.title}</span>
+                    <span className="block text-[11.5px] font-extrabold uppercase tracking-[0.12em] text-muted-foreground">
+                      ← Artigo anterior
+                    </span>
+                    <span className="mt-1.5 block text-[15.5px] font-semibold leading-snug">
+                      {navigation.previous.title}
+                    </span>
                   </Link>
                 ) : (
                   <span />
@@ -319,10 +409,14 @@ function PostPage() {
                   <Link
                     to="/post/$slug"
                     params={{ slug: navigation.next.slug }}
-                    className="min-w-0 border-l-2 border-border px-4 py-2 hover:border-primary sm:text-right"
+                    className="min-w-0 rounded-[18px] border border-border bg-card p-5 shadow-sm transition hover:border-primary sm:text-right"
                   >
-                    <span className="block text-xs text-muted-foreground">Próximo artigo</span>
-                    <span className="mt-1 block font-semibold">{navigation.next.title}</span>
+                    <span className="block text-[11.5px] font-extrabold uppercase tracking-[0.12em] text-muted-foreground">
+                      Próximo artigo →
+                    </span>
+                    <span className="mt-1.5 block text-[15.5px] font-semibold leading-snug">
+                      {navigation.next.title}
+                    </span>
                   </Link>
                 )}
               </nav>
