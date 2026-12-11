@@ -63,25 +63,35 @@ export function relatedPosts(
   return result;
 }
 
-/** Returns the closest older/newer published articles from the same niche. */
+/** Returns the closest older/newer published articles. Each side prefers the
+ * same niche; when the niche has no neighbour on that side, it falls back to
+ * the closest article on the whole site — otherwise navigation is always
+ * empty while a niche has a single post (the case for every niche today). */
 export function adjacentPosts(current: NavigationKey, candidates: readonly RelatedPost[]): PostNavigation {
   const currentTime = Date.parse(current.published_at ?? "");
   if (!current.niche_id || !Number.isFinite(currentTime)) return { previous: null, next: null };
 
   const seen = new Set<string>();
   const eligible = candidates.filter((post) => {
-    if (post.id === current.id || seen.has(post.id) || post.niche_id !== current.niche_id || !post.published_at) return false;
+    if (post.id === current.id || seen.has(post.id) || !post.published_at) return false;
     seen.add(post.id);
     return Number.isFinite(Date.parse(post.published_at));
   });
-  const older = eligible
-    .filter((post) => publishedTime(post) < currentTime)
-    .sort((a, b) => publishedTime(b) - publishedTime(a) || a.title.localeCompare(b.title));
-  const newer = eligible
-    .filter((post) => publishedTime(post) > currentTime)
-    .sort((a, b) => publishedTime(a) - publishedTime(b) || a.title.localeCompare(b.title));
-
-  return { previous: older[0] ?? null, next: newer[0] ?? null };
+  const pick = (pool: readonly RelatedPost[], older: boolean): RelatedPost | null => {
+    const sorted = pool
+      .filter((post) => (older ? publishedTime(post) < currentTime : publishedTime(post) > currentTime))
+      .sort((a, b) =>
+        older
+          ? publishedTime(b) - publishedTime(a) || a.title.localeCompare(b.title)
+          : publishedTime(a) - publishedTime(b) || a.title.localeCompare(b.title),
+      );
+    return sorted[0] ?? null;
+  };
+  const sameNiche = eligible.filter((post) => post.niche_id === current.niche_id);
+  return {
+    previous: pick(sameNiche, true) ?? pick(eligible, true),
+    next: pick(sameNiche, false) ?? pick(eligible, false),
+  };
 }
 
 /** Counts each tag once per post and sorts by frequency, then by tag name. */

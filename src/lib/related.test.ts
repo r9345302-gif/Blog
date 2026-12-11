@@ -49,17 +49,39 @@ describe("relatedPosts", () => {
 });
 
 describe("adjacentPosts", () => {
-  it("escolhe o artigo mais próximo anterior e seguinte, só no mesmo nicho", () => {
+  it("escolhe o artigo mais próximo anterior e seguinte, preferindo o mesmo nicho", () => {
     const current = post("current", { published_at: "2026-11-03T00:00:00Z" });
     const result = adjacentPosts(current, [
       post("older-far", { published_at: "2026-11-01T00:00:00Z" }),
       post("older-near", { published_at: "2026-11-02T00:00:00Z" }),
       post("newer-near", { published_at: "2026-11-04T00:00:00Z" }),
-      post("newer-far", { niche_id: "niche-b", published_at: "2026-11-05T00:00:00Z" }),
+      post("newer-far-site", { niche_id: "niche-b", published_at: "2026-11-05T00:00:00Z" }),
       current,
     ]);
     expect(result.previous?.id).toBe("older-near");
     expect(result.next?.id).toBe("newer-near");
+  });
+
+  it("prefere o vizinho do mesmo nicho mesmo quando outro do site é mais próximo", () => {
+    const current = post("current", { published_at: "2026-11-03T00:00:00Z" });
+    const result = adjacentPosts(current, [
+      post("older-niche-far", { published_at: "2026-11-01T00:00:00Z" }),
+      post("older-site-near", { niche_id: "niche-b", published_at: "2026-11-02T00:00:00Z" }),
+      current,
+    ]);
+    expect(result.previous?.id).toBe("older-niche-far");
+    expect(result.next).toBeNull();
+  });
+
+  it("usa o artigo mais próximo do site quando o nicho não tem vizinho naquele lado", () => {
+    const current = post("current", { published_at: "2026-11-03T00:00:00Z" });
+    const result = adjacentPosts(current, [
+      post("older-site", { niche_id: "niche-b", published_at: "2026-11-02T00:00:00Z" }),
+      post("newer-site", { niche_id: "niche-c", published_at: "2026-11-04T00:00:00Z" }),
+      current,
+    ]);
+    expect(result.previous?.id).toBe("older-site");
+    expect(result.next?.id).toBe("newer-site");
   });
 
   it("não sugere navegação quando o post não tem nicho ou data", () => {

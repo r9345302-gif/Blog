@@ -172,9 +172,11 @@ export function CorpoDoArtigo({
       </span>
     ),
     blockquote: ({ children }) => (
-      /* Bloco "quote" do robô = callout do MVP (fundo laranja claro, Archivo,
-         título em negrito laranja): "Na prática:", "TL;DR", "Erro comum". */
-      <aside className="callout my-6 space-y-2 rounded-[12px] bg-primary/10 px-5 py-4 font-sans text-[0.95rem] leading-relaxed">
+      /* Bloco "quote" do robô = callout do MVP (fundo laranja claro sólido,
+         Archivo, título em negrito laranja): "Checkpoint", "TL;DR",
+         "Erro comum" — o "Na prática:" do MVP não existe neste artigo; o
+         único blockquote dele é o "Checkpoint", que usa este mesmo estilo. */
+      <aside className="callout my-6 space-y-2 rounded-[12px] border border-primary/25 bg-callout px-5 py-4 font-sans text-[0.95rem] leading-relaxed text-callout-foreground">
         {children}
       </aside>
     ),

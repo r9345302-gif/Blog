@@ -39,6 +39,11 @@
   /* Laranja claro para texto pequeno sobre o bloco escuro (--ink): o --primary
      dá 3,99:1 ali, abaixo do mínimo de 4,5:1 para texto. */
   --color-primary-bright: var(--primary-bright);
+  /* Fundo do callout do artigo ("Checkpoint", "TL;DR"): laranja claro sólido
+     nos dois temas, como no MVP — o fundo translúcido anterior
+     (bg-primary/10) ficava marrom-avermelhado escuro no tema escuro. */
+  --color-callout: var(--callout);
+  --color-callout-foreground: var(--callout-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -82,6 +87,8 @@
   --primary: oklch(0.57 0.2 38);
   --primary-foreground: oklch(0.99 0 0);
   --primary-bright: oklch(0.74 0.15 45);
+  --callout: oklch(0.96 0.03 45);
+  --callout-foreground: oklch(0.18 0.01 60);
   --secondary: oklch(0.94 0.008 85);
   --secondary-foreground: oklch(0.2 0.01 60);
   --muted: oklch(0.94 0.008 85);
@@ -127,6 +134,10 @@
   --primary: oklch(0.68 0.19 38);
   --primary-foreground: oklch(0.18 0.01 60);
   --primary-bright: oklch(0.74 0.15 45);
+  /* Iguais aos do tema claro: o callout é sempre laranja claro com texto
+     escuro, nos dois temas (ver o comentário em --color-callout). */
+  --callout: oklch(0.96 0.03 45);
+  --callout-foreground: oklch(0.18 0.01 60);
   --secondary: oklch(0.3 0.01 60);
   --secondary-foreground: oklch(0.95 0.005 85);
   --muted: oklch(0.28 0.01 60);
@@ -221,9 +232,11 @@
   .prose-article aside[aria-label] a:hover span {
     color: var(--color-primary);
   }
-  /* Callout do MVP: o negrito de abertura ("Na prática:", "TL;DR") em laranja. */
+  /* Callout do MVP: o negrito de abertura ("Checkpoint", "TL;DR") em laranja.
+     Cor fixa do laranja da marca (não --color-primary): no tema escuro o
+     primary é mais claro e ficaria apagado sobre o fundo laranja claro. */
   .prose-article aside.callout strong {
-    color: var(--color-primary);
+    color: oklch(0.57 0.2 38);
   }
   /* Destaques e imagens do corpo são cartões montados no componente (post.$slug.tsx), com legenda discreta. */
   .prose-article p > em:only-child {

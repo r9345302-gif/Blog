@@ -298,28 +298,45 @@ export async function fetchAdjacentPosts(current: NavigationKey): Promise<PostNa
 
   const db = supabase;
   const select = "id,niche_id,title,slug,excerpt,published_at";
-  const makeQuery = () =>
-    db.from("posts").select(select).eq("status", "published").eq("niche_id", current.niche_id);
-  const [older, newer] = await Promise.all([
-    makeQuery()
-      .lt("published_at", current.published_at)
-      .order("published_at", { ascending: false })
-      .limit(1),
-    makeQuery()
-      .gt("published_at", current.published_at)
-      .order("published_at", { ascending: true })
-      .limit(1),
-  ]);
-  const error = older.error ?? newer.error;
-  if (error)
-    return onReadError<PostNavigation>("navegação entre artigos", error.message, {
-      previous: null,
-      next: null,
-    });
-  return {
-    previous: (older.data?.[0] as unknown as RelatedPost | undefined) ?? null,
-    next: (newer.data?.[0] as unknown as RelatedPost | undefined) ?? null,
+  // Closest older/newer post, optionally restricted to the same niche.
+  const one = async (
+    sameNiche: boolean,
+    older: boolean,
+  ): Promise<{ post: RelatedPost | null; error: string | null }> => {
+    let query = db
+      .from("posts")
+      .select(select)
+      .eq("status", "published")
+      .neq("id", current.id);
+    if (sameNiche) query = query.eq("niche_id", current.niche_id);
+    query = older
+      ? query.lt("published_at", current.published_at).order("published_at", { ascending: false })
+      : query.gt("published_at", current.published_at).order("published_at", { ascending: true });
+    const { data, error } = await query.limit(1);
+    return { post: (data?.[0] as unknown as RelatedPost | undefined) ?? null, error: error?.message ?? null };
   };
+  const fail = (message: string): PostNavigation =>
+    onReadError<PostNavigation>("navegação entre artigos", message, { previous: null, next: null });
+
+  const [olderNiche, newerNiche] = await Promise.all([one(true, true), one(true, false)]);
+  if (olderNiche.error) return fail(olderNiche.error);
+  if (newerNiche.error) return fail(newerNiche.error);
+  // Same-niche first; when the niche has no neighbour on a side, fall back
+  // to the closest post on the whole site — a single-post niche would
+  // otherwise leave the article with no previous/next navigation at all.
+  let previous = olderNiche.post;
+  let next = newerNiche.post;
+  if (!previous) {
+    const site = await one(false, true);
+    if (site.error) return fail(site.error);
+    previous = site.post;
+  }
+  if (!next) {
+    const site = await one(false, false);
+    if (site.error) return fail(site.error);
+    next = site.post;
+  }
+  return { previous, next };
 }
 
 export const postNavigationQuery = (current: NavigationKey) =>
