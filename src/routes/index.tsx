@@ -188,14 +188,14 @@ function Featured({ posts }: { posts: Post[] }) {
   }
 
   // Grade do MVP: 1.5fr/1fr, um grande à esquerda e dois empilhados à direita.
-  // Linhas com altura explícita (252px + 252px + gap = 520px no total) e sem
-  // altura fixa no container: antes o container tinha h-[520px] mas cada
-  // cartão tinha min-h de 300px, então as linhas precisavam de 616px e
-  // transbordavam, invadindo a seção seguinte.
+  // Linhas com altura explícita (280px + 280px + gap = 576px no total) e sem
+  // altura fixa no container. A linha precisa ser ≥ 280px, que é o min-h do
+  // FeaturedTile: com 252px o tile superior transbordava 28px para baixo e
+  // o cartão de baixo cobria a meta dele ("6 min de leitura · 10/12/2026").
   return (
     <section aria-label="Em destaque" className="mt-6">
       {titulo}
-      <div className="grid gap-4 md:grid-cols-[1.5fr_1fr] md:grid-rows-[252px_252px]">
+      <div className="grid gap-4 md:grid-cols-[1.5fr_1fr] md:grid-rows-[280px_280px]">
         <div className="md:row-span-2">
           <FeaturedTile post={a} large />
         </div>

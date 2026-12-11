@@ -23,11 +23,11 @@ export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
     <Link
       to="/post/$slug"
       params={{ slug: post.slug }}
-      // No mobile o cartão precisa de altura mínima para a imagem aparecer;
-      // no desktop a altura vem das linhas da grade (252px cada) — um
-      // min-h fixo de 300px aqui estourava a linha de 252px e o cartão
-      // invadia a linha vizinha e a seção seguinte.
-      className="group relative block h-full min-h-[280px] overflow-hidden rounded-[18px] shadow-sm transition hover:shadow-lg md:min-h-0"
+      // No mobile o cartão precisa de altura mínima para a imagem aparecer
+      // (todos os filhos são absolutos; sem ele o tile colapsaria a 0).
+      // No desktop as linhas da grade também são 280px, então o tile nunca
+      // sai da sua célula — sem depender de override por variante.
+      className="group relative block h-full min-h-[280px] overflow-hidden rounded-[18px] shadow-sm transition hover:shadow-lg"
     >
       <Cover
         post={post}
