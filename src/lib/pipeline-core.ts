@@ -624,6 +624,7 @@ const NARRATIVE_RULES = `Narrativa e copywriting:
 - Feche cada seção com uma frase de ponte que puxe a próxima, não com um resumo do que acabou de ser dito.
 - Proibido clichê de IA: "é importante ressaltar", "vale destacar", "em suma", "cenário desafiador", "mergulhe", "desvende", "segredo". Sem exclamações em série.
 - O título promete algo específico e o texto entrega exatamente isso; o resumo repete a promessa com outras palavras.
+- Acentuação do português é obrigatória no título, nos subtítulos e no texto: "não", "benefícios", "você" — nunca "nao", "beneficios", "voce".
 - Recursos visuais: use "quote" (callout) no máximo 2 vezes, logo depois da seção que apresenta o conceito, com título curto em negrito (ex.: "**TL;DR**", "**Checkpoint**", "**Erro comum**"). Use "image" no máximo 1 vez, só quando a foto ambientar o tema melhor que uma frase (a casa, a mesa de contas, a mudança) — nunca no primeiro parágrafo; a legenda diz o que olhar e o robô acrescenta o crédito.`;
 
 /**
