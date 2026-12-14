@@ -43,6 +43,9 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           # A chave do Gemini é por nicho (Admin → Nichos → Inteligência artificial), não vem daqui.
           MAX_POSTS_PER_RUN: "2"
+          # Teto de artigos publicados em 24 h. Site novo indexa melhor publicando pouco e bem.
+          MAX_POSTS_PER_DAY: "3"
+          MAX_POSTS_PER_NICHE_DAY: "1"
           # Opcional: aviso no Discord/Slack/Telegram quando um nicho for pausado (crie o secret ALERT_WEBHOOK_URL).
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
           # Opcional: modelo de imagem das capas (padrão gemini-2.5-flash-image). Crie a variável GEMINI_IMAGE_MODEL para trocar.
