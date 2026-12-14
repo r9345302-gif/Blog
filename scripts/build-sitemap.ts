@@ -20,6 +20,13 @@ const url = process.env.VITE_SUPABASE_URL;
 const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 type Row = Record<string, string>;
+
+/** Página publicada vira pasta com barra final (é o endereço que o Pages entrega sem 301). */
+const publicPath = (p: string) => {
+  if (p === "/") return "/";
+  if (/\.[a-z0-9]{2,8}$/i.test(p)) return p;
+  return p.endsWith("/") ? p : `${p}/`;
+};
 let base = (process.env.SITE_URL || "").replace(/\/$/, "");
 // SITE_BASE ("/Blog/") → "/Blog"; vazio quando o site está na raiz do domínio.
 const sitePath = (process.env.SITE_BASE || "/").replace(/\/+$/, "");
@@ -107,7 +114,7 @@ const urls = [
 ];
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${base}${u.loc}</loc>${"mod" in u && u.mod ? `<lastmod>${u.mod}</lastmod>` : ""}<priority>${u.pri}</priority></url>`).join("\n")}
+${urls.map((u) => `  <url><loc>${base}${publicPath(u.loc)}</loc>${"mod" in u && u.mod ? `<lastmod>${u.mod}</lastmod>` : ""}<priority>${u.pri}</priority></url>`).join("\n")}
 </urlset>`;
 writeFileSync(join(out, "sitemap.xml"), xml);
 writeFileSync(
