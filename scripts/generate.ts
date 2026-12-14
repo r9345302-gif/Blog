@@ -2,7 +2,8 @@
  * Robô executado pelo GitHub Actions a cada 15 minutos.
  * Rodar: node --experimental-strip-types scripts/generate.ts
  * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
- *      MAX_POSTS_PER_RUN (nichos por rodada, padrão 2), RUN_BUDGET_MINUTES (padrão 10),
+ *      MAX_POSTS_PER_RUN (nichos por rodada, padrão 2), MAX_POSTS_PER_DAY (teto de artigos em 24 h, padrão 3),
+ *      RUN_BUDGET_MINUTES (padrão 10),
  *      ALERT_WEBHOOK_URL (opcional: aviso no Discord/Slack/Telegram quando um nicho é pausado)
  *
  * Como os nichos são atendidos — UM DE CADA VEZ, do mais atrasado para o mais novo:
@@ -36,6 +37,12 @@ if (!url || !key) {
 }
 const db = createClient(url, key, { auth: { persistSession: false } });
 const maxNiches = Number(process.env.MAX_POSTS_PER_RUN) || 2;
+// Ritmo de publicação: um site novo é indexado aos poucos. Publicar demais em pouco tempo
+// (dezenas de artigos em 48 h) faz o Google tratar o site como conteúdo em massa e não indexar.
+const maxPerDay = Number(process.env.MAX_POSTS_PER_DAY) || 6;
+// Nenhum nicho publica duas vezes no mesmo dia: 8 nichos publicando 2x/dia foi o que
+// colocou 16 artigos no ar em 12/12.
+const maxPerNicheDay = Number(process.env.MAX_POSTS_PER_NICHE_DAY) || 1;
 const budgetMs = (Number(process.env.RUN_BUDGET_MINUTES) || 10) * 60_000;
 const alertUrl = process.env.ALERT_WEBHOOK_URL;
 const startedAt = Date.now();
@@ -49,6 +56,32 @@ const NOTHING_NEW_RETRY_MIN = 180; // modo fontes sem página nova: confere de n
 const HEAL_PER_RUN = 2; // artigos antigos sem quebras de linha reestruturados por rodada
 
 const inMinutes = (m: number) => new Date(Date.now() + m * MIN).toISOString();
+
+/** Quantos artigos foram publicados nas últimas 24 h (teto de ritmo). */
+async function publishedLast24h(): Promise<number> {
+  const since = new Date(Date.now() - 24 * 60 * MIN).toISOString();
+  const { count, error } = await db
+    .from("posts")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "published")
+    .gte("published_at", since);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/** Quantos artigos ESTE nicho publicou hoje (UTC) — um por dia, no máximo. */
+async function publishedByNicheToday(nicheId: string): Promise<number> {
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  const { count, error } = await db
+    .from("posts")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "published")
+    .eq("niche_id", nicheId)
+    .gte("published_at", start.toISOString());
+  if (error) throw error;
+  return count ?? 0;
+}
 
 function output(name: string, value: string) {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
@@ -244,6 +277,17 @@ async function main() {
     // Nichos pausados cuja hora de voltar já chegou entram de novo na fila.
     await db.from("niches").update({ paused_reason: null }).not("paused_reason", "is", null).lte("next_run_at", new Date().toISOString());
 
+    // Teto de ritmo: com o suficiente publicado nas últimas 24 h, a rodada só faz manutenção.
+    // A fila é empurrada em 1 h para o agendador não chamar de 5 em 5 minutos à toa.
+    const published24h = await publishedLast24h();
+    if (published24h >= maxPerDay) {
+      await db.from("niches").update({ next_run_at: inMinutes(60) }).eq("active", true).is("paused_reason", null).lte("next_run_at", new Date().toISOString());
+      console.log(`Teto de ritmo atingido: ${published24h}/${maxPerDay} artigos nas últimas 24 h. Nada novo nesta rodada.`);
+      summary = `Teto de ritmo: ${published24h}/${maxPerDay} em 24 h.`;
+      await housekeeping();
+      return;
+    }
+
     // Resumo no log: o que cada nicho está esperando (deixa claro por que um nicho não entrou na fila).
     const { data: overview } = await db.from("niches").select("name,active,paused_reason,next_run_at").order("created_at");
     console.log("Nichos:");
@@ -284,6 +328,13 @@ async function main() {
         console.log("Tempo da rodada esgotado; os nichos restantes ficam para a próxima rodada.");
         break;
       }
+      // Um artigo por nicho por dia: se este nicho já publicou hoje, ele espera a janela de amanhã.
+      const mineToday = await publishedByNicheToday(niche.id);
+      if (mineToday >= maxPerNicheDay) {
+        await db.from("niches").update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) }).eq("id", niche.id);
+        console.log(`  · ${niche.name}: já publicou ${mineToday}x hoje; fica para a próxima janela.`);
+        continue;
+      }
       const gemini = keysByNiche.get(niche.id);
       if (!gemini) {
         // Sem chave própria: não usa a de outro assunto (misturaria as cotas e esconderia a falta).
@@ -302,6 +353,10 @@ async function main() {
         else pending++;
         await db.from("niches").update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) }).eq("id", niche.id);
         console.log(`  ✓ ${r.status}: ${r.slug}`);
+        if (published >= maxPerDay - published24h) {
+          console.log("Teto de ritmo atingido nesta rodada; os outros nichos ficam para a próxima.");
+          break;
+        }
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (e instanceof NothingNewError) {
