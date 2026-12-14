@@ -42,10 +42,11 @@ jobs:
           grep -E "prerender|Prerender|error|Error" build.log | grep -v "^\[prerender\] - " | tail -30 || true
         env:
           STATIC_EXPORT: "1"
-          SITE_BASE: ${{ vars.SITE_BASE }}
-          # Endereço público do site (domínio próprio). Sem a variável, cai no site_url do banco.
-          SITE_URL: ${{ vars.SITE_URL }}
-          VITE_SITE_URL: ${{ vars.SITE_URL }}
+          # Site na raiz do domínio próprio. Fixado aqui de propósito: a variável SITE_BASE
+          # antiga (/Blog/) deixou de valer quando o site passou para pautablog.com.br.
+          SITE_BASE: /
+          SITE_URL: https://pautablog.com.br
+          VITE_SITE_URL: https://pautablog.com.br
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       - name: Localizar pasta gerada
@@ -81,11 +82,11 @@ jobs:
           node --experimental-strip-types scripts/build-sitemap.ts "$DIR"
           # 404.html = casca SPA (_shell.html) quando existir: rotas não pré-renderizadas (ex.: /admin) carregam por ela.
           if [ -f "$DIR/_shell.html" ]; then cp "$DIR/_shell.html" "$DIR/404.html"; else cp "$DIR/index.html" "$DIR/404.html" 2>/dev/null || true; fi
-          [ -n "${{ vars.CUSTOM_DOMAIN }}" ] && echo "${{ vars.CUSTOM_DOMAIN }}" > "$DIR/CNAME" || true
+          echo "pautablog.com.br" > "$DIR/CNAME"
           touch "$DIR/.nojekyll"
         env:
-          SITE_BASE: ${{ vars.SITE_BASE }}
-          SITE_URL: ${{ vars.SITE_URL }}
+          SITE_BASE: /
+          SITE_URL: https://pautablog.com.br
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       # Se algo estiver errado (post sem página, links sem /Blog/, variáveis vazias), o deploy para aqui
@@ -94,7 +95,7 @@ jobs:
         if: ${{ vars.VERIFY_BUILD != 'off' }}
         run: node --experimental-strip-types scripts/verify-build.ts "${{ steps.out.outputs.dir }}"
         env:
-          SITE_BASE: ${{ vars.SITE_BASE }}
+          SITE_BASE: /
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-pages-artifact@v3
@@ -108,5 +109,33 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Definir domínio personalizado (Pages)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || 'pautablog.com.br' }}
+        run: |
+          echo "Definindo custom domain: $CUSTOM_DOMAIN"
+          code=$(curl -sS -o /tmp/pages.json -w "%{http_code}" -X PUT \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/pages" \
+            -d "{\"cname\":\"$CUSTOM_DOMAIN\"}")
+          echo "HTTP $code"
+          head -c 600 /tmp/pages.json || true
+          if [ "$code" != "200" ] && [ "$code" != "204" ]; then
+            echo "::warning title=Custom domain::o GitHub recusou definir $CUSTOM_DOMAIN (HTTP $code). Confira em Settings > Pages."
+          fi
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Forçar HTTPS
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # O certificado pode levar alguns minutos; se ainda não estiver pronto, o GitHub tenta de novo no próximo deploy.
+          code=$(curl -sS -o /tmp/https.json -w "%{http_code}" -X PUT \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/pages" \
+            -d '{"https_enforced":true}')
+          echo "HTTP $code"
+          head -c 400 /tmp/https.json || true
