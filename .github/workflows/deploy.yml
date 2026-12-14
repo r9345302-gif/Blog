@@ -43,6 +43,9 @@ jobs:
         env:
           STATIC_EXPORT: "1"
           SITE_BASE: ${{ vars.SITE_BASE }}
+          # Endereço público do site (domínio próprio). Sem a variável, cai no site_url do banco.
+          SITE_URL: ${{ vars.SITE_URL }}
+          VITE_SITE_URL: ${{ vars.SITE_URL }}
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       - name: Localizar pasta gerada
@@ -82,6 +85,7 @@ jobs:
           touch "$DIR/.nojekyll"
         env:
           SITE_BASE: ${{ vars.SITE_BASE }}
+          SITE_URL: ${{ vars.SITE_URL }}
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       # Se algo estiver errado (post sem página, links sem /Blog/, variáveis vazias), o deploy para aqui
