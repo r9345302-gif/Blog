@@ -27,7 +27,7 @@ export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
       // (todos os filhos são absolutos; sem ele o tile colapsaria a 0).
       // No desktop as linhas da grade também são 280px, então o tile nunca
       // sai da sua célula — sem depender de override por variante.
-      className="group relative block h-full min-h-[280px] overflow-hidden rounded-[18px] shadow-sm transition hover:shadow-lg"
+      className="group relative block h-full min-h-[252px] overflow-hidden rounded-[18px] shadow-sm transition hover:shadow-lg"
     >
       <Cover
         post={post}
@@ -60,11 +60,11 @@ export function ListCard({
   box?: string;
 }) {
   return (
-    <article className="group grid overflow-hidden rounded-[18px] border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg sm:grid-cols-[220px_1fr]">
+    <article className="group flex flex-col overflow-hidden rounded-[18px] border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
       <Link
         to="/post/$slug"
         params={{ slug: post.slug }}
-        className="block aspect-[16/10] overflow-hidden sm:aspect-auto sm:h-full"
+        className="block min-h-[200px] sm:min-h-[240px] overflow-hidden"
         aria-label={post.title}
       >
         {/* `box` é o `sizes` da imagem: quem empilha o cartão (ex.: a vitrine por assunto)
@@ -76,19 +76,19 @@ export function ListCard({
           box={box}
         />
       </Link>
-      <div className="p-5">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col p-5 gap-3">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <NicheBadge post={post} />
         </div>
         <Link to="/post/$slug" params={{ slug: post.slug }}>
-          <h3 className="mt-2 text-[17.5px] font-extrabold leading-snug group-hover:text-primary">
+          <h3 className="mt-0 text-[17.5px] font-extrabold leading-snug group-hover:text-primary">
             {post.title}
           </h3>
         </Link>
-        <div className="mt-1.5">
+        <div className="mt-0 shrink-0">
           <Meta post={post} />
         </div>
-        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+        <p className="mt-auto line-clamp-2 text-sm leading-relaxed text-muted-foreground shrink-0">
           {post.excerpt}
         </p>
       </div>

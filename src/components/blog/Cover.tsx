@@ -1,5 +1,6 @@
 import type { Post } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { DefaultCover } from "./DefaultCover";
 
 /**
  * Capa do artigo: a imagem gerada por IA, quando existir (miniatura leve nas listas; `full` usa a imagem grande),
@@ -75,38 +76,10 @@ export function Cover({
       </div>
     );
   }
-  // Sem imagem, o campo usa a cor do assunto. A cor vai para a variável
-  // --cover-color por JavaScript (CSSOM, que a CSP permite) e o gradiente
-  // vive na classe .cover-color-field (src/styles/article.css) — nunca por
-  // atributo style. Só vale cor hexadecimal; qualquer outro valor vindo do
-  // banco cai no laranja padrão.
-  const rawColor = post.niche?.color ?? "#d9480f";
-  const color = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(rawColor) ? rawColor : "#d9480f";
-  const initial = post.title
-    .replace(/[^\p{L}\p{N}]/gu, "")
-    .charAt(0)
-    .toUpperCase();
-  return (
-    <div
-      ref={(el) => {
-        if (el) el.style.setProperty("--cover-color", color);
-      }}
-      className={cn("cover-color-field relative overflow-hidden bg-ink", className)}
-      aria-hidden
-    >
-      <span
-        className={cn(
-          "absolute -bottom-[0.18em] right-[0.06em] font-black leading-none text-ink-foreground/25 select-none",
-          size === "sm" && "text-6xl",
-          size === "md" && "text-[8rem]",
-          size === "lg" && "text-[14rem]",
-        )}
-      >
-        {initial}
-      </span>
-      <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0,transparent_23px,oklch(1_0_0/0.05)_24px)]" />
-    </div>
-  );
+  // Sem imagem de capa real, usa ilustração vetorial padrão (desenho, não
+  // foto): mesmo estilo para todos os cards, com ícone por nicho e inicial
+  // grande. Mantém o fundo off-white/laranja e não quebra o layout.
+  return <DefaultCover post={post} className={className} size={size} />;
 }
 
 export function NicheBadge({ post }: { post: Post }) {
