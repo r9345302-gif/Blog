@@ -126,7 +126,7 @@ jobs:
             echo "::warning title=Custom domain::o GitHub recusou definir $CUSTOM_DOMAIN (HTTP $code). Confira em Settings > Pages."
           fi
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Forçar HTTPS
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
