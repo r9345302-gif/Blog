@@ -27,7 +27,15 @@ import { addSourceCovers } from "./source-covers.ts";
 import { addInlineImages } from "./inline-images.ts";
 import { addStockPhotos } from "./stock-photos.ts";
 import { makePhotoChecker } from "./image-check.ts";
-import { isFlatMarkdown, nextRun, NothingNewError, QuotaError, reformatFlatContent, runNiche, type PipelineNiche } from "../src/lib/pipeline-core.ts";
+import {
+  isFlatMarkdown,
+  nextRun,
+  NothingNewError,
+  QuotaError,
+  reformatFlatContent,
+  runNiche,
+  type PipelineNiche,
+} from "../src/lib/pipeline-core.ts";
 
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -135,12 +143,23 @@ async function handleFailure(niche: PipelineNiche, msg: string) {
   const failures = count ?? 1;
   if (failures >= MAX_FAILURES_24H) {
     const reason = `Pausado automaticamente após ${failures} falhas em 24 h (tenta de novo sozinho em ${AUTO_PAUSE_HOURS} h). Último erro: ${msg}`;
-    await db.from("niches").update({ paused_reason: reason.slice(0, 500), next_run_at: inMinutes(AUTO_PAUSE_HOURS * 60) }).eq("id", niche.id);
+    await db
+      .from("niches")
+      .update({
+        paused_reason: reason.slice(0, 500),
+        next_run_at: inMinutes(AUTO_PAUSE_HOURS * 60),
+      })
+      .eq("id", niche.id);
     console.log(`  ⏸ pausado por ${AUTO_PAUSE_HOURS} h (volta sozinho)`);
-    await alert(`Nicho "${niche.name}" pausado por ${AUTO_PAUSE_HOURS} h após ${failures} falhas em 24 h. Último erro: ${msg.slice(0, 200)}`);
+    await alert(
+      `Nicho "${niche.name}" pausado por ${AUTO_PAUSE_HOURS} h após ${failures} falhas em 24 h. Último erro: ${msg.slice(0, 200)}`,
+    );
   } else {
     const wait = 20 * failures;
-    await db.from("niches").update({ next_run_at: inMinutes(wait) }).eq("id", niche.id);
+    await db
+      .from("niches")
+      .update({ next_run_at: inMinutes(wait) })
+      .eq("id", niche.id);
     console.log(`  ↻ nova tentativa em ${wait} min (falha ${failures} de ${MAX_FAILURES_24H})`);
   }
 }
@@ -149,7 +168,7 @@ async function handleFailure(niche: PipelineNiche, msg: string) {
 async function healFlatPosts(apiKey: string, model: string): Promise<number> {
   const { data } = await db
     .from("posts")
-    .select("id,niche_id,title,content")
+    .select("id,niche_id,title,content,updated_at")
     .in("status", ["published", "pending"])
     .gt("word_count", 150)
     .not("content", "like", "%\n%")
@@ -170,13 +189,24 @@ async function healFlatPosts(apiKey: string, model: string): Promise<number> {
     if ((count ?? 0) > 0) continue;
     try {
       const md = await reformatFlatContent({ apiKey, model }, p.content);
-      await db.from("posts").update({ content: md }).eq("id", p.id);
+      const result = await db
+        .from("posts")
+        .update({ content: md })
+        .eq("id", p.id)
+        .eq("updated_at", p.updated_at);
+      if (result.error) throw new Error(result.error.message);
       healed++;
       console.log(`  ✎ conteúdo reestruturado: ${p.title}`);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.warn(`  não foi possível reestruturar "${p.title}": ${msg}`);
-      await db.from("pipeline_runs").insert({ niche_id: p.niche_id, step: "heal", status: "error", message: `post ${p.id}: ${msg}`.slice(0, 2000), source: "robot" });
+      await db.from("pipeline_runs").insert({
+        niche_id: p.niche_id,
+        step: "heal",
+        status: "error",
+        message: `post ${p.id}: ${msg}`.slice(0, 2000),
+        source: "robot",
+      });
     }
   }
   return healed;
@@ -201,15 +231,24 @@ async function main() {
     const { data: settings } = await db.from("site_settings").select("*").eq("id", 1).single();
     // Cada nicho usa a própria chave do Gemini: a cota é contada por chave, então um assunto
     // não consome o limite do outro. Sem chave cadastrada no nicho, ele espera (não usa a de outro).
-    const { data: keyRows, error: keyErr } = await db.from("niche_api_keys").select("niche_id,api_key,model");
-    if (keyErr) console.warn(`(chaves por nicho indisponíveis — rode o patch 011: ${keyErr.message})`);
+    const { data: keyRows, error: keyErr } = await db
+      .from("niche_api_keys")
+      .select("niche_id,api_key,model");
+    if (keyErr)
+      console.warn(`(chaves por nicho indisponíveis — rode o patch 011: ${keyErr.message})`);
     const keysByNiche = new Map<string, { apiKey: string; model: string }>();
     for (const k of keyRows ?? []) {
       const apiKey = String(k.api_key ?? "").trim();
-      if (k.niche_id && apiKey) keysByNiche.set(k.niche_id, { apiKey, model: String(k.model ?? "").trim() || "gemini-2.5-flash" });
+      if (k.niche_id && apiKey)
+        keysByNiche.set(k.niche_id, {
+          apiKey,
+          model: String(k.model ?? "").trim() || "gemini-2.5-flash",
+        });
     }
     if (!keysByNiche.size) {
-      console.log("Nenhuma chave do Gemini por nicho cadastrada. Cadastre em Admin → Nichos → (nicho) → Inteligência artificial.");
+      console.log(
+        "Nenhuma chave do Gemini por nicho cadastrada. Cadastre em Admin → Nichos → (nicho) → Inteligência artificial.",
+      );
       summary = "Sem chave do Gemini cadastrada nos nichos.";
       return;
     }
@@ -223,7 +262,11 @@ async function main() {
     const checkPhotoFor = (gemini: { apiKey: string; model: string }) => {
       let checker = checkers.get(gemini.apiKey);
       if (!checker) {
-        checker = makePhotoChecker({ apiKey: gemini.apiKey, language: settings?.language || "pt-BR", model: gemini.model });
+        checker = makePhotoChecker({
+          apiKey: gemini.apiKey,
+          language: settings?.language || "pt-BR",
+          model: gemini.model,
+        });
         checkers.set(gemini.apiKey, checker);
       }
       return checker;
@@ -232,13 +275,21 @@ async function main() {
       // Tarefas de manutenção (depois dos posts): capas com IA e reestruturação de artigos antigos.
       // Primeiro a imagem da própria fonte (grátis e fiel ao artigo original); depois banco/IA.
       if (Date.now() - startedAt < budgetMs) {
-        const sourceCovers = await addSourceCovers({ db, maxPerRun: 8, hasTime: () => Date.now() - startedAt < budgetMs });
+        const sourceCovers = await addSourceCovers({
+          db,
+          maxPerRun: 8,
+          hasTime: () => Date.now() - startedAt < budgetMs,
+        });
         if (sourceCovers) summary += ` ${sourceCovers} capa(s) da fonte.`;
       }
       // Imagens no meio do texto: mais tempo de leitura na página. Vem depois das capas porque
       // aproveita a página da fonte já conhecida e nunca repete a foto que virou capa.
       if (Date.now() - startedAt < budgetMs) {
-        const inline = await addInlineImages({ db, maxPerRun: 5, hasTime: () => Date.now() - startedAt < budgetMs });
+        const inline = await addInlineImages({
+          db,
+          maxPerRun: 5,
+          hasTime: () => Date.now() - startedAt < budgetMs,
+        });
         if (inline) summary += ` ${inline} artigo(s) com imagens no corpo.`;
       }
       if (Date.now() - startedAt < budgetMs) {
@@ -275,21 +326,35 @@ async function main() {
     };
 
     // Nichos pausados cuja hora de voltar já chegou entram de novo na fila.
-    await db.from("niches").update({ paused_reason: null }).not("paused_reason", "is", null).lte("next_run_at", new Date().toISOString());
+    await db
+      .from("niches")
+      .update({ paused_reason: null })
+      .not("paused_reason", "is", null)
+      .lte("next_run_at", new Date().toISOString());
 
     // Teto de ritmo: com o suficiente publicado nas últimas 24 h, a rodada só faz manutenção.
     // A fila é empurrada em 1 h para o agendador não chamar de 5 em 5 minutos à toa.
     const published24h = await publishedLast24h();
     if (published24h >= maxPerDay) {
-      await db.from("niches").update({ next_run_at: inMinutes(60) }).eq("active", true).is("paused_reason", null).lte("next_run_at", new Date().toISOString());
-      console.log(`Teto de ritmo atingido: ${published24h}/${maxPerDay} artigos nas últimas 24 h. Nada novo nesta rodada.`);
+      await db
+        .from("niches")
+        .update({ next_run_at: inMinutes(60) })
+        .eq("active", true)
+        .is("paused_reason", null)
+        .lte("next_run_at", new Date().toISOString());
+      console.log(
+        `Teto de ritmo atingido: ${published24h}/${maxPerDay} artigos nas últimas 24 h. Nada novo nesta rodada.`,
+      );
       summary = `Teto de ritmo: ${published24h}/${maxPerDay} em 24 h.`;
       await housekeeping();
       return;
     }
 
     // Resumo no log: o que cada nicho está esperando (deixa claro por que um nicho não entrou na fila).
-    const { data: overview } = await db.from("niches").select("name,active,paused_reason,next_run_at").order("created_at");
+    const { data: overview } = await db
+      .from("niches")
+      .select("name,active,paused_reason,next_run_at")
+      .order("created_at");
     console.log("Nichos:");
     for (const n of overview ?? []) {
       const when = new Date(n.next_run_at);
@@ -331,30 +396,57 @@ async function main() {
       // Um artigo por nicho por dia: se este nicho já publicou hoje, ele espera a janela de amanhã.
       const mineToday = await publishedByNicheToday(niche.id);
       if (mineToday >= maxPerNicheDay) {
-        await db.from("niches").update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) }).eq("id", niche.id);
-        console.log(`  · ${niche.name}: já publicou ${mineToday}x hoje; fica para a próxima janela.`);
+        await db
+          .from("niches")
+          .update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) })
+          .eq("id", niche.id);
+        console.log(
+          `  · ${niche.name}: já publicou ${mineToday}x hoje; fica para a próxima janela.`,
+        );
         continue;
       }
       const gemini = keysByNiche.get(niche.id);
       if (!gemini) {
         // Sem chave própria: não usa a de outro assunto (misturaria as cotas e esconderia a falta).
-        console.log(`  · ${niche.name}: sem chave do Gemini cadastrada; confere de novo em ${NOTHING_NEW_RETRY_MIN / 60} h.`);
-        await db.from("niches").update({ next_run_at: inMinutes(NOTHING_NEW_RETRY_MIN) }).eq("id", niche.id);
+        console.log(
+          `  · ${niche.name}: sem chave do Gemini cadastrada; confere de novo em ${NOTHING_NEW_RETRY_MIN / 60} h.`,
+        );
+        await db
+          .from("niches")
+          .update({ next_run_at: inMinutes(NOTHING_NEW_RETRY_MIN) })
+          .eq("id", niche.id);
         continue;
       }
       // Reserva o nicho: se esta execução travar ou for cancelada, ele volta sozinho e não bloqueia os outros.
-      await db.from("niches").update({ next_run_at: inMinutes(LEASE_MIN) }).eq("id", niche.id);
-      const ctx = { db, gemini, niche, settings, source: "robot" as const, fetchSources: fetchSourcesFor, pexels: process.env.PEXELS_API_KEY || secret?.pexels_api_key, checkPhoto: checkPhotoFor(gemini) };
+      await db
+        .from("niches")
+        .update({ next_run_at: inMinutes(LEASE_MIN) })
+        .eq("id", niche.id);
+      const ctx = {
+        db,
+        gemini,
+        niche,
+        settings,
+        source: "robot" as const,
+        fetchSources: fetchSourcesFor,
+        pexels: process.env.PEXELS_API_KEY || secret?.pexels_api_key,
+        checkPhoto: checkPhotoFor(gemini),
+      };
       attempted++;
       try {
         console.log(`▶ ${niche.name}`);
         const r = await runNiche(ctx);
         if (r.status === "published") published++;
         else pending++;
-        await db.from("niches").update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) }).eq("id", niche.id);
+        await db
+          .from("niches")
+          .update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) })
+          .eq("id", niche.id);
         console.log(`  ✓ ${r.status}: ${r.slug}`);
         if (published >= maxPerDay - published24h) {
-          console.log("Teto de ritmo atingido nesta rodada; os outros nichos ficam para a próxima.");
+          console.log(
+            "Teto de ritmo atingido nesta rodada; os outros nichos ficam para a próxima.",
+          );
           break;
         }
       } catch (e) {
@@ -362,19 +454,37 @@ async function main() {
         if (e instanceof NothingNewError) {
           // Não é falha: as fontes só não têm página nova ainda.
           attempted--;
-          await db.from("pipeline_runs").insert({ niche_id: niche.id, step: "run", status: "skipped", message: msg, source: "robot" });
-          await db.from("niches").update({ next_run_at: inMinutes(NOTHING_NEW_RETRY_MIN) }).eq("id", niche.id);
+          await db.from("pipeline_runs").insert({
+            niche_id: niche.id,
+            step: "run",
+            status: "skipped",
+            message: msg,
+            source: "robot",
+          });
+          await db
+            .from("niches")
+            .update({ next_run_at: inMinutes(NOTHING_NEW_RETRY_MIN) })
+            .eq("id", niche.id);
           console.log(`  · ${msg} Confere de novo em ${NOTHING_NEW_RETRY_MIN / 60} h.`);
           continue;
         }
         failed++;
         lastError = `${niche.name}: ${msg}`;
         console.error(`  ✗ ${msg}`);
-        await db.from("pipeline_runs").insert({ niche_id: niche.id, step: "run", status: "error", message: msg.slice(0, 2000), source: "robot" });
+        await db.from("pipeline_runs").insert({
+          niche_id: niche.id,
+          step: "run",
+          status: "error",
+          message: msg.slice(0, 2000),
+          source: "robot",
+        });
         if (e instanceof QuotaError) {
           // Limite de uso é da chave deste nicho: reagenda só ele e segue para o próximo,
           // que tem a própria chave e a própria cota.
-          await db.from("niches").update({ next_run_at: inMinutes(QUOTA_RETRY_MIN) }).eq("id", niche.id);
+          await db
+            .from("niches")
+            .update({ next_run_at: inMinutes(QUOTA_RETRY_MIN) })
+            .eq("id", niche.id);
           if (++quotaHits >= 3) {
             console.log("Três nichos com o limite da própria chave atingido; encerrando a rodada.");
             break;
@@ -395,14 +505,28 @@ async function main() {
     // O conteúdo público mudou desde o último pedido de recriação? (post aprovado, configuração editada, etc.)
     let deploy = published > 0;
     try {
-      const { data: st, error: stErr } = await db.from("site_state").select("content_changed_at,deploy_requested_at").eq("id", 1).maybeSingle();
-      if (!stErr && st && new Date(st.content_changed_at).getTime() > new Date(st.deploy_requested_at).getTime()) {
+      const { data: st, error: stErr } = await db
+        .from("site_state")
+        .select("content_changed_at,deploy_requested_at")
+        .eq("id", 1)
+        .maybeSingle();
+      if (
+        !stErr &&
+        st &&
+        new Date(st.content_changed_at).getTime() > new Date(st.deploy_requested_at).getTime()
+      ) {
         deploy = true;
-        await db.from("site_state").update({ deploy_requested_at: st.content_changed_at }).eq("id", 1);
+        await db
+          .from("site_state")
+          .update({ deploy_requested_at: st.content_changed_at })
+          .eq("id", 1);
         console.log("Há mudanças no conteúdo do site: pedindo a recriação.");
       }
     } catch (e) {
-      console.warn("Não foi possível conferir se o site precisa ser recriado:", e instanceof Error ? e.message : e);
+      console.warn(
+        "Não foi possível conferir se o site precisa ser recriado:",
+        e instanceof Error ? e.message : e,
+      );
     }
     const now = new Date().toISOString();
     await beat({

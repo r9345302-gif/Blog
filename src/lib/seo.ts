@@ -19,7 +19,7 @@ export async function loadSite(queryClient: QueryClient): Promise<SiteMeta> {
   const s = await queryClient.ensureQueryData(settingsQuery());
   // Endereço do site: domínio próprio definido no build (VITE_SITE_URL) manda; sem ele, vale o
   // que está em Configurações gerais. Assim a troca de domínio não depende de editar o banco.
-  const envOrigin = (import.meta.env.VITE_SITE_URL as string | undefined)?.trim() || "";
+  const envOrigin = (import.meta.env["VITE_SITE_URL"] as string | undefined)?.trim() || "";
   return {
     name: s.site_name,
     tagline: s.site_tagline,

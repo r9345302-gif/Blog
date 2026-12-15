@@ -32,9 +32,10 @@ export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
       <Cover
         post={post}
         size={large ? "lg" : "md"}
+        full={!!large}
         className="absolute inset-0 transition-transform duration-500 group-hover:scale-105"
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/40 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/75 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 p-6">
         <NicheBadge post={post} />
         <h2
@@ -64,10 +65,16 @@ export function ListCard({
         to="/post/$slug"
         params={{ slug: post.slug }}
         className="block aspect-[16/10] overflow-hidden sm:aspect-auto sm:h-full"
+        aria-label={post.title}
       >
         {/* `box` é o `sizes` da imagem: quem empilha o cartão (ex.: a vitrine por assunto)
             precisa passar a largura real, senão o navegador baixa a miniatura pequena e a estica. */}
-        <Cover post={post} size="sm" className="h-full w-full transition-transform duration-500 group-hover:scale-105" box={box} />
+        <Cover
+          post={post}
+          size="sm"
+          className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+          box={box}
+        />
       </Link>
       <div className="p-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -97,10 +104,15 @@ export function RowCard({ post }: { post: Post }) {
     <Link
       to="/post/$slug"
       params={{ slug: post.slug }}
-      className="group grid grid-cols-[118px_1fr] gap-4 rounded-[12px] p-1 transition hover:bg-card hover:shadow-sm"
+      className="group grid grid-cols-[minmax(0,1fr)] gap-3 rounded-[12px] p-1 transition hover:bg-card hover:shadow-sm sm:grid-cols-[118px_1fr]"
     >
-      <div className="block aspect-[4/3] overflow-hidden rounded-[10px]">
-        <Cover post={post} size="sm" className="h-full w-full transition-transform duration-500 group-hover:scale-105" box="118px" />
+      <div className="block aspect-[2/1] overflow-hidden rounded-[10px] sm:aspect-[4/3]">
+        <Cover
+          post={post}
+          size="sm"
+          className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+          box="(min-width: 640px) 118px, 100vw"
+        />
       </div>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">

@@ -1,0 +1,17 @@
+name: Conferir referências oficiais
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "21 10 * * 1"
+permissions:
+  contents: read
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node --experimental-strip-types scripts/monitor-fontes.ts

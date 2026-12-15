@@ -40,3 +40,40 @@ export function stockReplacesCover(
   if (!post.cover_url) return true;
   return /^Imagem:/i.test(String(post.cover_credit ?? ""));
 }
+
+/**
+ * Domínios oficiais (governo, legislação, Justiça, Ministério Público) nunca são fonte de
+ * imagem de blog: o robô pode citá-los como prova, mas não deve baixar capa ou foto do corpo.
+ */
+export function isOfficialSourceUrl(raw: unknown): boolean {
+  if (typeof raw !== "string" || !raw.trim()) return false;
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    const host = u.hostname.toLowerCase().replace(/\.$/, "");
+    return host === "gov.br" || /(?:^|\.)(?:gov|leg|jus|mp|mil)\.br$/.test(host);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * URLs que podem servir de inspiração editorial e de imagem (capa/corpo). Remove domínios
+ * oficiais, endereços inválidos e repetições; a ordem editorial original é preservada.
+ */
+export function editorialSourceUrls(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string" || !/^https?:\/\//i.test(item.trim())) continue;
+    const url = item.trim();
+    try {
+      new URL(url);
+    } catch {
+      continue;
+    }
+    if (isOfficialSourceUrl(url) || out.includes(url)) continue;
+    out.push(url);
+  }
+  return out;
+}

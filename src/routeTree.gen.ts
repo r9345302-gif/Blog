@@ -14,12 +14,14 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ArquivoRouteImport } from './routes/arquivo'
 import { Route as AssuntosRouteImport } from './routes/assuntos'
 import { Route as BuscaRouteImport } from './routes/busca'
+import { Route as FerramentasRouteImport } from './routes/ferramentas'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as SobreRouteImport } from './routes/sobre'
 import { Route as AutorSlugRouteImport } from './routes/autor.$slug'
 import { Route as NichoSlugRouteImport } from './routes/nicho.$slug'
 import { Route as PostSlugRouteImport } from './routes/post.$slug'
 import { Route as TagSlugRouteImport } from './routes/tag.$slug'
+import { Route as ArquivoPaginaNumeroRouteImport } from './routes/arquivo_.pagina.$numero'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -44,6 +46,11 @@ const AssuntosRoute = AssuntosRouteImport.update({
 const BuscaRoute = BuscaRouteImport.update({
   id: '/busca',
   path: '/busca',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FerramentasRoute = FerramentasRouteImport.update({
+  id: '/ferramentas',
+  path: '/ferramentas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
@@ -76,6 +83,11 @@ const TagSlugRoute = TagSlugRouteImport.update({
   path: '/tag/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ArquivoPaginaNumeroRoute = ArquivoPaginaNumeroRouteImport.update({
+  id: '/arquivo_/pagina/$numero',
+  path: '/arquivo/pagina/$numero',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -83,12 +95,14 @@ export interface FileRoutesByFullPath {
   '/arquivo': typeof ArquivoRoute
   '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
+  '/ferramentas': typeof FerramentasRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
   '/autor/$slug': typeof AutorSlugRoute
   '/nicho/$slug': typeof NichoSlugRoute
   '/post/$slug': typeof PostSlugRoute
   '/tag/$slug': typeof TagSlugRoute
+  '/arquivo/pagina/$numero': typeof ArquivoPaginaNumeroRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -96,12 +110,14 @@ export interface FileRoutesByTo {
   '/arquivo': typeof ArquivoRoute
   '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
+  '/ferramentas': typeof FerramentasRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
   '/autor/$slug': typeof AutorSlugRoute
   '/nicho/$slug': typeof NichoSlugRoute
   '/post/$slug': typeof PostSlugRoute
   '/tag/$slug': typeof TagSlugRoute
+  '/arquivo/pagina/$numero': typeof ArquivoPaginaNumeroRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -110,12 +126,14 @@ export interface FileRoutesById {
   '/arquivo': typeof ArquivoRoute
   '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
+  '/ferramentas': typeof FerramentasRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
   '/autor/$slug': typeof AutorSlugRoute
   '/nicho/$slug': typeof NichoSlugRoute
   '/post/$slug': typeof PostSlugRoute
   '/tag/$slug': typeof TagSlugRoute
+  '/arquivo_/pagina/$numero': typeof ArquivoPaginaNumeroRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -125,12 +143,14 @@ export interface FileRouteTypes {
     | '/arquivo'
     | '/assuntos'
     | '/busca'
+    | '/ferramentas'
     | '/privacidade'
     | '/sobre'
     | '/autor/$slug'
     | '/nicho/$slug'
     | '/post/$slug'
     | '/tag/$slug'
+    | '/arquivo/pagina/$numero'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -138,12 +158,14 @@ export interface FileRouteTypes {
     | '/arquivo'
     | '/assuntos'
     | '/busca'
+    | '/ferramentas'
     | '/privacidade'
     | '/sobre'
     | '/autor/$slug'
     | '/nicho/$slug'
     | '/post/$slug'
     | '/tag/$slug'
+    | '/arquivo/pagina/$numero'
   id:
     | '__root__'
     | '/'
@@ -151,12 +173,14 @@ export interface FileRouteTypes {
     | '/arquivo'
     | '/assuntos'
     | '/busca'
+    | '/ferramentas'
     | '/privacidade'
     | '/sobre'
     | '/autor/$slug'
     | '/nicho/$slug'
     | '/post/$slug'
     | '/tag/$slug'
+    | '/arquivo_/pagina/$numero'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -165,12 +189,14 @@ export interface RootRouteChildren {
   ArquivoRoute: typeof ArquivoRoute
   AssuntosRoute: typeof AssuntosRoute
   BuscaRoute: typeof BuscaRoute
+  FerramentasRoute: typeof FerramentasRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   SobreRoute: typeof SobreRoute
   AutorSlugRoute: typeof AutorSlugRoute
   NichoSlugRoute: typeof NichoSlugRoute
   PostSlugRoute: typeof PostSlugRoute
   TagSlugRoute: typeof TagSlugRoute
+  ArquivoPaginaNumeroRoute: typeof ArquivoPaginaNumeroRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -208,6 +234,13 @@ declare module '@tanstack/react-router' {
       path: '/busca'
       fullPath: '/busca'
       preLoaderRoute: typeof BuscaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ferramentas': {
+      id: '/ferramentas'
+      path: '/ferramentas'
+      fullPath: '/ferramentas'
+      preLoaderRoute: typeof FerramentasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacidade': {
@@ -252,6 +285,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TagSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/arquivo_/pagina/$numero': {
+      id: '/arquivo_/pagina/$numero'
+      path: '/arquivo/pagina/$numero'
+      fullPath: '/arquivo/pagina/$numero'
+      preLoaderRoute: typeof ArquivoPaginaNumeroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -261,12 +301,14 @@ const rootRouteChildren: RootRouteChildren = {
   ArquivoRoute: ArquivoRoute,
   AssuntosRoute: AssuntosRoute,
   BuscaRoute: BuscaRoute,
+  FerramentasRoute: FerramentasRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   SobreRoute: SobreRoute,
   AutorSlugRoute: AutorSlugRoute,
   NichoSlugRoute: NichoSlugRoute,
   PostSlugRoute: PostSlugRoute,
   TagSlugRoute: TagSlugRoute,
+  ArquivoPaginaNumeroRoute: ArquivoPaginaNumeroRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

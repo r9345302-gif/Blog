@@ -103,7 +103,7 @@ function NicheContent({
       </h1>
 
       {assunto.descricaoCurta && (
-        <p className="mt-3 line-clamp-2 max-w-2xl text-lg leading-snug text-muted-foreground">
+        <p className="mt-3 max-w-2xl text-lg leading-snug text-muted-foreground">
           {assunto.descricaoCurta}
         </p>
       )}
@@ -115,15 +115,33 @@ function NicheContent({
       </p>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Link
-          to="/assuntos"
-          hash="receber"
-          className="bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        >
-          {assunto.emBreve
-            ? blogConfig.email.microcopy.assuntoVazio.replace("{assunto}", assunto.nomeCurto)
-            : `Receber novidades de ${assunto.nomeCurto}`}
-        </Link>
+        {posts.length > 0 && (
+          <section aria-label="Comece aqui" className="w-full rounded-xl border bg-card p-4">
+            <h2 className="text-xs font-bold uppercase tracking-widest text-primary">
+              Comece aqui
+            </h2>
+            <ol className="mt-2 list-decimal pl-5">
+              {[...posts]
+                .sort(
+                  (a, b) =>
+                    Number(b.featured) - Number(a.featured) ||
+                    (a.published_at ?? "").localeCompare(b.published_at ?? ""),
+                )
+                .slice(0, 3)
+                .map((p) => (
+                  <li key={p.id}>
+                    <Link
+                      className="block py-2 font-semibold hover:underline"
+                      to="/post/$slug"
+                      params={{ slug: p.slug }}
+                    >
+                      {p.title}
+                    </Link>
+                  </li>
+                ))}
+            </ol>
+          </section>
+        )}
         <details className="group">
           <summary className="cursor-pointer text-sm font-semibold text-primary marker:content-none hover:underline">
             Saiba mais
@@ -142,7 +160,7 @@ function NicheContent({
       {tagsDoAssunto.length > 0 && (
         <section aria-labelledby="niche-tags-title" className="mt-8">
           <h2 id="niche-tags-title" className="text-xs font-bold uppercase text-muted-foreground">
-            Temas mais usados
+            Temas deste assunto · totais no site
           </h2>
           <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
             {tagsDoAssunto.map((t) => (

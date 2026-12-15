@@ -69,7 +69,7 @@ export function rssXml(site: FeedSite, posts: FeedPost[], now = new Date()): str
       return [
         "    <item>",
         `      <title>${escapeXml(p.title)}</title>`,
-        `      <link>${escapeXml(url)}</link>`,
+        `      <link>${escapeXml(url)}/</link>`,
         `      <guid isPermaLink="true">${escapeXml(url)}</guid>`,
         data ? `      <pubDate>${data.toUTCString()}</pubDate>` : "",
         p.excerpt ? `      <description>${escapeXml(p.excerpt)}</description>` : "",
@@ -102,7 +102,9 @@ export function rssXml(site: FeedSite, posts: FeedPost[], now = new Date()): str
 export function atomXml(site: FeedSite, posts: FeedPost[], now = new Date()): string {
   const items = newestFirst(posts);
   const desc = channelDescription(site);
-  const atualizado = items.length ? (toDate(items[0]!.updated_at) ?? toDate(items[0]!.published_at) ?? now) : now;
+  const atualizado = items.length
+    ? (toDate(items[0]!.updated_at) ?? toDate(items[0]!.published_at) ?? now)
+    : now;
   const entries = items
     .map((p) => {
       const url = postUrl(site.base, p.slug);
@@ -110,7 +112,7 @@ export function atomXml(site: FeedSite, posts: FeedPost[], now = new Date()): st
       return [
         "  <entry>",
         `    <title>${escapeXml(p.title)}</title>`,
-        `    <link href="${escapeXml(url)}" />`,
+        `    <link href="${escapeXml(url)}/" />`,
         `    <id>${escapeXml(url)}</id>`,
         `    <updated>${data.toISOString()}</updated>`,
         p.excerpt ? `    <summary>${escapeXml(p.excerpt)}</summary>` : "",

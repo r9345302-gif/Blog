@@ -6,9 +6,7 @@ O site roda no GitHub Pages, os dados no Supabase e o robô no GitHub Actions. L
 
 1. O repositório precisa ser **público** (Actions e Pages gratuitos).
 2. Settings → Pages → Source: **GitHub Actions**.
-3. Endereço do site:
-   - **Sem domínio próprio:** o site fica em `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`. Crie a variável `SITE_BASE` com `/NOME-DO-REPOSITORIO/` (ex.: `/Blog/`).
-   - **Com domínio próprio:** crie a variável `CUSTOM_DOMAIN` com o domínio, aponte o DNS para o GitHub Pages e **não** crie `SITE_BASE`. (Com domínio próprio o `robots.txt` passa a valer e a troca de endereço futura deixa de existir.)
+3. Endereço do site: o workflow publica na **raiz** do domínio próprio (`pautablog.com.br` por padrão), com `SITE_BASE=/` fixado no build. Para usar outro domínio, crie a variável `CUSTOM_DOMAIN`, aponte o DNS para o GitHub Pages e **não** configure subpasta em `SITE_BASE` (a variável é obsoleta e só serve para builds locais de teste).
 4. Settings → Code security: ligue **Secret scanning** e **Push protection**.
 
 ## 2. Supabase
@@ -44,9 +42,9 @@ Settings → Secrets and variables → Actions.
 |---|---|---|
 | `VITE_SUPABASE_URL` | sim | Endereço do projeto no Supabase |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | sim | Chave pública (vai no site de qualquer forma) |
-| `SITE_BASE` | só em subpasta | Ex.: `/Blog/` |
-| `CUSTOM_DOMAIN` | só com domínio próprio | Ex.: `meublog.com` |
-| `VERIFY_BUILD` | não | `off` desliga a verificação antes de publicar. Use só para destravar um problema |
+| `SITE_BASE` | não | Obsoleta no deploy atual: o workflow publica na raiz (`/`) do domínio próprio. Mantida apenas para builds locais de teste |
+| `CUSTOM_DOMAIN` | não | Domínio próprio do Pages (o workflow usa `pautablog.com.br` quando a variável não existe) |
+| `VERIFY_BUILD` | — | Removida: a verificação antes de publicar é sempre obrigatória e não tem chave para desligar |
 | `GEMINI_IMAGE_MODEL` | não | Modelo de imagem das capas (padrão: `gemini-2.5-flash-image`) |
 | `MAX_COVERS_PER_DAY` | não | Teto de capas geradas por dia (padrão: 20) |
 
@@ -54,7 +52,7 @@ Settings → Secrets and variables → Actions.
 
 1. Actions → **Publicar site** → Run workflow.
 2. Abra `/admin` no endereço do site e entre. Em Configurações gerais → "Segurança da conta", ative a verificação em duas etapas.
-3. Em Configurações gerais, preencha o nome, o **endereço do site** (com a subpasta, ex.: `https://usuario.github.io/Blog`), o idioma, o fuso horário e os textos.
+3. Em Configurações gerais, preencha o nome, o **endereço do site** (na raiz do domínio próprio, ex.: `https://pautablog.com.br`), o idioma, o fuso horário e os textos.
 4. Abra **Nichos → (nicho) → Inteligência artificial (Gemini)** e cole a chave daquele assunto (uma por nicho; sem chave, o nicho não publica).
 5. Crie um nicho e clique em "Gerar post agora" para testar. Esse botão conta como o post do dia desse nicho.
 6. Actions → **Robô de posts** → Run workflow. A partir daí ele roda sozinho de 5 em 5 minutos (e, se sobrar fila, uma rodada chama a próxima na hora).

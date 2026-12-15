@@ -1,5 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "./supabase";
+import { edicao, nomeTema, normalizarBusca, temasDaEdicao } from "./edicao";
+import { withBase } from "./utils";
 import { defaultSettings } from "./sample-defaults";
 import type { Author, Comment, Niche, Post, SiteSettings, Tag } from "./types";
 import {
@@ -22,13 +24,42 @@ const POST_COLS =
   "id,niche_id,title,slug,excerpt,meta_description,author_name,author_id,author:authors(slug,name,kind,role_label,avatar_url),status,featured,word_count,published_at,created_at,updated_at,cover_url,cover_thumb_url,cover_alt,cover_credit,hero_facts,niche:niches(id,name,slug,color),post_tags(tags(id,name,slug))";
 
 type RawPost = Omit<Post, "tags"> & { post_tags?: { tags: Tag | null }[]; content?: string };
+declare const __PALAVRAS_EDICAO__: Record<string, number>;
 
 function normalize(p: RawPost): Post {
   const { post_tags, ...rest } = p;
+  const edit = edicao(p.slug, p.updated_at);
+  const art = edit?.alt.startsWith("@") ? edit.alt.slice(1) : "";
+  const file = `capas/${art}.webp`;
+  const original = (post_tags ?? []).flatMap(({ tags: t }) => (t ? [t] : []));
+  const tags = temasDaEdicao(
+    p.slug,
+    p.updated_at,
+    original.map((t) => t.slug),
+  ).map((slug) => {
+    const t = original.find((t) => t.slug === slug);
+    return { slug, id: t?.id ?? slug, name: nomeTema(slug, t?.name ?? slug.replaceAll("-", " ")) };
+  });
   return {
     ...rest,
+    ...(edit
+      ? {
+          title: edit.title,
+          excerpt: edit.excerpt,
+          meta_description: edit.excerpt,
+          word_count:
+            typeof __PALAVRAS_EDICAO__ === "undefined"
+              ? p.word_count
+              : (__PALAVRAS_EDICAO__[p.slug] ?? p.word_count),
+          hero_facts: [],
+          cover_alt: art ? "" : edit.alt,
+          ...(art
+            ? { cover_url: withBase(file), cover_thumb_url: "", cover_credit: "Ilustração: Pauta" }
+            : {}),
+        }
+      : {}),
     content: p.content ?? "",
-    tags: (post_tags ?? []).map((pt) => pt.tags).filter(Boolean) as Tag[],
+    tags,
   } as Post;
 }
 
@@ -56,7 +87,21 @@ export async function fetchSettings(): Promise<SiteSettings> {
     .maybeSingle();
   if (error)
     return onReadError<SiteSettings>("configurações do site", error.message, defaultSettings);
-  return data ? { ...defaultSettings, ...data } : defaultSettings;
+  if (!data) return defaultSettings;
+  const settings = { ...defaultSettings, ...data };
+  settings.ai_disclosure = settings.ai_disclosure?.replace(
+    " e revisada pela equipe editorial antes da publicação",
+    "",
+  );
+  settings.about = settings.about?.replace(
+    /Todo dado tem fonte e link[^\n]+/,
+    "Os artigos podem incluir exemplos simulados e referências públicas. O Pauta usa apoio de inteligência artificial na redação. Confira as regras aplicáveis ao seu caso nas fontes oficiais.",
+  );
+  settings.editorial_policy = settings.editorial_policy?.replace(
+    /Números e fatos vêm das fontes citadas[^\n]+/,
+    "Valores ilustrativos não são previsões nem recomendações individuais.",
+  );
+  return settings;
 }
 
 export async function fetchNiches(): Promise<Niche[]> {
@@ -86,32 +131,45 @@ async function samplePostsFiltered(f: PostFilter, limit: number, offset: number)
   if (f.authorId) list = list.filter((p) => p.author_id === f.authorId);
   if (f.nicheId) list = list.filter((p) => p.niche_id === f.nicheId);
   if (f.tagSlug) list = list.filter((p) => p.tags?.some((t) => t.slug === f.tagSlug));
-  if (f.search) {
-    const q = f.search.toLowerCase();
-    list = list.filter((p) => (p.title + p.excerpt).toLowerCase().includes(q));
-  }
+  if (f.search) list = buscar(list, f.search);
   return list.slice(offset, offset + limit);
+}
+
+export function buscar(posts: Post[], search: string) {
+  const terms = normalizarBusca(search).split(" ").filter(Boolean);
+  if (!terms.length) return [];
+  return posts.filter((p) => {
+    const corpus = normalizarBusca(
+      [p.title, p.excerpt, p.niche?.name, ...(p.tags ?? []).map((t) => t.name)].join(" "),
+    );
+    return terms.every((t) => corpus.includes(t));
+  });
 }
 
 export async function fetchPosts(f: PostFilter = {}): Promise<Post[]> {
   const limit = f.limit ?? 12;
   const offset = f.offset ?? 0;
   if (!supabase) return samplePostsFiltered(f, limit, offset);
-  let cols = POST_COLS;
-  if (f.tagSlug) cols = cols.replace("post_tags(tags(", "post_tags!inner(tags!inner(");
+  if (f.search || f.tagSlug) {
+    const matches: Post[] = [];
+    const { search, tagSlug, ...other } = f;
+    for (let start = 0; matches.length < offset + limit; start += 100) {
+      const rows = await fetchPosts({ ...other, offset: start, limit: 100 });
+      const filtered = tagSlug ? rows.filter((p) => p.tags?.some((t) => t.slug === tagSlug)) : rows;
+      matches.push(...(search ? buscar(filtered, search) : filtered));
+      if (rows.length < 100) break;
+    }
+    return matches.slice(offset, offset + limit);
+  }
   let q = supabase
     .from("posts")
-    .select(cols)
+    .select(POST_COLS)
     .eq("status", "published")
     .order("published_at", { ascending: false })
+    .order("id")
     .range(offset, offset + limit - 1);
   if (f.authorId) q = q.eq("author_id", f.authorId);
   if (f.nicheId) q = q.eq("niche_id", f.nicheId);
-  if (f.tagSlug) q = q.eq("post_tags.tags.slug", f.tagSlug);
-  if (f.search)
-    q = q.or(
-      `title.ilike.%${f.search.replace(/[%,()]/g, " ")}%,excerpt.ilike.%${f.search.replace(/[%,()]/g, " ")}%`,
-    );
   const { data, error } = await q;
   if (error) return onReadError<Post[]>("posts", error.message, []);
   return (data as unknown as RawPost[]).map(normalize);
@@ -126,7 +184,16 @@ export async function fetchPost(slug: string): Promise<Post | null> {
     .eq("status", "published")
     .maybeSingle();
   if (error) return onReadError<Post | null>("post", error.message, null);
-  return data ? normalize(data as unknown as RawPost) : null;
+  if (!data) return null;
+  const post = normalize(data as unknown as RawPost);
+  const edit = edicao(post.slug, post.updated_at);
+  if (edit) {
+    const { revisarConteudo } = await import("./revisao-conteudo");
+    post.content = revisarConteudo(slug, post.content);
+    post.word_count = post.content.split(/\s+/).length;
+    post.updated_at = edit.data;
+  }
+  return post;
 }
 
 export async function fetchTag(slug: string): Promise<Tag | null> {
@@ -140,7 +207,7 @@ export async function fetchTag(slug: string): Promise<Tag | null> {
   }
   const { data, error } = await supabase.from("tags").select("*").eq("slug", slug).maybeSingle();
   if (error) return onReadError<Tag | null>("tag", error.message, null);
-  return (data as Tag) ?? null;
+  return data ? { ...data, name: nomeTema(slug, data.name) } : null;
 }
 
 export async function fetchComments(postId: string): Promise<Comment[]> {
@@ -158,8 +225,7 @@ export async function fetchComments(postId: string): Promise<Comment[]> {
  * Quantos artigos publicados cada assunto tem. Serve para o contador das páginas de
  * assunto, o "em breve" e a grade "Todos os assuntos" da home.
  *
- * É uma contagem exata por assunto (cabeçalho `head: true`, sem baixar linhas): oito ou
- * vinte consultas leves, paralelas, com cache de 5 minutos pelo React Query.
+ * Uma consulta paginada só de IDs substitui uma requisição por assunto.
  */
 export async function fetchNicheCounts(niches: { id: string }[]): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
@@ -168,16 +234,20 @@ export async function fetchNicheCounts(niches: { id: string }[]): Promise<Record
     for (const n of niches) out[n.id] = samplePosts.filter((p) => p.niche_id === n.id).length;
     return out;
   }
-  await Promise.all(
-    niches.map(async (n) => {
-      const { count, error } = await supabase!
-        .from("posts")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "published")
-        .eq("niche_id", n.id);
-      out[n.id] = error ? 0 : (count ?? 0);
-    }),
-  );
+  for (const n of niches) out[n.id] = 0;
+  for (let start = 0; ; start += 500) {
+    const { data, error } = await supabase
+      .from("posts")
+      .select("niche_id")
+      .eq("status", "published")
+      .order("id")
+      .range(start, start + 499);
+    if (error) return onReadError("contagem de artigos", error.message, {});
+    for (const p of data)
+      if (p.niche_id && Object.hasOwn(out, p.niche_id))
+        out[p.niche_id] = (out[p.niche_id] ?? 0) + 1;
+    if (data.length < 500) break;
+  }
   return out;
 }
 
@@ -223,18 +293,29 @@ export async function fetchTagCounts(): Promise<TagCount[]> {
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase!
       .from("posts")
-      .select("niche:niches(slug),post_tags(tags(slug,name))")
+      .select("slug,updated_at,niche:niches(slug),post_tags(tags(slug,name))")
       .eq("status", "published")
       .order("published_at", { ascending: false })
       .range(offset, offset + pageSize - 1);
     if (error) return onReadError<TagCount[]>("tags do site", error.message, []);
     const rows = (data ?? []) as unknown as {
+      slug: string;
+      updated_at: string;
       niche?: { slug: string } | null;
       post_tags?: { tags: { slug: string; name: string } | null }[] | null;
     }[];
     for (const row of rows) {
-      for (const pt of row.post_tags ?? []) {
-        if (pt.tags) add(pt.tags.slug, pt.tags.name, row.niche?.slug ?? "");
+      const original = (row.post_tags ?? []).flatMap(({ tags: t }) => (t ? [t] : []));
+      for (const slug of temasDaEdicao(
+        row.slug,
+        row.updated_at,
+        original.map((t) => t.slug),
+      )) {
+        add(
+          slug,
+          nomeTema(slug, original.find((t) => t.slug === slug)?.name ?? slug.replaceAll("-", " ")),
+          row.niche?.slug ?? "",
+        );
       }
     }
     if (rows.length < pageSize) break;
@@ -267,18 +348,32 @@ export async function fetchNicheTagStats(nicheId: string) {
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase
       .from("posts")
-      .select("post_tags(tags(id,name,slug))")
+      .select("slug,updated_at,post_tags(tags(id,name,slug))")
       .eq("niche_id", nicheId)
       .eq("status", "published")
       .order("published_at", { ascending: false })
       .range(offset, offset + pageSize - 1);
     if (error) return onReadError("tags do nicho", error.message, []);
-    const rows = (data ?? []) as unknown as { post_tags?: { tags: Tag | null }[] | null }[];
+    const rows = (data ?? []) as unknown as {
+      slug: string;
+      updated_at: string;
+      post_tags?: { tags: Tag | null }[] | null;
+    }[];
     taggedPosts.push(
       ...rows.map((row) => ({
-        tags: (row.post_tags ?? [])
-          .map((item) => item.tags)
-          .filter((tag): tag is Tag => tag !== null),
+        tags: temasDaEdicao(
+          row.slug,
+          row.updated_at,
+          (row.post_tags ?? []).flatMap((t) => (t.tags ? [t.tags.slug] : [])),
+        ).map((slug) => ({
+          slug,
+          id: slug,
+          name: nomeTema(
+            slug,
+            row.post_tags?.find((t) => t.tags?.slug === slug)?.tags?.name ??
+              slug.replaceAll("-", " "),
+          ),
+        })),
       })),
     );
     if (rows.length < pageSize) return topNicheTags(taggedPosts);
@@ -297,23 +392,24 @@ export async function fetchAdjacentPosts(current: NavigationKey): Promise<PostNa
   if (!supabase) return adjacentPosts(current, (await loadSample()).samplePosts);
 
   const db = supabase;
-  const select = "id,niche_id,title,slug,excerpt,published_at";
+  const select = "id,niche_id,title,slug,excerpt,published_at,updated_at";
   // Closest older/newer post, optionally restricted to the same niche.
   const one = async (
     sameNiche: boolean,
     older: boolean,
   ): Promise<{ post: RelatedPost | null; error: string | null }> => {
-    let query = db
-      .from("posts")
-      .select(select)
-      .eq("status", "published")
-      .neq("id", current.id);
+    let query = db.from("posts").select(select).eq("status", "published").neq("id", current.id);
     if (sameNiche) query = query.eq("niche_id", current.niche_id);
     query = older
       ? query.lt("published_at", current.published_at).order("published_at", { ascending: false })
       : query.gt("published_at", current.published_at).order("published_at", { ascending: true });
     const { data, error } = await query.limit(1);
-    return { post: (data?.[0] as unknown as RelatedPost | undefined) ?? null, error: error?.message ?? null };
+    const row = data?.[0] as unknown as (RelatedPost & { updated_at: string }) | undefined;
+    const edit = row && edicao(row.slug, row.updated_at);
+    return {
+      post: row && edit ? { ...row, title: edit.title, excerpt: edit.excerpt } : (row ?? null),
+      error: error?.message ?? null,
+    };
   };
   const fail = (message: string): PostNavigation =>
     onReadError<PostNavigation>("navegação entre artigos", message, { previous: null, next: null });
@@ -354,12 +450,7 @@ export async function fetchTagTotal(slug: string): Promise<number> {
     const { samplePosts } = await loadSample();
     return samplePosts.filter((p) => p.tags?.some((t) => t.slug === slug)).length;
   }
-  const { count, error } = await supabase
-    .from("posts")
-    .select("id,post_tags!inner(tags!inner(slug))", { count: "exact", head: true })
-    .eq("status", "published")
-    .eq("post_tags.tags.slug", slug);
-  return error ? 0 : (count ?? 0);
+  return (await fetchTagCounts()).find((t) => t.slug === slug)?.total ?? 0;
 }
 
 export const tagTotalQuery = (slug: string) =>
@@ -418,6 +509,11 @@ export async function fetchAuthor(slug: string): Promise<Author | null> {
     .eq("slug", slug)
     .maybeSingle();
   if (error) return onReadError<Author | null>("autor", error.message, null);
+  if (data?.slug === "redacao-pauta") {
+    data.bio = data.bio.replace(/Usa dados de fontes oficiais[^\n]+/, "").trim();
+    data.disclosure =
+      "Conteúdo produzido com apoio de inteligência artificial. Não substitui orientação individual.";
+  }
   return data as Author | null;
 }
 export const authorsQuery = () => queryOptions({ queryKey: ["authors"], queryFn: fetchAuthors });

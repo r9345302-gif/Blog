@@ -10,8 +10,9 @@
  * `pipeline_runs`, passo "inline") e uma falha não é repetida nas 24 h seguintes.
  */
 import { originalVariants } from "./source-covers.ts";
-import { usesSourceBodyImages } from "./image-policy.ts";
+import { editorialSourceUrls, usesSourceBodyImages } from "./image-policy.ts";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- recorte do cliente Supabase sem tipos genéricos; só o robô usa este arquivo
 type DB = any;
 
 const BUCKET = "post-images";
@@ -28,12 +29,17 @@ interface Img {
   ext: string;
 }
 
-const SEM_IMAGEM = /logo|favicon|icon|avatar|autor|author|gravatar|emoji|sprite|placeholder|blank|lazy|advert|[/-]ads?[/-]|banner|pixel|spacer|captcha|share|whatsapp|telegram|facebook|twitter/i;
+const SEM_IMAGEM =
+  /logo|favicon|icon|avatar|autor|author|gravatar|emoji|sprite|placeholder|blank|lazy|advert|[/-]ads?[/-]|banner|pixel|spacer|captcha|share|whatsapp|telegram|facebook|twitter/i;
 
 /** Baixa a imagem; null quando não é imagem ou passa do limite. */
 async function download(url: string): Promise<{ data: Buffer; mime: string } | null> {
   try {
-    const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "image/*" }, redirect: "follow", signal: AbortSignal.timeout(30_000) });
+    const res = await fetch(url, {
+      headers: { "User-Agent": UA, Accept: "image/*" },
+      redirect: "follow",
+      signal: AbortSignal.timeout(30_000),
+    });
     if (!res.ok) return null;
     const mime = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
     if (mime && !mime.startsWith("image/")) return null;
@@ -59,16 +65,24 @@ async function pixelWidth(data: Buffer): Promise<number> {
 async function toWebp(src: Buffer): Promise<Img> {
   try {
     const sharp = (await import("sharp")).default;
-    const out = await sharp(src).rotate().resize({ width: MAX_WIDTH, withoutEnlargement: true, kernel: "lanczos3" }).webp({ quality: 82, effort: 4 }).toBuffer();
+    const out = await sharp(src)
+      .rotate()
+      .resize({ width: MAX_WIDTH, withoutEnlargement: true, kernel: "lanczos3" })
+      .webp({ quality: 82, effort: 4 })
+      .toBuffer();
     return { data: out, type: "image/webp", ext: "webp" };
   } catch (e) {
-    console.warn(`  (sharp indisponível; enviando a imagem original: ${e instanceof Error ? e.message : e})`);
+    console.warn(
+      `  (sharp indisponível; enviando a imagem original: ${e instanceof Error ? e.message : e})`,
+    );
     return { data: src, type: "image/jpeg", ext: "jpg" };
   }
 }
 
 /** Baixa a imagem e, se houver o arquivo original maior, troca por ele (a fonte costuma servir -740x400). */
-async function bestDownload(url: string): Promise<{ data: Buffer; mime: string; width: number } | null> {
+async function bestDownload(
+  url: string,
+): Promise<{ data: Buffer; mime: string; width: number } | null> {
   const first = await download(url);
   if (!first) return null;
   let best = { ...first, width: await pixelWidth(first.data) };
@@ -77,13 +91,16 @@ async function bestDownload(url: string): Promise<{ data: Buffer; mime: string; 
     if (!cand) continue;
     const width = await pixelWidth(cand.data);
     const size = (x: { width: number; data: Buffer }) => x.width || x.data.byteLength;
-    if (size({ width, data: cand.data }) > size(best)) best = { width, data: cand.data, mime: cand.mime };
+    if (size({ width, data: cand.data }) > size(best))
+      best = { width, data: cand.data, mime: cand.mime };
   }
   return best;
 }
 
 async function upload(db: DB, path: string, img: Img): Promise<string> {
-  const { error } = await db.storage.from(BUCKET).upload(path, img.data, { contentType: img.type, upsert: true, cacheControl: "31536000" });
+  const { error } = await db.storage
+    .from(BUCKET)
+    .upload(path, img.data, { contentType: img.type, upsert: true, cacheControl: "31536000" });
   if (error) throw new Error(`Falha ao enviar a imagem para o Storage: ${error.message}`);
   return db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl as string;
 }
@@ -97,12 +114,22 @@ const abs = (src: string, base: string): string | null => {
 };
 
 /** Imagens do corpo da página, na ordem em que aparecem, sem logotipo/ícone e sem a que virou capa. */
-export function bodyImageCandidates(html: string, pageUrl: string, capa: string | null): { url: string; alt: string }[] {
-  const capaKey = capa ? capa.split("/").pop()?.replace(/-\d+x\d+(?=\.)/, "") ?? "" : "";
+export function bodyImageCandidates(
+  html: string,
+  pageUrl: string,
+  capa: string | null,
+): { url: string; alt: string }[] {
+  const capaKey = capa
+    ? (capa
+        .split("/")
+        .pop()
+        ?.replace(/-\d+x\d+(?=\.)/, "") ?? "")
+    : "";
   const vistos = new Set<string>();
   const out: { url: string; alt: string }[] = [];
   for (const tag of html.match(/<img\b[^>]*>/gi) ?? []) {
-    const attr = (name: string) => new RegExp(`\\b${name}\\s*=\\s*["']([^"']+)["']`, "i").exec(tag)?.[1] ?? "";
+    const attr = (name: string) =>
+      new RegExp(`\\b${name}\\s*=\\s*["']([^"']+)["']`, "i").exec(tag)?.[1] ?? "";
     const raw = attr("src") || attr("data-src") || attr("data-lazy-src") || attr("data-original");
     if (!raw || /^data:|\.svg(\?|$)|\.gif(\?|$)/i.test(raw)) continue;
     const url = abs(raw, pageUrl);
@@ -119,7 +146,10 @@ export function bodyImageCandidates(html: string, pageUrl: string, capa: string 
 }
 
 /** Insere as imagens no meio do texto: antes do 3º e do 6º H2, com crédito em itálico. */
-export function insertImages(md: string, imgs: { url: string; alt: string; host: string }[]): string {
+export function insertImages(
+  md: string,
+  imgs: { url: string; alt: string; host: string }[],
+): string {
   if (!imgs.length) return md;
   const linhas = md.split("\n");
   const h2 = linhas.map((l, i) => (l.startsWith("## ") ? i : -1)).filter((i) => i >= 0);
@@ -148,7 +178,9 @@ export interface InlineOptions {
 export async function addInlineImages(o: InlineOptions): Promise<number> {
   const { data: posts } = await o.db
     .from("posts")
-    .select("id,niche_id,title,slug,source_urls,content,cover_url,niche:niches(image_source)")
+    .select(
+      "id,niche_id,title,slug,source_urls,content,cover_url,updated_at,niche:niches(image_source)",
+    )
     .eq("status", "published")
     .not("source_urls", "is", null)
     .order("created_at", { ascending: false })
@@ -161,7 +193,11 @@ export async function addInlineImages(o: InlineOptions): Promise<number> {
     .eq("status", "ok")
     .order("created_at", { ascending: false })
     .limit(500);
-  const prontos = new Set((jaFeitos ?? []).map((r: { message?: string }) => /post ([0-9a-f-]{36})/i.exec(String(r.message ?? ""))?.[1]).filter(Boolean));
+  const prontos = new Set(
+    (jaFeitos ?? [])
+      .map((r: { message?: string }) => /post ([0-9a-f-]{36})/i.exec(String(r.message ?? ""))?.[1])
+      .filter(Boolean),
+  );
 
   const since24h = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
   let feitos = 0;
@@ -173,7 +209,7 @@ export async function addInlineImages(o: InlineOptions): Promise<number> {
     if (!usesSourceBodyImages(nm?.image_source)) continue;
     if (prontos.has(p.id)) continue;
     if (/\n!\[/.test(String(p.content ?? ""))) continue; // já tem imagem no corpo (artigo novo)
-    const urls: string[] = (Array.isArray(p.source_urls) ? p.source_urls : []).filter((u: unknown) => typeof u === "string" && /^https?:\/\//i.test(u));
+    const urls = editorialSourceUrls(p.source_urls);
     if (!urls.length) continue;
 
     const { count: failed } = await o.db
@@ -187,12 +223,20 @@ export async function addInlineImages(o: InlineOptions): Promise<number> {
 
     try {
       const pageUrl = urls[0]!;
-      const res = await fetch(pageUrl, { headers: { "User-Agent": UA }, redirect: "follow", signal: AbortSignal.timeout(30_000) });
+      const res = await fetch(pageUrl, {
+        headers: { "User-Agent": UA },
+        redirect: "follow",
+        signal: AbortSignal.timeout(30_000),
+      });
       if (!res.ok) throw new Error(`fonte respondeu ${res.status}`);
       const html = await res.text();
 
       // A imagem que virou capa vem de source_items: não repetir a mesma foto no corpo.
-      const { data: item } = await o.db.from("source_items").select("image_url").eq("url", pageUrl).limit(1);
+      const { data: item } = await o.db
+        .from("source_items")
+        .select("image_url")
+        .eq("url", pageUrl)
+        .limit(1);
       const capa = (Array.isArray(item) && item[0]?.image_url) || null;
 
       const escolhidas: { url: string; alt: string; host: string }[] = [];
@@ -204,19 +248,42 @@ export async function addInlineImages(o: InlineOptions): Promise<number> {
         const webp = await toWebp(img.data);
         const path = `sources/${p.slug}-${TAG}-${escolhidas.length + 1}.${webp.ext}`;
         const url = await upload(o.db, path, webp);
-        escolhidas.push({ url, alt: cand.alt, host: new URL(pageUrl).hostname.replace(/^www\./, "") });
+        escolhidas.push({
+          url,
+          alt: cand.alt,
+          host: new URL(pageUrl).hostname.replace(/^www\./, ""),
+        });
       }
       if (!escolhidas.length) throw new Error("nenhuma imagem aproveitável na fonte");
 
       const content = insertImages(String(p.content ?? ""), escolhidas);
-      await o.db.from("posts").update({ content }).eq("id", p.id);
-      await o.db.from("pipeline_runs").insert({ niche_id: p.niche_id, step: "inline", status: "ok", message: `post ${p.id}: ${escolhidas.length} imagem(ns) no corpo`, source: "robot" });
+      const saved = await o.db
+        .from("posts")
+        .update({ content })
+        .eq("id", p.id)
+        .eq("updated_at", p.updated_at)
+        .select("id")
+        .single();
+      if (saved.error) throw new Error(saved.error.message);
+      await o.db.from("pipeline_runs").insert({
+        niche_id: p.niche_id,
+        step: "inline",
+        status: "ok",
+        message: `post ${p.id}: ${escolhidas.length} imagem(ns) no corpo`,
+        source: "robot",
+      });
       console.log(`  🖼️ ${escolhidas.length} imagem(ns) no corpo: ${p.title}`);
       feitos++;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.warn(`  sem imagens no corpo para "${p.title}": ${msg}`);
-      await o.db.from("pipeline_runs").insert({ niche_id: p.niche_id, step: "inline", status: "error", message: `post ${p.id}: ${msg}`.slice(0, 2000), source: "robot" });
+      await o.db.from("pipeline_runs").insert({
+        niche_id: p.niche_id,
+        step: "inline",
+        status: "error",
+        message: `post ${p.id}: ${msg}`.slice(0, 2000),
+        source: "robot",
+      });
     }
   }
   return feitos;

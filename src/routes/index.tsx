@@ -1,13 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { nicheCountsQuery, nichesQuery, postsQuery, settingsQuery } from "@/lib/api";
+import { nicheCountsQuery, nichesQuery, postsQuery } from "@/lib/api";
 import { gruposDeAssuntos } from "@/lib/taxonomy";
 import { FeaturedTile, ListCard, RowCard } from "@/components/blog/PostCards";
-import { HomeHero } from "@/components/blog/HomeHero";
-import { entradasDoHero } from "@/lib/hero-entradas";
 import { EmailSignup } from "@/components/blog/EmailSignup";
-import { blogConfig } from "@/data/blog.config";
 import type { Niche, Post } from "@/lib/types";
 import { loadSite, seoHead } from "@/lib/seo";
 
@@ -26,7 +23,8 @@ export const Route = createFileRoute("/")({
     const seo = seoHead({
       site,
       title: site ? `${site.name} — ${site.tagline}` : "Início",
-      description: site?.about || site?.tagline || "",
+      description:
+        "Guias e calculadoras de finanças pessoais para organizar o salário, dividir despesas, sair das dívidas e planejar a vida com renda variável.",
       path: "/",
       bareTitle: true,
     });
@@ -34,7 +32,10 @@ export const Route = createFileRoute("/")({
       // Nos primeiros bytes do SSR o loader da home ainda não resolveu: em vez de mandar um
       // título genérico e uma descrição vazia, deixa os padrões do site (root) valerem e garante
       // só o canonical, que é o que o Google mais precisa na home.
-      const origin = ((import.meta.env.VITE_SITE_URL as string | undefined) || "").replace(/\/$/, "");
+      const origin = ((import.meta.env["VITE_SITE_URL"] as string | undefined) || "").replace(
+        /\/$/,
+        "",
+      );
       return origin ? { links: [{ rel: "canonical", href: `${origin}/` }] } : {};
     }
     const url = site.origin ? `${site.origin}/` : undefined;
@@ -60,7 +61,6 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const { data: settings } = useSuspenseQuery(settingsQuery());
   const { data: niches } = useSuspenseQuery(nichesQuery());
   const { data: totais } = useSuspenseQuery(nicheCountsQuery(niches));
   const { data: posts } = useSuspenseQuery(postsQuery({ limit: 30 }));
@@ -72,28 +72,40 @@ function Home() {
 
   return (
     <>
-      <HomeHero
-        pitch={blogConfig.pitch}
-        grupos={grupos.map((g) => g.nome)}
-        entradas={entradasDoHero(grupos)}
-      />
-
-      {/* Faixa de e-mail do MVP: laranja claro, frase em serifada à esquerda,
-          inscrição à direita — sem repetir o pitch do hero. */}
-      <section aria-labelledby="pitch-home" className="bg-[#FDEEE6] dark:bg-[#2E2318]">
-        <div className="site-gutter mx-auto grid max-w-6xl gap-7 py-[30px] md:grid-cols-[1.2fr_0.8fr] md:items-center">
-          <div>
-            <h2 id="pitch-home" className="max-w-2xl font-serif text-xl leading-snug md:text-[1.25rem]">
-              {blogConfig.faixaEmail}
-            </h2>
+      <section className="bg-ink text-ink-foreground">
+        <div className="site-gutter mx-auto max-w-7xl py-7 md:py-10">
+          <p className="text-xs font-bold uppercase tracking-widest text-primary-bright">
+            Finanças pessoais · Casa, mente e bolso
+          </p>
+          <h1 className="mt-3 text-3xl font-black tracking-tight md:text-5xl">
+            O que você precisa resolver <em className="font-serif text-primary-bright">hoje?</em>
+          </h1>
+          <div className="mt-5 flex flex-wrap gap-2 text-sm font-bold">
+            {(
+              [
+                ["primeiros-passos", "Organizar meu salário"],
+                ["sair-das-dividas", "Sair das dívidas"],
+                ["financas-para-autonomos", "Separar casa e empresa"],
+              ] as const
+            )
+              .filter(([slug]) => niches.some((n) => n.slug === slug))
+              .map(([slug, label]) => (
+                <Link
+                  key={slug}
+                  to="/nicho/$slug"
+                  params={{ slug }}
+                  className="rounded-full border border-ink-muted px-4 py-3 hover:bg-ink-foreground hover:text-ink"
+                >
+                  {label}
+                </Link>
+              ))}
             <Link
-              to="/sobre"
-              className="mt-2 inline-block text-sm font-semibold text-primary hover:underline"
+              to="/ferramentas"
+              className="rounded-full bg-primary-bright px-4 py-3 text-ink hover:underline"
             >
-              Como o {settings.site_name} escolhe e escreve os assuntos →
+              Calculadoras e modelos →
             </Link>
           </div>
-          <EmailSignup variante="faixa" />
         </div>
       </section>
 
@@ -126,8 +138,7 @@ function EmptyHome() {
     <section className="py-16">
       <h2 className="text-3xl font-black tracking-tight">Os primeiros artigos estão a caminho</h2>
       <p className="mt-3 max-w-xl text-muted-foreground">
-        Ainda não há nada publicado por aqui. Assine o RSS ou deixe seu e-mail para saber quando o
-        primeiro artigo sair.
+        Assine o RSS para saber quando o primeiro artigo sair.
       </p>
       <div className="mt-6 max-w-xl">
         <EmailSignup variante="faixa" />
@@ -146,8 +157,7 @@ function HomeSectionTitle({ title, link }: { title: string; link?: ReactNode }) 
   return (
     <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
       <h2 className="text-[clamp(1.75rem,3.2vw,2.25rem)] font-black tracking-tight">
-        {palavras.join(" ")}{" "}
-        <em className="font-serif italic text-primary">{ultima}</em>
+        {palavras.join(" ")} <em className="font-serif italic text-primary">{ultima}</em>
       </h2>
       {link}
     </div>
@@ -316,10 +326,7 @@ function NicheRows({
 /** Índice completo dos assuntos, agrupado e com contagem — inclusive os que ainda não têm artigo. */
 function AllSubjects({ grupos }: { grupos: ReturnType<typeof gruposDeAssuntos> }) {
   return (
-    <section
-      aria-labelledby="all-subjects-title"
-      className="mt-14 border-t-2 border-ink pt-[26px]"
-    >
+    <section aria-labelledby="all-subjects-title" className="mt-14 border-t-2 border-ink pt-[26px]">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2
           id="all-subjects-title"
@@ -334,9 +341,7 @@ function AllSubjects({ grupos }: { grupos: ReturnType<typeof gruposDeAssuntos> }
       <div className="mt-4 grid gap-[34px] md:grid-cols-3">
         {grupos.map((g) => (
           <div key={g.slug}>
-            <h3 className="text-xs font-bold uppercase tracking-widest text-primary">
-              {g.nome}
-            </h3>
+            <h3 className="text-xs font-bold uppercase tracking-widest text-primary">{g.nome}</h3>
             <ul className="mt-2">
               {g.assuntos.map((a) => (
                 <li key={a.id}>

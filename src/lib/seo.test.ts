@@ -34,10 +34,9 @@ describe("clampText", () => {
 
 describe("título", () => {
   it("curto mantém o nome do site", () => expect(buildTitle("Post", "Blog")).toBe("Post — Blog"));
-  it("longo cabe em 60 e tira o nome do site", () => {
-    const t = buildTitle("Palavra ".repeat(12), "Blog");
-    expect([...t].length).toBeLessThanOrEqual(60);
-    expect(t).not.toContain("Blog");
+  it("omite a marca sem perder a última palavra da pergunta", () => {
+    const title = "Como dividir as despesas do casamento com salários muito diferentes?";
+    expect(buildTitle(title, "Blog")).toBe(title);
   });
 });
 

@@ -138,6 +138,9 @@ export async function addStockPhotos(o: StockOptions): Promise<number> {
     .order("created_at", { ascending: false })
     .limit(40);
   let done = 0;
+  const used = new Set(
+    (posts ?? []).flatMap((p) => (p.cover_url ? [p.cover_url.split("?")[0]] : [])),
+  );
   for (const p of posts ?? []) {
     if (done >= o.maxPerRun || !o.hasTime()) break;
     const n = Array.isArray(p.niche) ? p.niche[0] : p.niche;
@@ -178,6 +181,7 @@ export async function addStockPhotos(o: StockOptions): Promise<number> {
           continue; // banco fora do ar nesta consulta: tenta a próxima palavra
         }
         for (const cand of candidates.slice(0, 15)) {
+          if (used.has(cand.full.split("?")[0])) continue;
           if (examined >= 120) break;
           examined++;
           const issue =
@@ -202,12 +206,14 @@ export async function addStockPhotos(o: StockOptions): Promise<number> {
         throw new Error(
           `nenhuma foto limpa para "${q}"${refused.length ? ` — ${refused.slice(0, 3).join(" | ")}` : ""}`,
         );
+      used.add(photo.full.split("?")[0]);
       await o.db
         .from("posts")
         .update({
           cover_url: photo.full,
           cover_thumb_url: photo.thumb,
-          cover_alt: String(photo.alt).slice(0, 200),
+          // Foto ilustrativa de banco: não ler legendas automáticas em inglês.
+          cover_alt: "",
           cover_credit: photo.credit.slice(0, 200),
         })
         .eq("id", p.id);

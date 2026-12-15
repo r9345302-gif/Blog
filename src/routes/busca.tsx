@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { postsQuery } from "@/lib/api";
 import { PostList } from "@/components/blog/PostCards";
@@ -22,12 +22,22 @@ export const Route = createFileRoute("/busca")({
 });
 
 function SearchPage() {
-  const { q } = Route.useSearch();
-  const [value, setValue] = useState(q);
+  const { q: searchQ } = Route.useSearch();
+  // A página é pré-renderizada em /busca/ sem parâmetros; ao abrir /busca/?q=... o
+  // HTML hidrata primeiro no estado vazio e só depois aplica a consulta da URL.
+  // Ler o parâmetro direto no primeiro render divergia do HTML e causava o erro #418.
+  const [q, setQ] = useState("");
+  const [value, setValue] = useState("");
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setQ(searchQ);
+    setValue(searchQ);
+    setMounted(true);
+  }, [searchQ]);
   const navigate = useNavigate();
   const { data, isLoading } = useQuery({
     ...postsQuery({ search: q, limit: 30 }),
-    enabled: q.trim().length > 1,
+    enabled: mounted && q.trim().length > 1,
   });
   const resultados = data ?? [];
 

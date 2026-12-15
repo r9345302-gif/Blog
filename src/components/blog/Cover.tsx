@@ -64,7 +64,7 @@ export function Cover({
           src={src}
           srcSet={srcSet || undefined}
           sizes={srcSet ? sizes : undefined}
-          alt={post.cover_alt?.trim() || post.title}
+          alt={post.cover_alt?.trim() ?? ""}
           width={full ? 2048 : 960}
           height={full ? 878 : 540}
           loading={full ? "eager" : "lazy"}

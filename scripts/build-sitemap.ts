@@ -1,12 +1,12 @@
 /**
  * Writes sitemap.xml and robots.txt into the static output folder.
  * Run: node --experimental-strip-types scripts/build-sitemap.ts <outDir>
- * Tolerant: never fails the deploy — missing outDir or Supabase config
- * only produces warnings and a minimal sitemap.
+ * Sem banco, preview mínimo. Banco configurado e indisponível interrompe o deploy.
  */
 import { writeFileSync, mkdirSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { indexableTagSlugs, latestByNiche } from "../src/lib/seo-rules.ts";
+import { isThinTag, latestByNiche } from "../src/lib/seo-rules.ts";
+import { edicao, temasDaEdicao } from "../src/lib/edicao.ts";
 import { atomXml, rssXml } from "../src/lib/feed.ts";
 import { activeAuthorSlugs } from "./author-pages.ts";
 
@@ -44,11 +44,12 @@ if (url && key) {
   try {
     const { createClient } = await import("@supabase/supabase-js");
     const db = createClient(url, key, { auth: { persistSession: false } });
-    const { data: settings } = await db
+    const { data: settings, error: settingsError } = await db
       .from("site_settings")
       .select("site_url,language,site_name,site_tagline,about")
       .eq("id", 1)
       .single();
+    if (settingsError) throw settingsError;
     siteLang = String(settings?.language ?? "").trim();
     siteName = String(settings?.site_name ?? "").trim();
     siteTagline = String(settings?.site_tagline ?? "").trim();
@@ -56,37 +57,36 @@ if (url && key) {
       .replace(/\s+/g, " ")
       .trim();
     base = base || (settings?.site_url ?? "").replace(/\/$/, "");
-    const [p, n, t, pt] = await Promise.all([
+    const [p, n] = await Promise.all([
       db
         .from("posts")
-        .select("id,slug,title,excerpt,niche_id,published_at,updated_at")
+        .select("id,slug,title,excerpt,niche_id,published_at,updated_at,post_tags(tags(slug))")
         .eq("status", "published"),
       db.from("niches").select("id,slug").eq("active", true),
-      db.from("tags").select("id,slug"),
-      db.from("post_tags").select("post_id,tag_id"),
     ]);
-    posts = p.data ?? [];
-    niches = n.data ?? [];
-    if (pt.error)
-      console.warn(
-        "AVISO: não consegui ler post_tags; as tags ficam fora do sitemap:",
-        pt.error.message,
+    for (const result of [p, n]) if (result.error) throw new Error(result.error.message);
+    const counts = new Map<string, number>();
+    posts = (p.data ?? []).map(({ post_tags, ...row }) => {
+      const edit = edicao(row.slug, row.updated_at);
+      const original = post_tags.flatMap((pt: { tags: { slug: string } | null }) =>
+        pt.tags ? [pt.tags.slug] : [],
       );
-    // Tags com menos de 3 posts publicados ficam fora (a página delas também é noindex).
-    const keep = new Set(
-      pt.error
-        ? []
-        : indexableTagSlugs(
-            (t.data ?? []) as unknown as { id: string; slug: string }[],
-            (pt.data ?? []) as unknown as { post_id: string; tag_id: string }[],
-            posts.map((x) => x.id),
-          ),
-    );
-    tags = (t.data ?? []).filter((x: Row) => keep.has(x.slug));
+      for (const slug of temasDaEdicao(row.slug, row.updated_at, original))
+        counts.set(slug, (counts.get(slug) ?? 0) + 1);
+      return edit
+        ? { ...row, title: edit.title, excerpt: edit.excerpt, updated_at: edit.data }
+        : row;
+    });
+    niches = n.data ?? [];
+    // As tags do sitemap saem das tags efetivas dos posts (com a curadoria da edição),
+    // e não da tabela antiga: assim a página gerada, o noindex e o sitemap não divergem.
+    tags = [...counts.entries()]
+      .filter(([slug, total]) => /^[a-z0-9-]+$/.test(slug) && !isThinTag(total))
+      .map(([slug]) => ({ id: slug, slug }));
     latest = latestByNiche(posts);
     authors = await activeAuthorSlugs(db);
   } catch (e) {
-    console.warn("AVISO: falha ao consultar o banco para o sitemap:", (e as Error).message);
+    throw new Error("Falha ao consultar o banco para o sitemap", { cause: e });
   }
 } else {
   console.warn("AVISO: VITE_SUPABASE_URL/PUBLISHABLE_KEY ausentes — sitemap ficará mínimo.");
@@ -102,6 +102,12 @@ else if (sitePath && !base.toLowerCase().endsWith(sitePath.toLowerCase())) {
 const urls = [
   { loc: "/", pri: "1.0", mod: latest.get("*") },
   { loc: "/arquivo", pri: "0.6" },
+  { loc: "/ferramentas", pri: "0.8" },
+  ...(existsSync(join(out, "arquivo/pagina"))
+    ? readdirSync(join(out, "arquivo/pagina"))
+        .filter((n) => /^\d+$/.test(n))
+        .map((n) => ({ loc: `/arquivo/pagina/${n}`, pri: "0.5" }))
+    : []),
   { loc: "/assuntos", pri: "0.6" },
   { loc: "/sobre", pri: "0.3" },
   // Assunto sem nenhum artigo publicado fica fora: a página existe, mas é noindex até estrear.
@@ -119,7 +125,7 @@ ${urls.map((u) => `  <url><loc>${base}${publicPath(u.loc)}</loc>${"mod" in u && 
 writeFileSync(join(out, "sitemap.xml"), xml);
 writeFileSync(
   join(out, "robots.txt"),
-  `${sitePath ? "# Site em subpasta: buscadores só leem robots.txt na raiz do domínio; envie o sitemap pelo Search Console.\n" : ""}User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /busca\n${base ? `Sitemap: ${base}/sitemap.xml\n` : ""}`,
+  `${sitePath ? "# Site em subpasta: buscadores só leem robots.txt na raiz do domínio; envie o sitemap pelo Search Console.\n" : ""}User-agent: *\nAllow: ${sitePath}/\nDisallow: ${sitePath}/admin\nDisallow: ${sitePath}/busca\n${base ? `Sitemap: ${base}/sitemap.xml\n` : ""}`,
 );
 console.log(`sitemap: ${urls.length} URLs em ${out}`);
 
@@ -129,7 +135,7 @@ if (base) {
     base,
     name: siteName || "Blog",
     tagline: siteTagline,
-    about: siteAbout,
+    about: siteTagline || siteAbout,
     lang: siteLang || "pt-BR",
   };
   const feedPosts = posts.map((p) => ({

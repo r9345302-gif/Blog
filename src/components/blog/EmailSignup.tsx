@@ -126,9 +126,9 @@ export function EmailSignup({
       <div
         className={`rounded-[18px] border border-border bg-card p-5 ${compacto ? "p-4" : "md:p-6"} ${className}`}
       >
-        <p className={`font-bold leading-snug ${compacto ? "text-sm" : "text-lg"}`}>{texto}</p>
+        <p className="font-bold">Acompanhe por RSS</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          A inscrição por e-mail entra no ar em breve. Enquanto isso, você pode{" "}
+          Você pode{" "}
           <a href={withBase("feed.xml")} className="font-semibold text-primary hover:underline">
             assinar o RSS
           </a>{" "}

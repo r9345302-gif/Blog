@@ -1,4 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { Bookmark, Check, Link2, Share2 } from "lucide-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -20,6 +21,7 @@ import {
   SumarioLateral,
 } from "@/components/blog/ArticleBody";
 import { EmailSignup } from "@/components/blog/EmailSignup";
+import { revisaoPorSlug } from "@/lib/edicao";
 import { useTrackView } from "@/components/blog/useTrackView";
 import { loadSite, seoHead } from "@/lib/seo";
 import { ARTICLE_ROBOTS, wasUpdated } from "@/lib/seo-rules";
@@ -49,7 +51,10 @@ export const Route = createFileRoute("/post/$slug")({
       authorProfile,
       published: post.published_at,
       modified: post.updated_at ?? post.published_at,
-      image: post.cover_url || "",
+      image:
+        post.cover_url?.startsWith("/") && site.origin
+          ? new URL(post.cover_url, site.origin).href
+          : post.cover_url || "",
       image2: post.cover_thumb_url || "",
       site,
       tags: (post.tags ?? []).map((t) => t.name),
@@ -87,7 +92,7 @@ export const Route = createFileRoute("/post/$slug")({
       author: {
         "@type": d.authorProfile && d.authorProfile.kind !== "pessoa" ? "Organization" : "Person",
         name: d.author,
-        ...(d.authorProfile && origin ? { url: `${origin}/autor/${d.authorProfile.slug}` } : {}),
+        ...(d.authorProfile && origin ? { url: `${origin}/autor/${d.authorProfile.slug}/` } : {}),
       },
       datePublished: d.published,
       ...(updated ? { dateModified: d.modified } : {}),
@@ -162,6 +167,7 @@ export const Route = createFileRoute("/post/$slug")({
 function ShareRow({ slug, title }: { slug: string; title: string }) {
   const [salvo, setSalvo] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const [notice, setNotice] = useState("");
   useEffect(() => {
     try {
       setSalvo(localStorage.getItem(`pauta:salvo:${slug}`) === "1");
@@ -176,7 +182,7 @@ function ShareRow({ slug, title }: { slug: string; title: string }) {
       setCopiado(true);
       setTimeout(() => setCopiado(false), 2000);
     } catch {
-      /* sem Clipboard API: o link permanece na barra de endereço */
+      setNotice("Para copiar, selecione o endereço na barra do navegador.");
     }
   }
   async function compartilhar() {
@@ -192,27 +198,28 @@ function ShareRow({ slug, title }: { slug: string; title: string }) {
   }
   function salvar() {
     const novo = !salvo;
-    setSalvo(novo);
     try {
       if (novo) localStorage.setItem(`pauta:salvo:${slug}`, "1");
       else localStorage.removeItem(`pauta:salvo:${slug}`);
+      setSalvo(novo);
+      setNotice(novo ? "Salvo neste navegador. Veja em Artigos → Salvos." : "Removido dos salvos.");
     } catch {
-      /* modo privado */
+      setNotice("Este navegador não permitiu salvar o artigo.");
     }
   }
   const btn =
     "flex h-[38px] w-[38px] items-center justify-center rounded-full border border-border bg-card text-sm text-muted-foreground transition hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
-    <div className="ml-auto flex gap-2">
+    <div className="flex max-w-full flex-wrap items-center gap-2 sm:ml-auto [&_button]:size-11 [&_svg]:size-4">
       <button
         type="button"
         onClick={salvar}
         aria-label={salvo ? "Remover dos salvos" : "Salvar artigo"}
         title={salvo ? "Remover dos salvos" : "Salvar artigo"}
         aria-pressed={salvo}
-        className={`${btn} ${salvo ? "border-primary bg-primary text-white hover:text-white" : ""}`}
+        className={`${btn} ${salvo ? "border-primary text-primary" : ""}`}
       >
-        <span aria-hidden>🔖</span>
+        <Bookmark aria-hidden fill={salvo ? "currentColor" : "none"} />
       </button>
       <button
         type="button"
@@ -221,7 +228,7 @@ function ShareRow({ slug, title }: { slug: string; title: string }) {
         title="Compartilhar artigo"
         className={btn}
       >
-        <span aria-hidden>↗</span>
+        <Share2 aria-hidden />
       </button>
       <button
         type="button"
@@ -230,10 +237,10 @@ function ShareRow({ slug, title }: { slug: string; title: string }) {
         title="Copiar link do artigo"
         className={btn}
       >
-        <span aria-hidden>{copiado ? "✓" : "🔗"}</span>
+        {copiado ? <Check aria-hidden /> : <Link2 aria-hidden />}
       </button>
-      <span className="sr-only" role="status" aria-live="polite">
-        {copiado ? "Link copiado" : ""}
+      <span className="text-xs empty:hidden" role="status" aria-live="polite">
+        {copiado ? "Link copiado" : notice}
       </span>
     </div>
   );
@@ -261,6 +268,7 @@ function PostPage() {
   useTrackView(post?.id ?? "", `/post/${slug}`);
 
   const sumario = useMemo(() => montarSumario(post?.content ?? ""), [post?.content]);
+  const revisao = revisaoPorSlug(slug);
 
   if (!post) return null;
 
@@ -288,15 +296,15 @@ function PostPage() {
       <PostCoverCredit>{capa}</PostCoverCredit>
 
       <div className="site-gutter mx-auto max-w-6xl pb-10 pt-4">
-        <div className="grid gap-12 lg:grid-cols-[1fr_300px]">
-          <article>
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <article className="min-w-0 [overflow-wrap:anywhere]">
             {/* Linha de autoria do MVP: avatar do autor, autor, tempo de leitura
                 e datas — sem contagem de palavras — e os botões de salvar,
                 compartilhar e copiar link à direita. */}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-muted-foreground">
               <span
                 aria-hidden
-                className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-primary text-[15px] font-black text-white"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-[15px] font-black text-primary-foreground"
               >
                 {((post.author?.name ?? post.author_name).trim().charAt(0) || "P").toUpperCase()}
               </span>
@@ -324,7 +332,7 @@ function PostPage() {
                   </span>
                 </>
               )}
-              <ShareRow slug={post.slug} title={post.title} />
+              <ShareRow key={post.slug} slug={post.slug} title={post.title} />
             </div>
 
             {/* Faixa de números: no desktop já aqui, em uma linha; no celular entra depois do 1º parágrafo. */}
@@ -342,6 +350,16 @@ function PostPage() {
               }
             />
 
+            {revisao && (
+              <Link
+                className="mt-8 inline-flex rounded-full bg-ink px-5 py-3 font-bold text-ink-foreground"
+                to="/ferramentas"
+                hash={revisao[4]}
+              >
+                {revisao[4] === "modelos" ? "Ver modelos de mensagem" : "Simular com meus valores"}{" "}
+                →
+              </Link>
+            )}
             {!!post.tags?.length && (
               <div className="mt-10 flex flex-wrap gap-2">
                 {post.tags.slice(0, 4).map((t) => (
@@ -373,8 +391,7 @@ function PostPage() {
                   id="related-posts-title"
                   className="text-[clamp(1.5rem,2.6vw,2rem)] font-black tracking-tight"
                 >
-                  Leia{" "}
-                  <span className="font-serif font-medium italic text-primary">também</span>
+                  Leia <span className="font-serif font-medium italic text-primary">também</span>
                 </h2>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   {moreToRead.map((item) => (

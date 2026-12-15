@@ -8,12 +8,18 @@ import { routeTree } from "./routeTree.gen";
 const basepath = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
 export const getRouter = () => {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
 
   const router = createRouter({
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    rewrite: {
+      output: ({ url }) => {
+        if (!url.pathname.endsWith("/") && !/\.[a-z\d]+$/i.test(url.pathname)) url.pathname += "/";
+        return url;
+      },
+    },
     defaultPreloadStaleTime: 0,
     ...(basepath ? { basepath } : {}),
   });

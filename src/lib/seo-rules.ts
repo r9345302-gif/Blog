@@ -28,12 +28,12 @@ export function clampText(text: string, max: number): string {
   return cut.replace(/[\s.,;:!?—–-]+$/u, "");
 }
 
-/** Título da aba: "Título — Site" quando cabe em 60; senão só o título (cortado se preciso). */
+/** A marca é opcional; não corte a pergunta do leitor para caber em 60. */
 export function buildTitle(title: string, siteName: string, bare = false): string {
   const t = (title ?? "").trim();
-  if (bare || !siteName) return clampText(t, TITLE_MAX);
+  if (bare || !siteName) return t;
   const full = `${t} — ${siteName}`;
-  return [...full].length <= TITLE_MAX ? full : clampText(t, TITLE_MAX);
+  return [...full].length <= TITLE_MAX ? full : t;
 }
 
 export const isThinTag = (publishedCount: number) => publishedCount < THIN_TAG_MIN;

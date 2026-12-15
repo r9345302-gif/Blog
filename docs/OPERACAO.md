@@ -51,7 +51,7 @@ Para montar o sistema do zero, veja o [DEPLOY.md](../DEPLOY.md). Aqui está o di
 O robô tenta de novo com espera crescente e só pausa depois de 5 falhas em 24 horas. A pausa se desfaz sozinha depois de cerca de 12 horas. O motivo aparece na própria lista de nichos e em Saúde do robô → Erros recentes. Para tentar antes: abra o nicho, clique em "Retomar" e ajuste "Próxima publicação" para agora.
 
 ### Aprovei ou editei algo e o site não mudou
-A mudança entra no ar em até uns 20 minutos (a próxima rodada do robô pede a recriação). Saúde do robô → Site mostra se há mudanças esperando. Se passar muito disso, abra Actions → **Publicar site**: se estiver vermelho, o passo "Verificar o site gerado" diz o que faltou, e o site anterior continua no ar enquanto isso. Só como último recurso, crie a variável `VERIFY_BUILD` com o valor `off` para publicar sem a verificação.
+A mudança entra no ar em até uns 20 minutos (a próxima rodada do robô pede a recriação). Saúde do robô → Site mostra se há mudanças esperando. Se passar muito disso, abra Actions → **Publicar site**: se estiver vermelho, o passo "Verificar o site gerado" diz o que faltou, e o site anterior continua no ar enquanto isso. Não existe chave para desligar a verificação (`VERIFY_BUILD` foi removida): corrija a causa e rode de novo. A verificação confere HTML pré-renderizado (não casca SPA), canonical único, um H1 dentro de `<main>` por página, cabeçalhos de tabela com `scope`, links internos e âncoras, sitemap, feeds com os artigos publicados e links de saída dentro do corpo de cada artigo; o workflow também não aceita mais o antigo fallback `_shell.html`.
 
 ### Erros do Gemini
 - **429 / limite de uso:** a cota é da chave daquele nicho. O robô tenta aquele nicho de novo em 1 hora e segue para os outros, que têm chaves próprias. Se a cota do dia acabou, só volta quando ela renovar.
@@ -83,13 +83,17 @@ where user_id = (select id from auth.users where email = 'SEU_EMAIL');
 ### Um artigo saiu ruim
 Admin → Posts: edite, volte para rascunho ou exclua. Em assuntos delicados, marque o nicho como "Tema sensível": todo artigo vai para revisão e ganha um aviso no fim.
 
+- Ao abrir um artigo que tem revisão editorial datada por `updated_at` (`src/lib/edicao.ts`), o editor já carrega o texto revisado. Salvar, aprovar ou despublicar grava o conteúdo revisado e substitui as tags antigas pelas tags da revisão na mesma operação; depois disso o `updated_at` muda, a camada deixa de se aplicar e a edição do painel prevalece. Se a troca de tags falhar, o post é salvo, mas o painel avisa para corrigir as tags no Supabase antes de republicar.
+- Os três artigos novos de 15/12 usam a revisão por impressão digital exata de `updated_at` (`revisoesNovas`): qualquer edição posterior do painel tem precedência. Os textos revisados completos ficam em `src/lib/revisao-conteudo.ts` e são validados pelos testes de evidências antes do build.
+- Excluir um post com revisão datada também usa comparação por `updated_at`; se outra edição tiver acontecido no meio, a exclusão não é confirmada e o painel pede para recarregar.
+
 ### Perdi dados ou apaguei algo sem querer
 1. Supabase → Storage → `backups`: veja os nomes dos arquivos (um por semana, os 8 mais recentes).
 2. GitHub → Actions → **Restaurar backup** → Run workflow. Informe o nome do arquivo e deixe "confirmar" vazio: é só uma conferência, nada muda.
 3. Se estiver tudo certo, rode de novo digitando **RESTAURAR** em "confirmar". A restauração recria o que sumiu e corrige o que mudou; não apaga o que existir a mais.
 
 ### Mudar o endereço do site
-Sem domínio próprio, o endereço depende do nome do repositório (variável `SITE_BASE`). Com domínio próprio, use a variável `CUSTOM_DOMAIN` e apague `SITE_BASE`. Depois ajuste "Endereço do site" em Configurações gerais.
+O deploy publica na raiz do domínio próprio (`pautablog.com.br`, gravado em `CNAME` pelo workflow) e fixa `SITE_BASE=/` para o build. A variável `SITE_BASE` ficou obsoleta no repositório e é mantida apenas para builds locais de teste; não configure outra subpasta no GitHub Actions. O `robots.txt` e o `sitemap.xml` são gerados com os caminhos da raiz, e "Endereço do site" em Configurações gerais deve ser `https://pautablog.com.br`.
 
 ### Desfazer uma mudança no banco
 Cada arquivo de `supabase/patches/` termina com um bloco "DESFAZER". Rode só o bloco do patch que quer reverter.
@@ -101,7 +105,7 @@ Cada arquivo de `supabase/patches/` termina com um bloco "DESFAZER". Rode só o 
 - **GitHub Actions e Pages:** gratuitos para repositórios públicos.
 - **Supabase:** confira os limites do seu plano. Projetos gratuitos podem ser pausados por inatividade; o robô, rodando, mantém o projeto ativo.
 - Cada nicho publica no máximo 1 artigo por dia (o intervalo mínimo é 1 dia).
-- O site em subpasta do `github.io` tem limites de SEO (por exemplo, o `robots.txt` do site é ignorado). Envie o `sitemap.xml` ao Google Search Console.
+- O site é publicado em domínio próprio na raiz; o `robots.txt` da raiz aponta o sitemap e permite a indexação das páginas públicas. Ainda assim, envie o `sitemap.xml` ao Google Search Console e acompanhe a indexação por URL, sem tratar o envio como garantia de indexação.
 
 ## Para quem altera o código
 
@@ -113,10 +117,12 @@ Rode antes de enviar mudanças em `scripts/` ou em `src/lib/pipeline-core.ts`. A
 
 ## Fontes de referência (reescrever artigos de outros blogs)
 - No nicho, ligue **"Usar fontes de referência"** e cole as fontes, uma por linha (feed RSS ou endereço do blog/página). Desligando, o nicho volta ao modo normal (ideias em 6 etapas).
-- A cada rodada o robô lê até 3 páginas novas, o Gemini escolhe as do mesmo assunto e escreve um artigo novo mantendo números, preços, datas e nomes. Cada página é usada uma única vez. Os links internos das páginas lidas entram na fila (temas relacionados do próprio blog).
+- A cada rodada o robô lê até 3 páginas novas, o Gemini escolhe as do mesmo assunto e escreve um artigo novo, sem copiar trechos. Cada página é usada uma única vez. Os links internos das páginas lidas entram na fila (temas relacionados do próprio blog). Taxas, estatísticas, direitos e prazos não são copiados de blogs de referência: só entram com evidência oficial; preço ou dado de blog não comprova vigência.
 - As fontes podem estar em português, inglês ou outro idioma: o robô lê no original e escreve o artigo no idioma configurado em **Configurações gerais → Idioma**, traduzindo o texto e mantendo no original apenas nomes próprios, títulos de obras e termos consagrados.
-- Vai para revisão quando o nicho está com **"Revisar antes de publicar"** ligado ou quando o assunto é marcado como sensível.
-- Com a revisão desligada, trechos de 6 palavras iguais ao original e números que não aparecem nas fontes **não seguram o artigo**: ficam registrados como aviso no log de publicação (`Publicado: … | avisos: …`). Só um texto claramente incompleto (menos de 40% do mínimo de palavras) espera revisão, porque aí a geração falhou.
+- Vai para revisão quando o nicho está com **"Revisar antes de publicar"** ligado, quando o assunto é marcado como sensível, ou quando alguma checagem abaixo encontra problema.
+- Trechos de 6 palavras iguais ao original, texto abaixo de 80% do mínimo, título com dois assuntos, caracteres de outro idioma, seleção inválida de fontes, números que não aparecem nas fontes (inclusive valores pequenos) e qualquer pendência da auditoria factual **seguram o artigo para revisão**, mesmo com a revisão automática desligada; o motivo fica no log (`Aguardando revisão: …`). Só um texto claramente incompleto (menos de 40% do mínimo de palavras) também espera revisão, porque aí a geração falhou. A reescrita é tentada até 3 vezes e fica a versão com menos sobreposição.
+- A auditoria factual usa apenas o catálogo de fontes oficiais (BCB, INSS, Receita Federal, Câmara etc.), valida disponibilidade e integridade (hash de PDF e trecho/vigência de HTML), confere valores em centavos quando aplicável e rejeita prova sem correspondência literal, URL fora do catálogo, número ausente, unidade/período divergente, afirmação financeira sem trecho oficial ou resposta incompleta/duplicada. Fonte indisponível vira motivo de revisão, não prova de que o fato não existe. **Essa cobertura não é garantia absoluta:** temas fora do catálogo e afirmações sem marcador determinístico ainda dependem do parecer e da revisão humana quando o nicho pede revisão; não prometa revisão humana que não aconteceu.
+- O monitor de fontes (`scripts/monitor-fontes.ts`) acompanha o catálogo dinamicamente: falha se alguma fonte aplicável estiver indisponível ou se nenhuma carregar; não exige um número fixo de documentos.
 - Sites que bloqueiam robôs, exigem assinatura ou montam a página só com JavaScript são pulados.
 - Sem página nova, o robô confere de novo em 3 h (não conta como falha).
 - Riscos: reescrever não elimina direitos autorais, e o Google pode rebaixar sites de conteúdo reescrito em massa. Mantenha "Revisar antes de publicar" e "Citar as fontes" ligados.
@@ -142,16 +148,16 @@ Rode antes de enviar mudanças em `scripts/` ou em `src/lib/pipeline-core.ts`. A
 - O sitemap traz a data do artigo mais recente na página inicial e em cada nicho.
 
 **Manual (só você pode fazer):**
-- Enviar `https://SEU-USUARIO.github.io/Blog/sitemap.xml` no Google Search Console (Sitemaps). Como o site fica em subpasta, o Google não acha o sitemap sozinho pelo robots.txt.
-- Pedir indexação de artigos importantes em "Inspeção de URL" no Search Console.
+- Enviar `https://pautablog.com.br/sitemap.xml` no Google Search Console (Sitemaps). O `robots.txt` da raiz também aponta o sitemap, mas o envio no Search Console continua necessário para acompanhar cobertura e erros.
+- Pedir indexação de artigos importantes em "Inspeção de URL" no Search Console e registrar a linha de base; indexação e cliques não são garantidos pelo envio.
 
 ## Links internos (Fase 3)
 
 - No fim de cada artigo, o site sugere até três artigos por tags em comum, nicho e data; não repete os artigos que já aparecem na lateral.
 - A navegação **Artigo anterior / Próximo artigo** segue a data de publicação e fica dentro do mesmo nicho.
 - A página de cada nicho reúne sua descrição e as tags mais usadas, com a quantidade de artigos em cada tag.
-- Links internos escritos no Markdown recebem a subpasta `/Blog/` e não levam `nofollow`; links externos continuam com `noopener noreferrer nofollow`.
-- Antes de publicar, o verificador avisa se algum artigo gerado não tem link interno de saída. Esse aviso não bloqueia a publicação; os erros de páginas ausentes ou caminhos sem `/Blog/` continuam bloqueando.
+- Links internos escritos no Markdown recebem a base do site (`withBase()`) e não levam `nofollow`; links externos continuam com `noopener noreferrer nofollow`. O robô remove links para `/post/` ou `/nicho/` inexistentes antes de salvar.
+- Antes de publicar, o verificador **bloqueia** se algum artigo publicado não tiver link interno de saída dentro de `<main>` no corpo do HTML, se houver link interno ou âncora quebrada, canonical ausente/duplicado/divergente, H1 faltando ou repetido, noindex no sitemap ou feed com contagem, link ou artigo divergente. Não há mais aviso de link interno que apenas deixa passar.
 
 ## Estrutura dos artigos (retenção e curiosidade)
 
@@ -168,7 +174,7 @@ A estrutura padrão fica em **Configurações gerais → Estrutura padrão de to
 
 Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cada 200-300 palavras e números apenas quando estiverem nas fontes. A conta fecha em **6 a 8 seções `h2`** no total; o modelo antigo somava 9 e misturava títulos vagos com os novos.
 
-**Dados na head.** A faixa de abertura do artigo (a capa ao fundo, com título e resumo) mostra três dados do tema — número curto, explicação e fonte, como "19,1% / dos lares têm só uma pessoa / IBGE, Censo 2022". Eles ficam na coluna `hero_facts` do post e substituem o antigo trio palavras/minutos/ano; o tempo de leitura passou para a linha do autor. O robô pede os três dados ao Gemini e só aceita o que o artigo sustenta: o número precisa aparecer no texto e a fonte só é exibida se o órgão também for citado nele (`normalizeFacts`, em `src/lib/pipeline-core.ts`). Sem dado confiável, a faixa volta ao trio antigo. O bloco "O essencial em 30 segundos" saiu da estrutura.
+**Dados na head.** O robô não publica mais destaques numéricos automáticos: `hero_facts` é gravado vazio, o painel limpa destaques antigos ao salvar e a faixa de abertura usa o trio simples de leitura. Se o modelo devolver `facts`, eles são descartados e viram motivo de revisão; `normalizeFacts` permanece só como validação auxiliar nos testes. O bloco "O essencial em 30 segundos" saiu da estrutura.
 
 **Checagens automáticas de estrutura (viram aviso no log, não bloqueiam quando a revisão está desligada):**
 - no mínimo **4 seções `h2`**, com subtítulo em forma de pergunta ou afirmação que alguém pesquisaria ("Em qual episódio…", "Quem é mais forte…"); títulos genéricos como "Introdução", "Conclusão" e "Saiba mais" são proibidos e a estrutura pede de 6 a 8;
@@ -179,6 +185,7 @@ Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cad
 ## Imagens das fontes (modo Fontes de referência)
 
 - A opção **Imagem de capa** do nicho manda em tudo: **Seguir Configurações gerais** usa a imagem da página original (comportamento clássico do modo fontes); **Banco de fotos gratuito** usa Pexels/Unsplash e troca, uma única vez, a capa antiga vinda da fonte (crédito `Imagem: ...`); **Gerada por IA** deixa a capa para o Gemini; **Nenhuma** usa a capa de cores. Com banco ou IA, o miolo do artigo também não puxa imagens do outro blog. A decisão fica em `scripts/image-policy.ts`.
+- Fontes oficiais (`.gov.br`, `.leg.br`, `.jus.br`, `.mp.br`, `.mil.br` etc.) podem ser citadas como prova, mas **nunca viram capa nem imagem do corpo**: `editorialSourceUrls` filtra todas as URLs oficiais antes de escolher imagem em `scripts/source-covers.ts` e `scripts/inline-images.ts`, inclusive quando `source_urls` mistura blogs de referência e referências oficiais.
 - Só páginas de artigo entram na fila: listas de categoria, tag, autor e busca servem apenas para descobrir links (antes, o menu de uma categoria podia ser "reescrito" como se fosse artigo).
 - Ao ler a página, o robô escolhe a imagem pela nota de cada `img` + `og:image`: ganha a que tem o nome do assunto no arquivo ou no `alt`, e vale mais ainda quando o nome aparece nas 3 primeiras palavras do título (quem o artigo cita, ex.: "Sasuke…"). Miniatura de YouTube (maxresdefault) e logotipo perdem pontos. Com isso a capa mostra o personagem, não um conceito ou um cosplay.
 - No modo automático, a capa vem sempre da **fonte principal** (`source_urls[0]`), nunca de uma fonte secundária: é o texto que definiu o título e o personagem.
@@ -187,10 +194,10 @@ Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cad
 - Quando a fonte só tem imagem pequena (menos de 1280 px), a capa é ampliada com Lanczos e uma nitidez leve: o topo do artigo é largo e a miniatura esticada ficava borrada.
 - Capas antigas de fonte feitas em resolução baixa são refeitas uma vez, automaticamente, e o passo fica registrado como "capa em alta definição".
 - No modo automático, sem imagem na fonte o artigo segue para o banco gratuito (Pexels/Unsplash) ou para a IA, conforme a configuração do nicho.
-- Até 5 capas por rodada; depois de uma falha, o mesmo artigo não é tentado de novo por 24 h (aba Saúde do robô).
+- Até 8 capas de fonte por rodada (`maxPerRun: 8` em `scripts/generate.ts`); depois de uma falha, o mesmo artigo não é tentado de novo por 24 h (aba Saúde do robô).
 - O `robots.txt` é lido com curinga de verdade: `Disallow: /category/*/page/` bloqueia só a paginação, não a categoria usada como fonte.
 - Os links de cada fonte saem do corpo da página (não do menu), só da mesma área editorial da fonte (`/anime/...` não puxa `/games/`) e só do tema quando ele rende links suficientes; contato, sobre e páginas parecidas ficam de fora.
-- A reescrita é tentada até 3 vezes e fica a versão com menor sobreposição ao original; nomes próprios e fatos com nome não contam como cópia. Acima de 6% de sobreposição (ou texto abaixo de 80% do mínimo), fica o aviso no log — e a revisão só acontece se o nicho pedir.
+- A reescrita é tentada até 3 vezes e fica a versão com menor sobreposição ao original; nomes próprios e fatos com nome não contam como cópia. Se após as tentativas a sobreposição continuar acima de 6% (ou o texto ficar abaixo de 80% do mínimo), o artigo vai para revisão com o motivo no log, mesmo com a revisão automática desligada.
 
 ## Um assunto por artigo
 

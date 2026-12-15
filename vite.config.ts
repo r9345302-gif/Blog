@@ -5,25 +5,84 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { slugsRevisados, temasDaEdicao } from "./src/lib/edicao";
+import { revisarConteudo } from "./src/lib/revisao-conteudo";
 
 // STATIC_EXPORT=1 (used by the GitHub Pages workflow) prerenders every reachable page to HTML.
-const isStatic = !!process.env['STATIC_EXPORT'];
+const isStatic = !!process.env["STATIC_EXPORT"];
 
 // SITE_BASE (ex.: "/Blog/") é necessário quando o repositório NÃO é
 // "usuario.github.io" nem usa domínio próprio — o Pages publica em subpasta.
-const siteBase = process.env['SITE_BASE'] || "/";
+const siteBase = process.env["SITE_BASE"] || "/";
+// Gera as páginas das tags efetivamente usadas pelos artigos publicados, já com a
+// curadoria da edição (tags finas ficam acessíveis, mas com noindex na própria rota).
+const url = process.env["VITE_SUPABASE_URL"];
+const key = process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+const tagPages: string[] = [];
+if (isStatic && url && key) {
+  const response = await fetch(
+    `${url}/rest/v1/posts?select=slug,updated_at,post_tags(tags(slug))&status=eq.published`,
+    { headers: { apikey: key } },
+  );
+  if (!response.ok) throw new Error(`Falha ao listar tags públicas: ${response.status}`);
+  const rows = (await response.json()) as {
+    slug: string;
+    updated_at: string | null;
+    post_tags: { tags: { slug: string } | null }[];
+  }[];
+  for (const slug of new Set(
+    rows.flatMap((row) =>
+      temasDaEdicao(
+        row.slug,
+        row.updated_at,
+        (row.post_tags ?? []).flatMap((pt) => (pt.tags?.slug ? [pt.tags.slug] : [])),
+      ),
+    ),
+  )) {
+    if (slug && /^[a-z0-9-]+$/.test(slug)) tagPages.push(`/tag/${slug}/`);
+  }
+}
 
 export default defineConfig({
-  vite: isStatic && siteBase !== "/" ? { base: siteBase } : {},
+  vite: {
+    ...(isStatic && siteBase !== "/" ? { base: siteBase } : {}),
+    // A capa precisa apenas da contagem. O texto integral fica no chunk do artigo.
+    define: {
+      __PALAVRAS_EDICAO__: JSON.stringify(
+        Object.fromEntries(
+          slugsRevisados().map((slug) => [
+            slug,
+            revisarConteudo(slug, "").split(/\s+/).filter(Boolean).length,
+          ]),
+        ),
+      ),
+    },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
     ...(isStatic
       ? {
-          spa: { enabled: true },
-          prerender: { enabled: true, crawlLinks: true, failOnError: false },
-          pages: [{ path: "/" }, { path: "/arquivo" }, { path: "/sobre" }, { path: "/privacidade" }],
+          // A casca SPA substituía o index.html da home por um <main> vazio.
+          prerender: {
+            enabled: true,
+            crawlLinks: true,
+            failOnError: true,
+            filter: ({ path }: { path: string }) =>
+              !/[?#]|\.(?:xml|txt|png|webp|pdf)\/?$/i.test(path),
+          },
+          pages: [
+            "/",
+            "/arquivo/",
+            "/assuntos/",
+            "/sobre/",
+            "/privacidade/",
+            "/busca/",
+            "/admin/",
+            "/ferramentas/",
+            ...tagPages,
+          ].map((path) => ({ path })),
         }
       : {}),
   },

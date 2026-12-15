@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { postsQuery, tagQuery, tagTotalQuery } from "@/lib/api";
 import { SectionTitle } from "@/components/blog/PostCards";
@@ -40,13 +40,24 @@ function TagPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
       <p className="text-xs font-bold uppercase tracking-widest text-primary">Tema</p>
-      <h1 className="mt-2 text-[clamp(1.65rem,3.3vw,2.35rem)] font-black tracking-tight">{tag?.name}</h1>
+      <h1 className="mt-2 text-[clamp(1.65rem,3.3vw,2.35rem)] font-black tracking-tight">
+        {tag?.name}
+      </h1>
       <p className="mt-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
         {total} {total === 1 ? "artigo" : "artigos"} com este tema
       </p>
       <div className="mt-10">
         <SectionTitle>Artigos</SectionTitle>
-        <LoadMoreList key={slug} initial={posts} pageSize={12} filter={{ tagSlug: slug }} />
+        {total ? (
+          <LoadMoreList key={slug} initial={posts} pageSize={12} filter={{ tagSlug: slug }} />
+        ) : (
+          <p>
+            Este tema ainda não tem um guia específico.{" "}
+            <Link className="font-bold underline" to="/assuntos">
+              Explorar os oito assuntos
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );

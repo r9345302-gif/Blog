@@ -36,51 +36,51 @@ export function PostHero({ post }: { post: Post }) {
       </nav>
       <section
         aria-labelledby="post-hero"
-        className="relative isolate min-h-[400px] w-full overflow-hidden rounded-[18px] bg-ink text-ink-foreground"
+        className="relative isolate w-full overflow-hidden rounded-[18px] bg-ink text-ink-foreground"
       >
-      {post.cover_url && (
-        <img
-          src={post.cover_url}
-          srcSet={
-            post.cover_thumb_url
-              ? `${post.cover_thumb_url} 960w, ${post.cover_url} 1600w`
-              : undefined
-          }
-          sizes="100vw"
-          alt={post.cover_alt?.trim() || ""}
-          loading="eager"
-          fetchPriority="high"
-          decoding="async"
-          className="absolute inset-0 -z-10 h-full w-full object-cover"
-        />
-      )}
-      {/* Overlay reforçado: garante AA do título/resumo mesmo em foto clara (geladeira, parede branca). */}
-      <div className="absolute inset-0 -z-10 bg-ink/45" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/80 to-ink/25" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/90 via-ink/25 to-ink/10" />
+        {post.cover_url && (
+          <img
+            src={post.cover_url}
+            srcSet={
+              post.cover_thumb_url
+                ? `${post.cover_thumb_url} 960w, ${post.cover_url} 1600w`
+                : undefined
+            }
+            sizes="100vw"
+            alt={post.cover_alt?.trim() || ""}
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+            className="absolute inset-0 -z-10 h-full w-full object-cover"
+          />
+        )}
+        {/* Overlay reforçado: garante AA do título/resumo mesmo em foto clara (geladeira, parede branca). */}
+        <div className="absolute inset-0 -z-10 bg-ink/45" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/80 to-ink/25" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/90 via-ink/25 to-ink/10" />
 
-      <div className="flex min-h-[400px] max-w-[820px] flex-col justify-end p-[34px]">
-        {post.niche && (
-          <Link
-            to="/nicho/$slug"
-            params={{ slug: post.niche.slug }}
-            className="w-fit rounded-full bg-primary px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.08em] text-white hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+        <div className="flex min-h-64 max-w-[820px] flex-col justify-end p-5 [overflow-wrap:anywhere] md:min-h-[340px] md:p-9">
+          {post.niche && (
+            <Link
+              to="/nicho/$slug"
+              params={{ slug: post.niche.slug }}
+              className="w-fit rounded-full bg-primary px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide text-primary-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {post.niche.name}
+            </Link>
+          )}
+          <h1
+            id="post-hero"
+            className={`${post.niche ? "mt-3" : ""} max-w-4xl text-[clamp(1.5rem,3vw,2.25rem)] font-black leading-[1.08] tracking-tight`}
           >
-            {post.niche.name}
-          </Link>
-        )}
-        <h1
-          id="post-hero"
-          className={`${post.niche ? "mt-3" : ""} max-w-4xl text-[clamp(1.5rem,3vw,2.25rem)] font-black leading-[1.08] tracking-tight`}
-        >
-          {post.title}
-        </h1>
-        {post.excerpt && (
-          <p className="mt-3 max-w-2xl line-clamp-3 font-serif text-[clamp(1.02rem,1.7vw,1.22rem)] leading-[1.5] text-ink-foreground/90 md:line-clamp-none">
-            {post.excerpt}
-          </p>
-        )}
-      </div>
+            {post.title}
+          </h1>
+          {post.excerpt && (
+            <p className="mt-3 max-w-2xl font-serif text-[clamp(1.02rem,1.7vw,1.22rem)] leading-[1.5] text-ink-foreground">
+              {post.excerpt}
+            </p>
+          )}
+        </div>
       </section>
     </div>
   );

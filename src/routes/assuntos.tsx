@@ -86,13 +86,6 @@ function AssuntosPage() {
                   >
                     {a.emBreve ? "Conhecer o assunto →" : "Ler os artigos →"}
                   </Link>
-                  <Link
-                    to="/assuntos"
-                    hash="receber"
-                    className="text-muted-foreground hover:text-primary"
-                  >
-                    Receber novidades
-                  </Link>
                 </div>
               </li>
             ))}
@@ -106,10 +99,14 @@ function AssuntosPage() {
         className="mt-16 scroll-mt-24 border-t border-border pt-10"
       >
         <h2 id="receber-titulo" className="text-2xl font-black tracking-tight">
-          {blogConfig.email.microcopy.home}
+          {blogConfig.email.enviando
+            ? blogConfig.email.microcopy.home
+            : "Novos artigos, sem cadastro"}
         </h2>
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-          Um e-mail quando sair artigo novo. Sem spam e com cancelamento em um clique.
+          {blogConfig.email.enviando
+            ? "Um e-mail quando sair artigo novo."
+            : "Adicione o endereço do feed ao seu aplicativo de leitura."}
         </p>
         <div className="mt-5 max-w-xl">
           <EmailSignup variante="faixa" />

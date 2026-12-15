@@ -137,19 +137,39 @@ export function CorpoDoArtigo({
         </h2>
       );
     },
+    th: ({ children, style }) => (
+      <th scope="col" style={style}>
+        {children}
+      </th>
+    ),
     table: ({ children }) => (
-      <div
-        role="region"
-        aria-label="Tabela com rolagem horizontal"
-        tabIndex={0}
-        className="my-6 overflow-x-auto border border-border shadow-[inset_-12px_0_12px_-12px_rgba(0,0,0,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <table className="w-full min-w-[520px] border-collapse text-sm">{children}</table>
-      </div>
+      <>
+        <p className="mt-5 font-sans text-sm text-muted-foreground sm:hidden">
+          Deslize a tabela para ver todas as colunas →
+        </p>
+        <div
+          role="region"
+          aria-label="Tabela com rolagem horizontal"
+          tabIndex={0}
+          className="my-6 overflow-x-auto border border-border shadow-[inset_-12px_0_12px_-12px_rgba(0,0,0,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <table className="w-full min-w-[520px] border-collapse text-sm">{children}</table>
+        </div>
+      </>
     ),
     a: ({ href, children }) =>
       href && href.startsWith("/") && !href.startsWith("//") ? (
-        <a href={withBase(href)}>{children}</a>
+        <a
+          data-article-link="true"
+          href={withBase(
+            href.replace(
+              /^(\/(?:post|tag|nicho|autor)\/[^/?#]+|\/(?:sobre|arquivo|assuntos|ferramentas|privacidade))(?=[?#]|$)/,
+              "$1/",
+            ),
+          )}
+        >
+          {children}
+        </a>
       ) : (
         <a href={href} target="_blank" rel="noopener noreferrer nofollow">
           {children}

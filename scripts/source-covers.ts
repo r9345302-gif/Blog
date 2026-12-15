@@ -19,8 +19,9 @@
  * "stock" (Pexels/Unsplash), "ai" ou "none", a capa é deixada para o passo escolhido — antes a
  * fonte preenchia a capa primeiro e o banco de fotos nunca conseguia atuar.
  */
-import { usesSourceCover } from "./image-policy.ts";
+import { editorialSourceUrls, usesSourceCover } from "./image-policy.ts";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- recorte do cliente Supabase sem tipos genéricos; só o robô usa este arquivo
 type DB = any;
 
 const BUCKET = "post-images";
@@ -50,14 +51,21 @@ interface Img {
  *   fica limpo e pesa ~8 KB.
  * Sem o "sharp", envia o original.
  */
-async function optimize(src: Buffer, mime: string): Promise<{ full: Img; thumb: Img | null; mini: Img | null }> {
+async function optimize(
+  src: Buffer,
+  mime: string,
+): Promise<{ full: Img; thumb: Img | null; mini: Img | null }> {
   try {
     const sharp = (await import("sharp")).default;
     const meta = await sharp(src).metadata();
     const width = meta.width ?? 0;
     const full = await sharp(src)
       .rotate()
-      .resize({ width: Math.min(width || MAX_COVER_WIDTH, MAX_COVER_WIDTH), withoutEnlargement: true, kernel: "lanczos3" })
+      .resize({
+        width: Math.min(width || MAX_COVER_WIDTH, MAX_COVER_WIDTH),
+        withoutEnlargement: true,
+        kernel: "lanczos3",
+      })
       .jpeg({ quality: 92, chromaSubsampling: "4:4:4", progressive: true, mozjpeg: true })
       .toBuffer();
     const thumb = await sharp(src)
@@ -77,7 +85,9 @@ async function optimize(src: Buffer, mime: string): Promise<{ full: Img; thumb: 
       mini: { data: mini, type: "image/webp", ext: "webp" },
     };
   } catch (e) {
-    console.warn(`  (sharp indisponível; enviando a imagem original: ${e instanceof Error ? e.message : e})`);
+    console.warn(
+      `  (sharp indisponível; enviando a imagem original: ${e instanceof Error ? e.message : e})`,
+    );
     const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
     return { full: { data: src, type: mime, ext }, thumb: null, mini: null };
   }
@@ -89,7 +99,9 @@ export function miniCoverPath(path: string): string {
 }
 
 async function upload(db: DB, path: string, img: Img): Promise<string> {
-  const { error } = await db.storage.from(BUCKET).upload(path, img.data, { contentType: img.type, upsert: true, cacheControl: "31536000" });
+  const { error } = await db.storage
+    .from(BUCKET)
+    .upload(path, img.data, { contentType: img.type, upsert: true, cacheControl: "31536000" });
   if (error) throw new Error(`Falha ao enviar a imagem para o Storage: ${error.message}`);
   return db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl as string;
 }
@@ -97,7 +109,11 @@ async function upload(db: DB, path: string, img: Img): Promise<string> {
 /** Baixa a imagem da fonte. Devolve null quando o endereço não serve (html, arquivo grande, erro). */
 async function download(url: string): Promise<{ data: Buffer; mime: string } | null> {
   try {
-    const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "image/*" }, redirect: "follow", signal: AbortSignal.timeout(30_000) });
+    const res = await fetch(url, {
+      headers: { "User-Agent": UA, Accept: "image/*" },
+      redirect: "follow",
+      signal: AbortSignal.timeout(30_000),
+    });
     if (!res.ok) return null;
     const mime = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
     if (mime && !mime.startsWith("image/")) return null;
@@ -132,7 +148,9 @@ async function pixelWidth(data: Buffer): Promise<number> {
 }
 
 /** Baixa a imagem e, se houver versão original maior, troca por ela: a capa sai na melhor resolução possível. */
-async function bestDownload(url: string): Promise<{ url: string; data: Buffer; mime: string; width: number } | null> {
+async function bestDownload(
+  url: string,
+): Promise<{ url: string; data: Buffer; mime: string; width: number } | null> {
   const first = await download(url);
   if (!first) return null;
   let best = { url, ...first, width: await pixelWidth(first.data) };
@@ -155,7 +173,8 @@ export interface SourceCoverOptions {
 
 /** Coloca a imagem da fonte nos artigos reescritos. Devolve quantos foram atendidos. */
 export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
-  const select = "id,niche_id,title,slug,source_urls,cover_url,cover_thumb_url,niche:niches(image_source)";
+  const select =
+    "id,niche_id,title,slug,source_urls,cover_url,cover_thumb_url,niche:niches(image_source)";
   const { data: todos } = await o.db
     .from("posts")
     .select(select)
@@ -167,14 +186,15 @@ export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
   // Storage: subir COVER_TAG refaz todas as capas uma única vez (as atuais, inclusive), sem
   // depender de um marcador em pipeline_runs que ficaria dessincronizado.
   const fila = (todos ?? []).filter(
-    (p: { cover_url?: string; cover_thumb_url?: string }) => !p.cover_url || !String(p.cover_thumb_url ?? "").includes(`-${COVER_TAG}-thumb`),
+    (p: { cover_url?: string; cover_thumb_url?: string }) =>
+      !p.cover_url || !String(p.cover_thumb_url ?? "").includes(`-${COVER_TAG}-thumb`),
   );
 
   const since24h = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
   let done = 0;
   for (const p of fila) {
     if (done >= o.maxPerRun || !o.hasTime()) break;
-    const urls: string[] = (Array.isArray(p.source_urls) ? p.source_urls : []).filter((u: unknown) => typeof u === "string" && /^https?:\/\//i.test(u));
+    const urls = editorialSourceUrls(p.source_urls);
     if (!urls.length) continue;
     const n = Array.isArray(p.niche) ? p.niche[0] : p.niche;
     if (!usesSourceCover(n?.image_source)) continue;
@@ -192,42 +212,75 @@ export async function addSourceCovers(o: SourceCoverOptions): Promise<number> {
     // A capa vem da FONTE PRINCIPAL: source_urls[0] é o texto que define o título e o personagem.
     // Antes a escolha era aleatória entre as fontes do post, e a capa podia mostrar outro personagem.
     let imageUrl: string | null = null;
-    const byUrl = await o.db.from("source_items").select("url,image_url").in("url", urls).not("image_url", "is", null).limit(10);
+    const byUrl = await o.db
+      .from("source_items")
+      .select("url,image_url")
+      .in("url", urls)
+      .not("image_url", "is", null)
+      .limit(10);
     if (!byUrl.error && Array.isArray(byUrl.data)) {
       const rows = byUrl.data as { url: string; image_url: string }[];
-      imageUrl = rows.find((r) => r.url === urls[0])?.image_url ?? rows[0]?.image_url ?? null;
+      imageUrl = rows.find((r) => r.url === urls[0])?.image_url ?? null;
     }
     if (!imageUrl) {
-      const byPost = await o.db.from("source_items").select("url,image_url").eq("post_id", p.id).not("image_url", "is", null).limit(10);
+      const byPost = await o.db
+        .from("source_items")
+        .select("url,image_url")
+        .eq("post_id", p.id)
+        .not("image_url", "is", null)
+        .limit(10);
       if (!byPost.error && Array.isArray(byPost.data)) {
         const rows = byPost.data as { url: string; image_url: string }[];
-        imageUrl = rows.find((r) => r.url === urls[0])?.image_url ?? rows[0]?.image_url ?? null;
+        imageUrl = rows.find((r) => r.url === urls[0])?.image_url ?? null;
       }
     }
     if (!imageUrl) continue;
 
     try {
       const img = await bestDownload(imageUrl);
-      if (!img) throw new Error(`imagem da fonte não pôde ser baixada (${new URL(imageUrl).hostname})`);
+      if (!img)
+        throw new Error(`imagem da fonte não pôde ser baixada (${new URL(imageUrl).hostname})`);
       const { full, thumb, mini } = await optimize(img.data, img.mime);
       // O caminho carrega a versão (hd2) e muda quando a qualidade muda: o mesmo endereço continua
       // cacheado por um ano no navegador/CDN, e o leitor veria a imagem antiga, comprimida.
       const coverUrl = await upload(o.db, `sources/${p.slug}-${COVER_TAG}.${full.ext}`, full);
-      const thumbUrl = thumb ? await upload(o.db, `sources/${p.slug}-${COVER_TAG}-thumb.${thumb.ext}`, thumb) : "";
-      if (thumb && mini) await upload(o.db, miniCoverPath(`sources/${p.slug}-${COVER_TAG}-thumb.webp`), mini);
+      const thumbUrl = thumb
+        ? await upload(o.db, `sources/${p.slug}-${COVER_TAG}-thumb.${thumb.ext}`, thumb)
+        : "";
+      if (thumb && mini)
+        await upload(o.db, miniCoverPath(`sources/${p.slug}-${COVER_TAG}-thumb.webp`), mini);
       const host = new URL(imageUrl).hostname.replace(/^www\./, "");
       await o.db
         .from("posts")
-        .update({ cover_url: coverUrl, cover_thumb_url: thumbUrl, cover_alt: String(p.title).slice(0, 200), cover_credit: `Imagem: ${host}`.slice(0, 200) })
+        .update({
+          cover_url: coverUrl,
+          cover_thumb_url: thumbUrl,
+          cover_alt: String(p.title).slice(0, 200),
+          cover_credit: `Imagem: ${host}`.slice(0, 200),
+        })
         .eq("id", p.id);
-      const label = trocando ? `capa refeita em ${img.width || "?"} px (${host})` : `capa da fonte ${host}`;
-      await o.db.from("pipeline_runs").insert({ niche_id: p.niche_id, step: "photo", status: "ok", message: `post ${p.id}: ${label}`, source: "robot" });
+      const label = trocando
+        ? `capa refeita em ${img.width || "?"} px (${host})`
+        : `capa da fonte ${host}`;
+      await o.db.from("pipeline_runs").insert({
+        niche_id: p.niche_id,
+        step: "photo",
+        status: "ok",
+        message: `post ${p.id}: ${label}`,
+        source: "robot",
+      });
       console.log(`  🖼️ ${label}: ${p.title}`);
       done++;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.warn(`  sem capa da fonte para "${p.title}": ${msg}`);
-      await o.db.from("pipeline_runs").insert({ niche_id: p.niche_id, step: "photo", status: "error", message: `post ${p.id}: ${msg}`.slice(0, 2000), source: "robot" });
+      await o.db.from("pipeline_runs").insert({
+        niche_id: p.niche_id,
+        step: "photo",
+        status: "error",
+        message: `post ${p.id}: ${msg}`.slice(0, 2000),
+        source: "robot",
+      });
     }
   }
   return done;

@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Mail, Menu, Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Calculator, Rss, Menu, Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { nicheCountsQuery, nichesQuery, settingsQuery } from "@/lib/api";
 import {
   DropdownMenu,
@@ -168,20 +168,17 @@ export function SiteHeader() {
 
   const grupos = gruposDeAssuntos(niches, totais);
   const emAssunto = (g: { assuntos: { slug: string }[] }) =>
-    g.assuntos.some((a) => pathname === `/nicho/${a.slug}`);
+    g.assuntos.some((a) => pathname.replace(/\/$/, "") === `/nicho/${a.slug}`);
 
-  const dataHoje = useMemo(() => {
-    try {
-      const s = new Date().toLocaleDateString("pt-BR", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      });
-      return s.charAt(0).toUpperCase() + s.slice(1);
-    } catch {
-      return "";
-    }
+  const [dataHoje, setDataHoje] = useState("Finanças pessoais");
+  const buscaRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    setDataHoje(
+      new Date().toLocaleDateString("pt-BR", {
+        dateStyle: "full",
+        timeZone: "America/Sao_Paulo",
+      }),
+    );
   }, []);
 
   // Fecha o menu ao trocar de página.
@@ -238,24 +235,28 @@ export function SiteHeader() {
           </span>
           <nav aria-label="Links rápidos" className="hidden items-center gap-4 md:flex">
             <Link to="/arquivo" className="font-semibold hover:text-primary">
-              Arquivo
+              Artigos
             </Link>
             <Link to="/sobre" className="font-semibold hover:text-primary">
               Sobre
             </Link>
-            <Link to="/assuntos" hash="receber" className="font-semibold hover:text-primary">
-              Newsletter
-            </Link>
+            <a href={withBase("feed.xml")} className="font-semibold hover:text-primary">
+              RSS
+            </a>
           </nav>
         </div>
       </div>
 
       {/* Masthead: buscar | pauta. centralizado | assinar + tema + menu. */}
-      <div className="site-gutter masthead-grid mx-auto max-w-6xl py-6">
+      <div className="site-gutter masthead-grid mx-auto max-w-6xl py-3 md:py-5">
         <div className="flex items-center gap-1 justify-self-start">
           <button
             type="button"
-            onClick={() => setBuscaAberta((v) => !v)}
+            ref={buscaRef}
+            onClick={() => {
+              setAberto(false);
+              setBuscaAberta((v) => !v);
+            }}
             aria-expanded={buscaAberta}
             aria-label="Buscar artigos"
             className="inline-flex h-10 items-center gap-2 rounded-full border border-border px-3 text-sm font-semibold hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -270,7 +271,7 @@ export function SiteHeader() {
 
         <div className="flex flex-col items-center justify-self-center text-center">
           <MastheadLogo name={settings?.site_name ?? "Pauta"} />
-          <p className="mt-1 font-serif text-sm italic leading-snug text-muted-foreground md:text-base">
+          <p className="mt-1 hidden font-serif text-sm italic leading-snug text-muted-foreground md:block md:text-base">
             {blogConfig.pitch}
           </p>
         </div>
@@ -280,22 +281,28 @@ export function SiteHeader() {
             <ThemeToggle />
           </span>
           <Link
-            to="/assuntos"
-            hash="receber"
+            to="/ferramentas"
             className="hidden whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
           >
-            Assinar grátis
+            Calculadoras
           </Link>
           <button
             ref={botaoRef}
             type="button"
-            onClick={() => setAberto((v) => !v)}
+            onClick={() => {
+              setBuscaAberta(false);
+              setAberto((v) => !v);
+            }}
             aria-expanded={aberto}
             aria-controls="menu-mobile"
             aria-label={aberto ? "Fechar menu" : "Abrir menu"}
             className="inline-flex h-10 w-10 items-center justify-center hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[900px]:hidden"
           >
-            {aberto ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
+            {aberto ? (
+              <X className="h-5 w-5" aria-hidden />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden />
+            )}
           </button>
         </div>
       </div>
@@ -335,7 +342,11 @@ export function SiteHeader() {
                   <ChevronDown className="h-4 w-4" aria-hidden />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="center" sideOffset={8} className="w-[26rem] rounded-2xl p-4">
+              <DropdownMenuContent
+                align="center"
+                sideOffset={8}
+                className="w-[26rem] rounded-2xl p-4"
+              >
                 <p className="px-1 text-[11px] font-bold uppercase tracking-widest text-primary">
                   {g.nome}
                 </p>
@@ -392,7 +403,13 @@ export function SiteHeader() {
         </div>
       </nav>
 
-      <BuscaDrawer aberto={buscaAberta} onClose={() => setBuscaAberta(false)} />
+      <BuscaDrawer
+        aberto={buscaAberta}
+        onClose={() => {
+          setBuscaAberta(false);
+          buscaRef.current?.focus();
+        }}
+      />
 
       {aberto && (
         <div
@@ -400,12 +417,15 @@ export function SiteHeader() {
           ref={painelRef}
           className="site-gutter max-h-[calc(100dvh-4rem)] overflow-y-auto border-t bg-background pb-6 pt-3 min-[900px]:hidden"
         >
-          <div className="flex items-center justify-between py-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Tema
-            </span>
-            <ThemeToggle />
-          </div>
+          <button
+            className="py-3 text-sm font-semibold"
+            onClick={() => {
+              setAberto(false);
+              botaoRef.current?.focus();
+            }}
+          >
+            Fechar menu
+          </button>
 
           <nav aria-label="Assuntos" className="mt-2">
             {grupos.map((g) => (
@@ -473,13 +493,12 @@ export function SiteHeader() {
           </Link>
 
           <Link
-            to="/assuntos"
-            hash="receber"
+            to="/ferramentas"
             onClick={() => setAberto(false)}
             className="mt-4 flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"
           >
-            <Mail className="h-4 w-4" aria-hidden />
-            Assinar grátis
+            <Calculator className="h-4 w-4" aria-hidden />
+            Calculadoras e modelos
           </Link>
         </div>
       )}
@@ -573,18 +592,17 @@ export function SiteFooter() {
 
         {/* Formulário compacto de e-mail. */}
         <div>
-          <h3 className="text-sm font-bold uppercase tracking-wider">Receber por e-mail</h3>
+          <h3 className="text-sm font-bold uppercase tracking-wider">Acompanhe o Pauta</h3>
           <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-            {blogConfig.email.microcopy.rodape}. Sem spam, cancele quando quiser.
+            Receba os artigos no seu leitor de RSS, sem cadastro.
           </p>
-          <Link
-            to="/assuntos"
-            hash="receber"
+          <a
+            href={withBase("feed.xml")}
             className="mt-3 inline-flex items-center gap-2 rounded-full border border-ink-muted/40 px-3 py-2 text-xs font-bold uppercase tracking-wider text-ink-foreground hover:border-primary hover:text-primary"
           >
-            <Mail className="h-3.5 w-3.5" aria-hidden />
-            Quero receber
-          </Link>
+            <Rss className="h-3.5 w-3.5" aria-hidden />
+            Abrir feed RSS
+          </a>
         </div>
       </div>
 

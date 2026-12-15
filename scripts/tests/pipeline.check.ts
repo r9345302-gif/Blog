@@ -3,10 +3,26 @@
  * com banco e Gemini falsos. Sem internet.
  * Rodar: node --experimental-strip-types --test scripts/tests/*.check.ts
  */
+/* eslint-disable @typescript-eslint/no-explicit-any -- banco e estado falsos de teste com estruturas dinâmicas */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  blocksToMarkdown, callGemini, depthIssues, foreignChars, foreignWords, imageTextIssue, isFlatMarkdown, mixedTitle, nextRun, normalizeFacts, QuotaError, reformatFlatContent, runNiche, slugify, titleYear, TransientError, validTimeZone,
+  blocksToMarkdown,
+  callGemini,
+  depthIssues,
+  foreignChars,
+  foreignWords,
+  imageTextIssue,
+  isFlatMarkdown,
+  mixedTitle,
+  nextRun,
+  normalizeFacts,
+  QuotaError,
+  reformatFlatContent,
+  runNiche,
+  slugify,
+  TransientError,
+  validTimeZone,
 } from "../../src/lib/pipeline-core.ts";
 import { createFakeGemini } from "./support/fake-gemini.mjs";
 import { createClient } from "./support/fake-supabase.mjs";
@@ -16,7 +32,10 @@ const g = globalThis as any;
 
 // ---------------------------------------------------------------- funções puras
 test("slugify: sem acentos, minúsculo, com hífens e no máximo 80 caracteres", () => {
-  assert.equal(slugify("Ações & Finanças: Guia Completo (2026)!"), "acoes-financas-guia-completo-2026");
+  assert.equal(
+    slugify("Ações & Finanças: Guia Completo (2026)!"),
+    "acoes-financas-guia-completo-2026",
+  );
   assert.ok(slugify("palavra ".repeat(40)).length <= 80);
   assert.equal(slugify("  --Olá,   mundo--  "), "ola-mundo");
 });
@@ -24,12 +43,33 @@ test("slugify: sem acentos, minúsculo, com hífens e no máximo 80 caracteres",
 test("nextRun: próxima publicação no horário certo, em UTC e em outros fusos (inclusive horário de verão)", () => {
   const n = (d: number, h: number) => ({ interval_days: d, publish_hour: h }) as any;
   assert.equal(nextRun(n(1, 9), new Date("2026-10-16T11:05:00Z")), "2026-10-17T09:00:00.000Z");
-  assert.equal(nextRun(n(1, 9), new Date("2026-10-16T11:05:00Z"), "America/Sao_Paulo"), "2026-10-17T12:00:00.000Z");
-  assert.equal(nextRun(n(1, 9), new Date("2026-10-16T11:05:00Z"), "Asia/Jakarta"), "2026-10-17T02:00:00.000Z");
-  assert.equal(nextRun(n(1, 9), new Date("2026-10-16T23:30:00Z"), "Asia/Jakarta"), "2026-10-18T02:00:00.000Z", "já é o dia seguinte no fuso");
-  assert.equal(nextRun(n(3, 9), new Date("2026-10-16T11:05:00Z"), "Europe/Lisbon"), "2026-10-19T08:00:00.000Z");
-  assert.equal(nextRun(n(1, 9), new Date("2026-10-31T20:00:00Z"), "America/New_York"), "2026-11-01T14:00:00.000Z", "fim do horário de verão");
-  assert.equal(nextRun(n(1, 9), new Date("2026-10-16T11:05:00Z"), "Marte/Olympus"), "2026-10-17T09:00:00.000Z", "fuso inválido vira UTC");
+  assert.equal(
+    nextRun(n(1, 9), new Date("2026-10-16T11:05:00Z"), "America/Sao_Paulo"),
+    "2026-10-17T12:00:00.000Z",
+  );
+  assert.equal(
+    nextRun(n(1, 9), new Date("2026-10-16T11:05:00Z"), "Asia/Jakarta"),
+    "2026-10-17T02:00:00.000Z",
+  );
+  assert.equal(
+    nextRun(n(1, 9), new Date("2026-10-16T23:30:00Z"), "Asia/Jakarta"),
+    "2026-10-18T02:00:00.000Z",
+    "já é o dia seguinte no fuso",
+  );
+  assert.equal(
+    nextRun(n(3, 9), new Date("2026-10-16T11:05:00Z"), "Europe/Lisbon"),
+    "2026-10-19T08:00:00.000Z",
+  );
+  assert.equal(
+    nextRun(n(1, 9), new Date("2026-10-31T20:00:00Z"), "America/New_York"),
+    "2026-11-01T14:00:00.000Z",
+    "fim do horário de verão",
+  );
+  assert.equal(
+    nextRun(n(1, 9), new Date("2026-10-16T11:05:00Z"), "Marte/Olympus"),
+    "2026-10-17T09:00:00.000Z",
+    "fuso inválido vira UTC",
+  );
 });
 
 test("validTimeZone", () => {
@@ -41,19 +81,37 @@ test("validTimeZone", () => {
 
 test("blocksToMarkdown: títulos, parágrafos, listas e citações viram Markdown com quebras de linha garantidas", () => {
   const md = blocksToMarkdown([
-    { type: "h2", text: "Seção" }, { type: "p", text: "Um parágrafo." }, { type: "h3", text: "## Sub" },
-    { type: "ul", items: ["a", "b"] }, { type: "ol", items: ["x", "y"] }, { type: "quote", text: "Citação" },
+    { type: "h2", text: "Seção" },
+    { type: "p", text: "Um parágrafo." },
+    { type: "h3", text: "## Sub" },
+    { type: "ul", items: ["a", "b"] },
+    { type: "ol", items: ["x", "y"] },
+    { type: "quote", text: "Citação" },
   ]);
   assert.equal(md, "## Seção\n\nUm parágrafo.\n\n### Sub\n\n- a\n- b\n\n1. x\n2. y\n\n> Citação");
-  assert.equal(blocksToMarkdown([{ type: "p", text: "linha 1\n\nlinha 2" }]), "linha 1 linha 2", "quebras dentro de um bloco viram espaço");
-  assert.equal(blocksToMarkdown([{ type: "p", text: "  " }, { type: "h2" }, { type: "ul", items: [] }, { type: "p", text: "ok" }]), "ok");
+  assert.equal(
+    blocksToMarkdown([{ type: "p", text: "linha 1\n\nlinha 2" }]),
+    "linha 1 linha 2",
+    "quebras dentro de um bloco viram espaço",
+  );
+  assert.equal(
+    blocksToMarkdown([
+      { type: "p", text: "  " },
+      { type: "h2" },
+      { type: "ul", items: [] },
+      { type: "p", text: "ok" },
+    ]),
+    "ok",
+  );
   assert.equal(blocksToMarkdown([{ type: "p", items: ["um", "dois"] }]), "- um\n- dois");
   assert.equal(blocksToMarkdown([{ type: "zzz", text: "texto" }]), "texto");
 });
 
 test("blocksToMarkdown: tabela ganha cabeçalho, separador e colunas alinhadas", () => {
   assert.equal(
-    blocksToMarkdown([{ type: "table", rows: [["Personagem", "Poder"], ["Naruto", "100"], ["Sasuke"]] }]),
+    blocksToMarkdown([
+      { type: "table", rows: [["Personagem", "Poder"], ["Naruto", "100"], ["Sasuke"]] },
+    ]),
     "| Personagem | Poder |\n| --- | --- |\n| Naruto | 100 |\n| Sasuke |  |",
   );
   assert.equal(
@@ -64,16 +122,32 @@ test("blocksToMarkdown: tabela ganha cabeçalho, separador e colunas alinhadas",
 });
 
 test("profundidade: acusa poucas seções, falta de lista/tabela e poucos links", () => {
-  assert.deepEqual(depthIssues("## Um\n\ntexto"), ["poucas seções (1 H2)", "sem lista nem tabela", "poucos links internos (0)"]);
+  assert.deepEqual(depthIssues("## Um\n\ntexto"), [
+    "poucas seções (1 H2)",
+    "sem lista nem tabela",
+    "poucos links internos (0)",
+  ]);
   const bom = "## A\n\n## B\n\n## C\n\n## D\n\n- item\n\n[a](/post/a) [b](/post/b) [c](/post/c)";
   assert.deepEqual(depthIssues(bom), []);
-  assert.deepEqual(depthIssues("## A\n\n## B\n\n## C\n\n## D\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n[a](/post/a) [b](/post/b) [c](/post/c)"), []);
   assert.deepEqual(
-    depthIssues("## Introdução\n\n## B\n\n## C\n\n## D\n\n- item\n\n[a](/post/a) [b](/post/b) [c](/post/c)"),
+    depthIssues(
+      "## A\n\n## B\n\n## C\n\n## D\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n[a](/post/a) [b](/post/b) [c](/post/c)",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    depthIssues(
+      "## Introdução\n\n## B\n\n## C\n\n## D\n\n- item\n\n[a](/post/a) [b](/post/b) [c](/post/c)",
+    ),
     ["títulos genéricos (1)"],
     "título vago vira aviso mesmo com o resto certo",
   );
-  assert.deepEqual(depthIssues("## O que ninguém te conta\n\n## Conclusão\n\n## C\n\n## D\n\n- item\n\n[a](/post/a) [b](/post/b) [c](/post/c)"), ["títulos genéricos (2)"]);
+  assert.deepEqual(
+    depthIssues(
+      "## O que ninguém te conta\n\n## Conclusão\n\n## C\n\n## D\n\n- item\n\n[a](/post/a) [b](/post/b) [c](/post/c)",
+    ),
+    ["títulos genéricos (2)"],
+  );
 });
 
 test("normalizeFacts: só passa número que aparece no texto e fonte que o texto cita", () => {
@@ -110,15 +184,28 @@ test("isFlatMarkdown: só artigo longo e sem quebras de linha conta como achatad
 });
 
 // ---------------------------------------------------------------- chamada ao Gemini
-const apiReply = (status: number, body: unknown) => ({ status, ok: status < 300, text: async () => (typeof body === "string" ? body : JSON.stringify(body)) });
-const okBody = (obj: unknown) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] }, finishReason: "STOP" }] });
+const apiReply = (status: number, body: unknown) => ({
+  status,
+  ok: status < 300,
+  text: async () => (typeof body === "string" ? body : JSON.stringify(body)),
+});
+const okBody = (obj: unknown) => ({
+  candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] }, finishReason: "STOP" }],
+});
 
-async function withFetch<T>(replies: Array<(url?: string) => unknown>, fn: (calls: () => number) => Promise<T>): Promise<T> {
+async function withFetch<T>(
+  replies: Array<(url?: string) => unknown>,
+  fn: (calls: () => number) => Promise<T>,
+): Promise<T> {
   const realFetch = g.fetch;
   const realTimeout = g.setTimeout;
   let n = 0;
-  g.fetch = async (url?: string) => (replies[Math.min(n++, replies.length - 1)] as (url?: string) => unknown)(url);
-  g.setTimeout = (cb: () => void) => { queueMicrotask(cb); return 0; }; // sem esperar de verdade entre as tentativas
+  g.fetch = async (url?: string) =>
+    (replies[Math.min(n++, replies.length - 1)] as (url?: string) => unknown)(url);
+  g.setTimeout = (cb: () => void) => {
+    queueMicrotask(cb);
+    return 0;
+  }; // sem esperar de verdade entre as tentativas
   try {
     return await fn(() => n);
   } finally {
@@ -135,10 +222,17 @@ test("callGemini: devolve o JSON da resposta", async () => {
 });
 
 test("callGemini: tenta de novo quando o Gemini está sobrecarregado (503) e acaba funcionando", async () => {
-  await withFetch([() => apiReply(503, "overloaded"), () => apiReply(503, "overloaded"), () => apiReply(200, okBody({ ok: true }))], async (calls) => {
-    assert.deepEqual(await callGemini(gem, "oi", {}), { ok: true });
-    assert.equal(calls(), 3);
-  });
+  await withFetch(
+    [
+      () => apiReply(503, "overloaded"),
+      () => apiReply(503, "overloaded"),
+      () => apiReply(200, okBody({ ok: true })),
+    ],
+    async (calls) => {
+      assert.deepEqual(await callGemini(gem, "oi", {}), { ok: true });
+      assert.equal(calls(), 3);
+    },
+  );
 });
 
 test("callGemini: desiste depois de 5 tentativas em cada modelo, quando todos seguem em 503", async () => {
@@ -151,7 +245,14 @@ test("callGemini: desiste depois de 5 tentativas em cada modelo, quando todos se
 test("callGemini: modelo que saiu do ar (404) passa para o modelo reserva", async () => {
   const visto: string[] = [];
   await withFetch(
-    [(url?: string) => { visto.push(String(url)); return (url ?? "").includes("flash-lite") ? apiReply(200, okBody({ ok: true })) : apiReply(404, "no longer available"); }],
+    [
+      (url?: string) => {
+        visto.push(String(url));
+        return (url ?? "").includes("flash-lite")
+          ? apiReply(200, okBody({ ok: true }))
+          : apiReply(404, "no longer available");
+      },
+    ],
     async () => {
       assert.deepEqual(await callGemini(gem, "oi", {}), { ok: true });
     },
@@ -163,7 +264,14 @@ test("callGemini: modelo que saiu do ar (404) passa para o modelo reserva", asyn
 test("callGemini: quando o modelo principal segue em 503, usa o modelo reserva", async () => {
   const visto: string[] = [];
   await withFetch(
-    [(url?: string) => { visto.push(String(url)); return (url ?? "").includes("flash-lite") ? apiReply(200, okBody({ ok: true })) : apiReply(503, "overloaded"); }],
+    [
+      (url?: string) => {
+        visto.push(String(url));
+        return (url ?? "").includes("flash-lite")
+          ? apiReply(200, okBody({ ok: true }))
+          : apiReply(503, "overloaded");
+      },
+    ],
     async () => {
       assert.deepEqual(await callGemini(gem, "oi", {}), { ok: true });
     },
@@ -178,9 +286,17 @@ test("callGemini: limite de uso (429) vira QuotaError na hora, sem repetir", asy
 });
 
 test("callGemini: resposta com JSON inválido ou vazia é tratada como falha passageira", async () => {
-  await withFetch([() => apiReply(200, { candidates: [{ content: { parts: [{ text: "{quebrado" }] }, finishReason: "MAX_TOKENS" }] })], async () => {
-    await assert.rejects(() => callGemini(gem, "oi", {}), TransientError);
-  });
+  await withFetch(
+    [
+      () =>
+        apiReply(200, {
+          candidates: [{ content: { parts: [{ text: "{quebrado" }] }, finishReason: "MAX_TOKENS" }],
+        }),
+    ],
+    async () => {
+      await assert.rejects(() => callGemini(gem, "oi", {}), TransientError);
+    },
+  );
   await withFetch([() => apiReply(200, { candidates: [] })], async () => {
     await assert.rejects(() => callGemini(gem, "oi", {}), TransientError);
   });
@@ -188,34 +304,61 @@ test("callGemini: resposta com JSON inválido ou vazia é tratada como falha pas
 
 test("callGemini: erro de chave ou de pedido (400/403) sobe direto, sem repetir", async () => {
   await withFetch([() => apiReply(403, "API key not valid")], async (calls) => {
-    await assert.rejects(() => callGemini(gem, "oi", {}), (e: Error) => !(e instanceof TransientError) && !(e instanceof QuotaError) && /403/.test(e.message));
+    await assert.rejects(
+      () => callGemini(gem, "oi", {}),
+      (e: Error) =>
+        !(e instanceof TransientError) && !(e instanceof QuotaError) && /403/.test(e.message),
+    );
     assert.equal(calls(), 1);
   });
 });
 
 // ---------------------------------------------------------------- ciclo completo de um nicho (banco e Gemini falsos)
 async function inWorld<T>(
-  opts: { niche?: Record<string, unknown>; settings?: Record<string, unknown>; gem?: Record<string, string>; seed?: (db: Record<string, any[]>) => void; env?: Record<string, string> },
+  opts: {
+    niche?: Record<string, unknown>;
+    settings?: Record<string, unknown>;
+    gem?: Record<string, string>;
+    seed?: (db: Record<string, any[]>) => void;
+    env?: Record<string, string>;
+  },
   fn: (w: { st: any; ctx: any }) => Promise<T>,
 ): Promise<T> {
   const db = freshDb(opts.settings);
-  db.niches.push(niche("Financas", { next_run_at: iso(D(0, 9)), created_at: iso(D(-5, 9)), ...opts.niche }));
+  db.niches.push(
+    niche("Financas", { next_run_at: iso(D(0, 9)), created_at: iso(D(-5, 9)), ...opts.niche }),
+  );
   opts.seed?.(db);
   const st: any = { now: D(0, 9), db, idc: 0, lock: 0, calls: 0 };
   const realFetch = g.fetch;
   const realTimeout = g.setTimeout;
   const savedEnv: Record<string, string | undefined> = {};
-  for (const [k, v] of Object.entries(opts.env ?? {})) { savedEnv[k] = process.env[k]; process.env[k] = v; }
+  for (const [k, v] of Object.entries(opts.env ?? {})) {
+    savedEnv[k] = process.env[k];
+    process.env[k] = v;
+  }
   g.__SIM = { st };
   g.fetch = createFakeGemini({ st, behaviors: opts.gem ?? {} });
-  g.setTimeout = (cb: () => void) => { queueMicrotask(cb); return 0; };
+  g.setTimeout = (cb: () => void) => {
+    queueMicrotask(cb);
+    return 0;
+  };
   try {
-    const ctx = { db: createClient(), gemini: gem, niche: db.niches[0], settings: db.site_settings[0], source: "robot" as const };
+    const ctx = {
+      db: createClient(),
+      gemini: gem,
+      niche: db.niches[0],
+      settings: db.site_settings[0],
+      source: "robot" as const,
+    };
     return await fn({ st, ctx });
   } finally {
     g.fetch = realFetch;
     g.setTimeout = realTimeout;
-    for (const [k, v] of Object.entries(savedEnv)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
   }
 }
 
@@ -238,7 +381,10 @@ test("links internos: o inventado é removido (fica só o texto) e o válido con
     await runNiche(ctx); // 1º artigo: nenhum link válido ainda
     await runNiche(ctx); // 2º artigo: pode linkar o 1º
     const [primeiro, segundo] = st.db.posts;
-    assert.ok(!primeiro.content.includes("/post/nao-existe") && !segundo.content.includes("/post/nao-existe"));
+    assert.ok(
+      !primeiro.content.includes("/post/nao-existe") &&
+        !segundo.content.includes("/post/nao-existe"),
+    );
     assert.ok(segundo.content.includes(`](/post/${primeiro.slug})`));
     assert.ok(segundo.content.includes("veja ruim e "), "o texto do link inventado ficou");
   });
@@ -247,11 +393,20 @@ test("links internos: o inventado é removido (fica só o texto) e o válido con
 test("idioma: caracteres de outro alfabeto são detectados; português com acentos, números e R$ passa limpo", () => {
   // O erro real que chegou a publicar: "set십" no lugar de "sete".
   assert.deepEqual(foreignChars("Por que o salário parece sumir em menos de set십 horas?"), ["십"]);
-  assert.deepEqual(foreignWords("Por que o salário parece sumir em menos de set십 horas?"), ["set십"]);
+  assert.deepEqual(foreignWords("Por que o salário parece sumir em menos de set십 horas?"), [
+    "set십",
+  ]);
   assert.deepEqual(foreignChars("Привет"), ["П", "р", "и", "в", "е", "т"], "cirílico");
   assert.deepEqual(foreignChars("こんにちは"), ["こ", "ん", "に", "ち", "は"], "japonês");
-  assert.deepEqual(foreignChars("ｓｅｔｅ"), ["ｓ", "ｅ", "ｔ"], "largura total (letra disfarçada)");
-  assert.deepEqual(foreignChars("São Paulo — R$ 65,78 (19,1%) em 2026. Orçamento, aluguel e dívidas."), []);
+  assert.deepEqual(
+    foreignChars("ｓｅｔｅ"),
+    ["ｓ", "ｅ", "ｔ"],
+    "largura total (letra disfarçada)",
+  );
+  assert.deepEqual(
+    foreignChars("São Paulo — R$ 65,78 (19,1%) em 2026. Orçamento, aluguel e dívidas."),
+    [],
+  );
   assert.deepEqual(foreignChars(""), []);
   // Limite conhecido: trocar letra por dígito ("s3te") não é detectável por regex sem
   // barrar termos legítimos ("2026", "R$ 1.299", "4K") — isso fica só no prompt, proibido.
@@ -262,8 +417,14 @@ test("idioma: artigo com caractere de outro idioma é refeito e publica limpo", 
   await inWorld({ gem: { "*": "estrangeiro" } }, async ({ st, ctx }) => {
     assert.equal((await runNiche(ctx)).status, "published");
     const post = st.db.posts[0];
-    assert.ok(!post.content.includes("십") && !post.title.includes("십"), "nenhum caractere coreano no ar");
-    assert.ok(st.db.pipeline_runs.some((x: any) => /outro idioma na 1ª versão, refeito/.test(x.message)), "a retentativa fica registrada");
+    assert.ok(
+      !post.content.includes("십") && !post.title.includes("십"),
+      "nenhum caractere coreano no ar",
+    );
+    assert.ok(
+      st.db.pipeline_runs.some((x: any) => /outro idioma na 1ª versão, refeito/.test(x.message)),
+      "a retentativa fica registrada",
+    );
   });
 });
 
@@ -271,8 +432,14 @@ test("idioma: se o modelo insistir no caractere estrangeiro, o artigo espera rev
   await inWorld({ gem: { "*": "estrangeiro-sempre" } }, async ({ st, ctx }) => {
     assert.equal((await runNiche(ctx)).status, "pending");
     assert.equal(st.db.posts[0].status, "pending");
-    assert.ok(st.db.posts[0].content.includes("십"), "o texto fica salvo para revisão humana, não some");
-    assert.ok(st.db.pipeline_runs.some((x: any) => /caracteres de outro idioma/.test(x.message)), "o motivo fica registrado");
+    assert.ok(
+      st.db.posts[0].content.includes("십"),
+      "o texto fica salvo para revisão humana, não some",
+    );
+    assert.ok(
+      st.db.pipeline_runs.some((x: any) => /caracteres de outro idioma/.test(x.message)),
+      "o motivo fica registrado",
+    );
   });
 });
 
@@ -280,7 +447,10 @@ test("portão de qualidade: texto curto publica com aviso quando a revisão est�
   await inWorld({ gem: { "*": "curto" } }, async ({ st, ctx }) => {
     assert.equal((await runNiche(ctx)).status, "published");
     assert.equal(st.db.posts[0].status, "published");
-    assert.ok(st.db.pipeline_runs.some((x: any) => /avisos: texto curto/.test(x.message)), "o aviso fica registrado");
+    assert.ok(
+      st.db.pipeline_runs.some((x: any) => /avisos: texto curto/.test(x.message)),
+      "o aviso fica registrado",
+    );
   });
 });
 
@@ -292,12 +462,15 @@ test("portão de qualidade: texto incompleto (menos de 40% do mínimo) espera re
 });
 
 test("tema sensível: sempre revisão, com o aviso configurado no fim (sem repetir)", async () => {
-  await inWorld({ niche: { sensitive: true }, settings: { sensitive_disclaimer: "Procure um profissional." } }, async ({ st, ctx }) => {
-    assert.equal((await runNiche(ctx)).status, "pending");
-    const post = st.db.posts[0];
-    assert.ok(post.content.trimEnd().endsWith("> **Aviso:** Procure um profissional."));
-    assert.equal(post.content.split("Procure um profissional.").length - 1, 1);
-  });
+  await inWorld(
+    { niche: { sensitive: true }, settings: { sensitive_disclaimer: "Procure um profissional." } },
+    async ({ st, ctx }) => {
+      assert.equal((await runNiche(ctx)).status, "pending");
+      const post = st.db.posts[0];
+      assert.ok(post.content.trimEnd().endsWith("> **Aviso:** Procure um profissional."));
+      assert.equal(post.content.split("Procure um profissional.").length - 1, 1);
+    },
+  );
 });
 
 test("nicho com 'revisar antes de publicar' nunca publica sozinho", async () => {
@@ -312,12 +485,26 @@ test("sem repetir: se uma execução anterior salvou o post e caiu, o tópico é
     const primeiro = st.db.subtopics.find((s: any) => s.status === "used");
     // simula a queda: o tópico seguinte já tem post, mas continuou "new"
     const seguinte = st.db.subtopics.find((s: any) => s.status === "new");
-    st.db.posts.push({ id: "pOrfao", niche_id: "n-Financas", subtopic_id: seguinte.id, title: "x", slug: "x", excerpt: "x", status: "published", content: "x", word_count: 1 });
+    st.db.posts.push({
+      id: "pOrfao",
+      niche_id: "n-Financas",
+      subtopic_id: seguinte.id,
+      title: "x",
+      slug: "x",
+      excerpt: "x",
+      status: "published",
+      content: "x",
+      word_count: 1,
+    });
     await runNiche(ctx);
     assert.equal(st.db.subtopics.find((s: any) => s.id === seguinte.id).status, "used");
     const porTopico: Record<string, number> = {};
-    for (const p of st.db.posts) if (p.subtopic_id) porTopico[p.subtopic_id] = (porTopico[p.subtopic_id] ?? 0) + 1;
-    assert.ok(Object.values(porTopico).every((n) => n === 1), "nenhum tópico com dois posts");
+    for (const p of st.db.posts)
+      if (p.subtopic_id) porTopico[p.subtopic_id] = (porTopico[p.subtopic_id] ?? 0) + 1;
+    assert.ok(
+      Object.values(porTopico).every((n) => n === 1),
+      "nenhum tópico com dois posts",
+    );
     assert.ok(primeiro);
   });
 });
@@ -333,7 +520,14 @@ test("falha ao gravar as tags não derruba o post (ele fica salvo e o tópico, u
 
 test("ideias repetidas: o pipeline tenta de novo pedindo temas diferentes", async () => {
   const seed = (db: Record<string, any[]>) => {
-    db.ideas = [1, 2, 3, 4, 5].map((k) => ({ id: "i" + k, niche_id: "n-Financas", title: `Financas ideia ${k}`, summary: "", status: "used", created_at: iso(D(-3, 9)) }));
+    db.ideas = [1, 2, 3, 4, 5].map((k) => ({
+      id: "i" + k,
+      niche_id: "n-Financas",
+      title: `Financas ideia ${k}`,
+      summary: "",
+      status: "used",
+      created_at: iso(D(-3, 9)),
+    }));
   };
   await inWorld({ gem: { "*": "dup1" }, seed }, async ({ st, ctx }) => {
     assert.equal((await runNiche(ctx)).status, "published");
@@ -355,30 +549,72 @@ test("reestruturação de artigo achatado: devolve Markdown com quebras; se perd
 
 test("mixedTitle: título com dois assuntos é detectado; comparação e nome duplo não", () => {
   assert.equal(mixedTitle("Ordem dos Filmes de Naruto Shippuden e Segredos do Sharingan"), true);
-  assert.equal(mixedTitle("Deidara e a Akatsuki: quem é o membro mais subestimado?"), false, "comparação/um assunto");
+  assert.equal(
+    mixedTitle("Deidara e a Akatsuki: quem é o membro mais subestimado?"),
+    false,
+    "comparação/um assunto",
+  );
   assert.equal(mixedTitle("Naruto e Sasuke: diferenças de poder"), false, "comparação explícita");
   assert.equal(mixedTitle("Naruto Shippuden: guia de episódios canônicos"), false, "um assunto");
-  assert.equal(mixedTitle("O Deus Voador do Trovão e o Sharingan"), false, "lados curtos demais para serem dois temas");
+  assert.equal(
+    mixedTitle("O Deus Voador do Trovão e o Sharingan"),
+    false,
+    "lados curtos demais para serem dois temas",
+  );
   assert.equal(mixedTitle("Itachi: o preço do Mangekyo Sharingan"), false);
   assert.equal(mixedTitle(""), false);
 });
 
 test("imageTextIssue: recusa texto, ano errado e moeda estrangeira; aprova foto limpa", () => {
-  assert.equal(imageTextIssue("Scrabble tiles spelling 'Enero 2025' on a yellow background", "", 2026), "ano 2025");
-  assert.equal(imageTextIssue("A person writing on a document at a tidy desk", "financial planning", 2026), "texto/letra na imagem");
-  assert.equal(imageTextIssue("Poster with a quote on the wall", "living room", 2026), "texto/letra na imagem");
-  assert.equal(imageTextIssue("Spacious modern studio apartment with open kitchen", "studio apartment interior", 2026), "");
+  assert.equal(
+    imageTextIssue("Scrabble tiles spelling 'Enero 2025' on a yellow background", "", 2026),
+    "ano 2025",
+  );
+  assert.equal(
+    imageTextIssue("A person writing on a document at a tidy desk", "financial planning", 2026),
+    "texto/letra na imagem",
+  );
+  assert.equal(
+    imageTextIssue("Poster with a quote on the wall", "living room", 2026),
+    "texto/letra na imagem",
+  );
+  assert.equal(
+    imageTextIssue(
+      "Spacious modern studio apartment with open kitchen",
+      "studio apartment interior",
+      2026,
+    ),
+    "",
+  );
   assert.equal(imageTextIssue("", "", 2026), "");
   assert.equal(imageTextIssue("Folded banknotes on a table", "money", 2026), "moeda estrangeira");
-  assert.equal(imageTextIssue("Notebook and pen 2026", "planning", 2026), "texto/letra na imagem", "ano certo não salva o texto");
+  assert.equal(
+    imageTextIssue("Notebook and pen 2026", "planning", 2026),
+    "texto/letra na imagem",
+    "ano certo não salva o texto",
+  );
 });
 
-test("titleYear: título e slug sempre no ano corrente, sem faixas de anos antigos", () => {
-  assert.equal(titleYear("Guia de finanças 2025", 2026), "Guia de finanças 2026");
-  assert.equal(titleYear("Melhores apps de 2023 e 2024", 2026), "Melhores apps de 2026 e 2026");
-  assert.equal(titleYear("Balanço 2024-2025", 2026), "Balanço 2026");
-  assert.equal(titleYear("Balanço 2024/2025", 2026), "Balanço 2026");
-  assert.equal(titleYear("Planejamento 2026", 2026), "Planejamento 2026", "o ano certo fica");
-  assert.equal(titleYear("Sem ano no título", 2026), "Sem ano no título");
-  assert.equal(titleYear("", 2026), "");
+test("auditoria: falha, rejeição ou número falso só no SEO impedem publicação", async () => {
+  for (const behavior of [
+    "auditoria429",
+    "reprovar",
+    "meta-errada",
+    "ano-antigo",
+    "fato-falso",
+    "incompleta",
+    "duplicada",
+    "perda-inss",
+    "mei",
+    "sem-prova",
+  ]) {
+    await inWorld({ gem: { "*": behavior } }, async ({ st, ctx }) => {
+      const result = await runNiche(ctx);
+      assert.equal(result.status, "pending", behavior);
+      const post = st.db.posts[0];
+      assert.equal(post.published_at, null);
+      assert.deepEqual(post.hero_facts, []);
+      if (behavior === "ano-antigo") assert.match(post.title, /2021/);
+    });
+  }
 });
