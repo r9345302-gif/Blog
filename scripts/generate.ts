@@ -288,6 +288,17 @@ async function main() {
             .eq("slug", slugTeste)
             .maybeSingle();
           console.log(`  🧪 TESTE DE CAPA resultado: ${JSON.stringify(depois)}`);
+          await db.storage.from("post-images").upload(
+            "teste-capa-resultado.json",
+            Buffer.from(JSON.stringify({
+              em: new Date().toISOString(),
+              patch_aplicado: colunas.includes("cloudflare_api_token"),
+              account_id_salvo: Boolean(secret?.cloudflare_account_id),
+              token_salvo: Boolean(secret?.cloudflare_api_token),
+              post: depois,
+            })),
+            { contentType: "application/json", upsert: true, cacheControl: "0" },
+          );
         }
       }
     } catch (e) {
