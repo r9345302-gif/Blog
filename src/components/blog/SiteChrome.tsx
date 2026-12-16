@@ -47,7 +47,7 @@ function SegmentadoLeitura({ rotaAtual, hash }: { rotaAtual: string; hash: strin
         : "text-muted-foreground hover:text-orange-text"
     }`;
   return (
-    <nav aria-label="Modos de leitura" className="flex justify-center px-4 pb-6 pt-4">
+    <nav aria-label="Modos de leitura" className="flex w-full justify-center px-4 pb-6 pt-4">
       <div className="inline-flex max-w-full items-center gap-0.5 rounded-full border border-border/70 bg-surface-2/80 p-1">
         <Link to="/" aria-current={ativo === "ler" ? "page" : undefined} className={item("ler")}>
           Ler
@@ -249,7 +249,7 @@ export function SiteHeader() {
           divisórias verticais, para não virar caixinhas. No celular a
           linha rola na horizontal, sem empurrar a página. */}
       <nav aria-label="Menu principal">
-        <div className="site-gutter mx-auto max-w-7xl max-[760px]:px-0">
+        <div className="site-gutter mx-auto w-full max-w-7xl max-[760px]:px-0">
           <ul className="m-0 flex list-none items-center justify-center gap-x-[clamp(20px,3.2vw,38px)] overflow-x-auto border-b border-border/80 p-0 max-[760px]:justify-start max-[760px]:gap-x-7 max-[760px]:px-7">
             {NAV.map((item) => (
               <li key={item.rotulo} className="flex shrink-0 items-center">
@@ -271,13 +271,19 @@ export function SiteHeader() {
         </div>
       </nav>
 
-      {/* Linha principal em 3 colunas: data por extenso à esquerda,
-          "pauta." centralizado (sempre no meio da tela) com o lema discreto
-          abaixo, e tema + busca agrupados à direita. No celular a data
-          some, a busca vai para a esquerda e o menu para a direita, com o
-          logotipo centralizado como antes. */}
-      <div className="site-gutter relative mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center pb-1 pt-8 max-[760px]:flex max-[760px]:min-h-[76px] max-[760px]:justify-between max-[760px]:pb-1 max-[760px]:pt-4">
-        <p className="m-0 min-w-0 pr-4 text-[13px] font-semibold uppercase tracking-[0.06em] text-muted-foreground max-[760px]:hidden">
+      {/* Linha principal: data por extenso à esquerda, "pauta." com o lema
+          discreto abaixo e tema + busca agrupados à direita. O bloco
+          central é absoluto em left-1/2 do container (que é mx-auto), então
+          o eixo do logotipo é o meio exato da tela e nunca é empurrado pela
+          largura da data nem dos ícones — a grade 1fr/auto/1fr anterior
+          deixava o conteúdo das colunas laterais deslocar o centro. No
+          celular a data some, a busca vai para a esquerda e o menu para a
+          direita, com o logotipo centralizado do mesmo jeito. */}
+      <div className="site-gutter relative mx-auto flex min-h-[128px] w-full max-w-7xl items-center justify-between max-[760px]:min-h-[76px]">
+        <p
+          title={dataHoje}
+          className="m-0 min-w-0 max-w-[320px] truncate pr-4 text-[13px] font-semibold uppercase tracking-[0.06em] text-muted-foreground max-[1100px]:max-w-[190px] max-[980px]:max-w-[120px] max-[760px]:hidden"
+        >
           {dataHoje}
         </p>
         <button
@@ -295,7 +301,7 @@ export function SiteHeader() {
           <Search className="h-5 w-5" aria-hidden />
         </button>
 
-        <div className="text-center max-[760px]:absolute max-[760px]:left-1/2 max-[760px]:top-1/2 max-[760px]:-translate-x-1/2 max-[760px]:-translate-y-1/2">
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
           <Link
             to="/"
             aria-label={`${nome} — ir para o início`}
