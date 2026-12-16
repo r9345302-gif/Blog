@@ -275,10 +275,22 @@ async function main() {
       // Tarefas de manutenção (depois dos posts): capas com IA e reestruturação de artigos antigos.
       // Com a Cloudflare configurada, a capa é a ilustração no estilo do Pauta: a imagem da fonte
       // não entra (senão ela ocuparia a capa antes da ilustração). Sem Cloudflare, vale o fluxo antigo.
-      const cloudflareReady = Boolean(
-        process.env.CLOUDFLARE_ACCOUNT_ID && (process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_AI_TOKEN),
+      // Chave da Cloudflare: caminho principal é o banco (painel admin, igual Pexels/Unsplash);
+      // secret do GitHub é só fallback opcional. Nunca logar os valores.
+      const cloudflareDb = {
+        accountId: secret?.cloudflare_account_id,
+        token: secret?.cloudflare_api_token,
+      };
+      const cloudflareFromDb = Boolean(
+        String(cloudflareDb.accountId ?? "").trim() && String(cloudflareDb.token ?? "").trim(),
       );
-      if (cloudflareReady) console.log("  🎨 capas ilustradas via Cloudflare Workers AI (fallback: Pexels).");
+      const cloudflareReady =
+        cloudflareFromDb ||
+        Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && (process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_AI_TOKEN));
+      if (cloudflareReady)
+        console.log(
+          `  🎨 capas ilustradas via Cloudflare Workers AI (chave ${cloudflareFromDb ? "do banco" : "do secret do GitHub"}; fallback: Pexels).`,
+        );
       if (!cloudflareReady && Date.now() - startedAt < budgetMs) {
         const sourceCovers = await addSourceCovers({
           db,
@@ -306,6 +318,7 @@ async function main() {
           imageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image",
           settings,
           pexelsKey: process.env.PEXELS_API_KEY || secret?.pexels_api_key,
+          cloudflare: cloudflareDb,
           maxPerRun: 2,
           maxPerDay: Number(process.env.MAX_COVERS_PER_DAY) || 20,
           hasTime: () => Date.now() - startedAt < budgetMs,

@@ -22,13 +22,15 @@ export function SettingsTab() {
     queryKey: ["admin-settings"],
     queryFn: async () => {
       const [s, k] = await Promise.all([db().from("site_settings").select("*").eq("id", 1).single(), db().from("secret_settings").select("*").eq("id", 1).single()]);
-      return { site: { ...defaultSettings, ...s.data } as SiteSettings, secret: k.data as { pexels_api_key?: string | null; unsplash_access_key?: string | null; pagespeed_api_key?: string | null } };
+      return { site: { ...defaultSettings, ...s.data } as SiteSettings, secret: k.data as { pexels_api_key?: string | null; unsplash_access_key?: string | null; pagespeed_api_key?: string | null; cloudflare_account_id?: string | null; cloudflare_api_token?: string | null } };
     },
   });
   const [site, setSite] = useState<SiteSettings | null>(null);
   const [pexels, setPexels] = useState("");
   const [unsplash, setUnsplash] = useState("");
   const [pagespeed, setPagespeed] = useState("");
+  const [cfAccountId, setCfAccountId] = useState("");
+  const [cfToken, setCfToken] = useState("");
 
   useEffect(() => {
     if (!data) return;
@@ -36,6 +38,8 @@ export function SettingsTab() {
     setPexels(data.secret?.pexels_api_key ?? "");
     setUnsplash(data.secret?.unsplash_access_key ?? "");
     setPagespeed(data.secret?.pagespeed_api_key ?? "");
+    setCfAccountId(data.secret?.cloudflare_account_id ?? "");
+    setCfToken(data.secret?.cloudflare_api_token ?? "");
   }, [data]);
 
   if (!site) return null;
@@ -55,6 +59,18 @@ export function SettingsTab() {
     const { error } = await db().from("secret_settings").update({ pexels_api_key: pexels.trim() || null, unsplash_access_key: unsplash.trim() || null, updated_at: new Date().toISOString() }).eq("id", 1);
     if (error) { toast.error(error.message); return; }
     toast.success("Chaves de fotos salvas");
+  }
+  async function saveCloudflare() {
+    const { error } = await db()
+      .from("secret_settings")
+      .update({ cloudflare_account_id: cfAccountId.trim() || null, cloudflare_api_token: cfToken.trim() || null, updated_at: new Date().toISOString() })
+      .eq("id", 1);
+    if (error) {
+      const missing = /cloudflare_(account_id|api_token)/.test(error.message);
+      toast.error(missing ? "Falta rodar o patch 012 no Supabase (SQL Editor) antes de salvar a chave da Cloudflare. Veja docs/OPERACAO.md." : error.message);
+      return;
+    }
+    toast.success(cfAccountId.trim() && cfToken.trim() ? "Chave da Cloudflare salva. A próxima rodada do robô já gera capas ilustradas." : "Chave da Cloudflare apagada. O robô volta às fotos do Pexels.");
   }
   async function savePagespeed() {
     const { error } = await db().from("secret_settings").update({ pagespeed_api_key: pagespeed.trim() || null, updated_at: new Date().toISOString() }).eq("id", 1);
@@ -94,6 +110,27 @@ export function SettingsTab() {
             <input type="password" className={inputCls} value={unsplash} onChange={(e) => setUnsplash(e.target.value)} autoComplete="off" />
           </Field>
         </div>
+      </Panel>
+
+
+      <Panel title="Capas ilustradas (Cloudflare Workers AI)" actions={<button className={btnCls} onClick={saveCloudflare}>Salvar chaves</button>}>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Com os dois valores preenchidos, o robô gera a capa de cada artigo novo como ilustração no estilo do Pauta (grátis no plano Workers AI: 10.000 neurons/dia),
+          com crédito "Ilustração: Pauta" abaixo da capa. Se a Cloudflare falhar, ele usa uma foto do Pexels e o artigo publica normalmente. Apagar os dois campos desliga as ilustrações.
+          A chave fica guardada no banco, visível só para administradores — nunca aparece no site público.
+        </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Account ID da Cloudflare" hint="dash.cloudflare.com → página inicial da conta / Workers & Pages → Account ID">
+            <input type="password" className={inputCls} value={cfAccountId} onChange={(e) => setCfAccountId(e.target.value)} autoComplete="off" />
+          </Field>
+          <Field label="Token de API da Cloudflare" hint="dash.cloudflare.com → Workers AI → Use REST API → Create a Workers AI API Token">
+            <input type="password" className={inputCls} value={cfToken} onChange={(e) => setCfToken(e.target.value)} autoComplete="off" />
+          </Field>
+        </div>
+        <p className="mt-4 text-sm text-muted-foreground">
+          Sem botão de teste aqui: a API da Cloudflare não aceita chamada direto do navegador. Para conferir, salve e veja a próxima rodada do robô —
+          o log mostra "capas ilustradas via Cloudflare Workers AI (chave do banco)" e o primeiro artigo novo sai com ilustração.
+        </p>
       </Panel>
 
       <Panel title="Desempenho (PageSpeed Insights)" actions={<div className="flex gap-2"><button className="text-sm font-semibold text-primary" onClick={testPagespeed}>Testar</button><button className={btnCls} onClick={savePagespeed}>Salvar chave</button></div>}>

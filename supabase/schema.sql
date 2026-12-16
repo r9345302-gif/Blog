@@ -959,3 +959,21 @@ create policy "niche_api_keys admin" on public.niche_api_keys
   with check (public.has_role(auth.uid(), 'admin'));
 commit;
 -- DESFAZER: drop table if exists public.niche_api_keys;
+-- ---- Patch 012: chave da Cloudflare no banco (capas ilustradas pelo painel; tabela fechada)
+begin;
+alter table public.secret_settings
+  add column if not exists cloudflare_account_id text,
+  add column if not exists cloudflare_api_token text,
+  add column if not exists pagespeed_api_key text;
+revoke all on public.secret_settings from anon;
+grant select, update on public.secret_settings to authenticated;
+grant all on public.secret_settings to service_role;
+alter table public.secret_settings enable row level security;
+drop policy if exists "secret admin read" on public.secret_settings;
+create policy "secret admin read" on public.secret_settings for select to authenticated
+  using (public.has_role(auth.uid(), 'admin'));
+drop policy if exists "secret admin update" on public.secret_settings;
+create policy "secret admin update" on public.secret_settings for update to authenticated
+  using (public.has_role(auth.uid(), 'admin')) with check (public.has_role(auth.uid(), 'admin'));
+commit;
+-- DESFAZER: alter table public.secret_settings drop column if exists cloudflare_account_id, drop column if exists cloudflare_api_token;

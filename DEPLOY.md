@@ -74,6 +74,7 @@ O `schema.sql` completo só serve para projetos novos. Num projeto antigo, rode 
 | `009-imagens-das-fontes.sql` | Imagem principal da página de referência | Antes de subir o código |
 | `010-dados-da-head.sql` | Os três dados com fonte na faixa da head | Antes de subir o código |
 | `011-chave-por-nicho.sql` | Uma chave do Gemini por nicho (tabela fechada para visitantes) | **Antes de subir o código desta versão** |
+| `012-chave-cloudflare-no-banco.sql` | Account ID + token da Cloudflare em `secret_settings` (capas ilustradas pelo painel) | Antes de salvar a chave no painel; o código pode subir antes |
 
 ## 6. Segurança
 
@@ -83,4 +84,4 @@ O `schema.sql` completo só serve para projetos novos. Num projeto antigo, rode 
 
 ### Atualização: fontes de referência e imagens grátis
 1. Rode `supabase/patches/006-fontes-de-referencia.sql` no SQL Editor **antes** de subir o código novo.
-2. Opcional (GitHub → Settings → Secrets → Actions): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (capas ilustradas grátis via Workers AI; ver `docs/OPERACAO.md`), `PEXELS_API_KEY`, `UNSPLASH_ACCESS_KEY`.
+2. Capas ilustradas grátis via Cloudflare Workers AI: rode `supabase/patches/012-chave-cloudflare-no-banco.sql` e salve Account ID + token em Admin → Configurações gerais → Capas ilustradas (ver `docs/OPERACAO.md`). Opcional (GitHub → Settings → Secrets → Actions): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` (fallback), `PEXELS_API_KEY`, `UNSPLASH_ACCESS_KEY`.

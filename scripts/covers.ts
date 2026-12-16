@@ -1,7 +1,8 @@
 /**
  * Capas ilustradas dos artigos. Só roda no robô (Node) — nunca no navegador.
  *
- * Com os secrets da Cloudflare (CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN), o robô gera a capa
+ * Com a chave da Cloudflare salva no banco (Configurações gerais → Capas ilustradas, tabela
+ * secret_settings; secrets do GitHub só como fallback), o robô gera a capa
  * no Workers AI (FLUX.1 schnell, plano gratuito) sempre no estilo fixo do Pauta, recorta para 16:9,
  * envia ao Storage público "post-images" e grava capa, miniatura, alt e crédito "Ilustração: Pauta".
  * Se a Cloudflare não estiver configurada, falhar, estourar a cota ou devolver imagem inválida, a
@@ -33,6 +34,8 @@ export interface CoverOptions {
   fetchImpl?: typeof fetch;
   /** Chave do Pexels para o fallback quando a ilustração falha. */
   pexelsKey?: string | null;
+  /** Account ID + token da Cloudflare salvos no banco (secret_settings). Vencem os secrets do ambiente. */
+  cloudflare?: { accountId?: string | null; token?: string | null } | null;
 }
 
 interface Img {
@@ -103,27 +106,51 @@ export function buildIllustratedCoverPrompt(subject: string): string {
   ).slice(0, 2000);
 }
 
-/** Secrets da Cloudflare. O nome oficial é CLOUDFLARE_API_TOKEN; CLOUDFLARE_AI_TOKEN (antigo) segue aceito. */
+export interface CloudflareConfig { accountId: string; token: string }
+
+/**
+ * Credenciais da Cloudflare. Caminho principal: banco (secret_settings, salvo pelo painel admin,
+ * igual Pexels/Unsplash). Fallback opcional: secrets do ambiente (CLOUDFLARE_ACCOUNT_ID +
+ * CLOUDFLARE_API_TOKEN, alias antigo CLOUDFLARE_AI_TOKEN). Só vale par completo da mesma origem,
+ * para nunca misturar Account ID de uma conta com token de outra.
+ */
 export function cloudflareConfig(
   env: Record<string, string | undefined> = process.env,
-): { accountId: string; token: string } | null {
+  fromDb?: { accountId?: string | null; token?: string | null } | null,
+): CloudflareConfig | null {
+  const dbAccountId = (fromDb?.accountId || "").trim();
+  const dbToken = (fromDb?.token || "").trim();
+  if (dbAccountId && dbToken) return { accountId: dbAccountId, token: dbToken };
   const accountId = (env.CLOUDFLARE_ACCOUNT_ID || "").trim();
   const token = (env.CLOUDFLARE_API_TOKEN || env.CLOUDFLARE_AI_TOKEN || "").trim();
   return accountId && token ? { accountId, token } : null;
 }
 
+/** Remove credenciais de uma mensagem antes de logar/gravar (a chave nunca vai para log nem banco de runs). */
+export function redactSecrets(text: string, secrets: (string | null | undefined)[]): string {
+  let out = String(text ?? "");
+  for (const secret of secrets) {
+    const v = (secret || "").trim();
+    if (v.length >= 6) out = out.split(v).join("[oculto]");
+  }
+  return out;
+}
+
 /**
  * Geradores de capa:
- *  - cloudflare: Workers AI, FLUX.1 schnell. Secrets CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN;
+ *  - cloudflare: Workers AI, FLUX.1 schnell. Chave no banco (painel) ou, como fallback, secrets;
  *    o plano gratuito dá 10.000 neurons/dia (dezenas de capas por dia, muito acima do ritmo do blog).
  *  - pollinations: sem chave, mas serviço comunitário sem garantia.
  *  - gemini: modelo de imagem do Gemini (pago).
  * IMAGE_PROVIDER força a escolha; sem forçar, Cloudflare configurada vence, senão o comportamento antigo.
  */
-export function imageProvider(env: Record<string, string | undefined> = process.env): "gemini" | "cloudflare" | "pollinations" {
+export function imageProvider(
+  env: Record<string, string | undefined> = process.env,
+  fromDb?: { accountId?: string | null; token?: string | null } | null,
+): "gemini" | "cloudflare" | "pollinations" {
   const p = (env.IMAGE_PROVIDER || "").trim().toLowerCase();
   if (p === "gemini" || p === "cloudflare" || p === "pollinations") return p;
-  return cloudflareConfig(env) ? "cloudflare" : "gemini";
+  return cloudflareConfig(env, fromDb) ? "cloudflare" : "gemini";
 }
 
 /** Dimensões lidas do cabeçalho (JPEG/PNG/WebP), sem depender do sharp. Null se não reconhecer. */
@@ -183,9 +210,10 @@ export async function generateCloudflare(
   prompt: string,
   env: Record<string, string | undefined> = process.env,
   fetchImpl: typeof fetch = fetch,
+  fromDb?: { accountId?: string | null; token?: string | null } | null,
 ): Promise<{ data: Buffer; mime: string }> {
-  const cfg = cloudflareConfig(env);
-  if (!cfg) throw new Error("Faltam os secrets CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN.");
+  const cfg = cloudflareConfig(env, fromDb);
+  if (!cfg) throw new Error("Faltam o Account ID e o token da Cloudflare (Configurações gerais → Capas ilustradas).");
   // FLUX.1 schnell no Workers AI aceita só prompt + steps (sem width/height) e devolve JPEG quadrado
   // em base64; o recorte 16:9 é feito depois, no optimize(). 6 steps: qualidade boa gastando poucos neurons.
   const res = await fetchImpl(
@@ -279,7 +307,7 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
 
   const env = o.env ?? process.env;
   const fetchImpl = o.fetchImpl ?? fetch;
-  const provider = imageProvider(env);
+  const provider = imageProvider(env, o.cloudflare);
   const illustrated = provider === "cloudflare";
   let made = 0;
   for (const p of posts ?? []) {
@@ -305,7 +333,7 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
       if (illustrated) {
         // Assunto em inglês (cover_description do pipeline); estilo fixo do Pauta por cima.
         const subject = String(p.cover_hint || p.photo_keyword || p.title || "").trim();
-        img = await generateCloudflare(buildIllustratedCoverPrompt(subject), env, fetchImpl);
+        img = await generateCloudflare(buildIllustratedCoverPrompt(subject), env, fetchImpl, o.cloudflare);
         alt = `Ilustração sobre ${String(p.title ?? "").trim()}`.slice(0, 200);
       } else {
         const style = o.settings?.cover_style?.trim() || PAUTA_COVER_STYLE;
@@ -345,7 +373,8 @@ Escreva:
       made++;
       budget--;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const cfg = cloudflareConfig(env, o.cloudflare);
+      const msg = redactSecrets(e instanceof Error ? e.message : String(e), [cfg?.token, cfg?.accountId, o.cloudflare?.token]);
       // Fallback obrigatório: ilustração falhou (sem secret, cota, erro ou imagem inválida) ->
       // foto do Pexels, e o artigo segue publicado. Sem chave do Pexels, registra e segue sem capa.
       let fellBack = false;

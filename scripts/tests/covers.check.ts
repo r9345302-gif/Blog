@@ -7,6 +7,7 @@ import {
   imageProvider,
   makeCovers,
   PAUTA_COVER_STYLE,
+  redactSecrets,
   validateGeneratedImage,
 } from "../covers.ts";
 
@@ -217,4 +218,57 @@ test("sem Pexels e Cloudflare fora: registra erro, não lança e artigo fica sem
   assert.equal(made, 0);
   assert.equal((posts[0] as any).cover_url, "");
   assert.ok(db.runs.some((r: any) => r.status === "error"));
+});
+
+test("chave no banco vence secret do ambiente; par incompleto não mistura origens", () => {
+  const db = { accountId: "acc-banco", token: "tok-banco" };
+  const env = { CLOUDFLARE_ACCOUNT_ID: "acc-env", CLOUDFLARE_API_TOKEN: "tok-env" };
+  assert.deepEqual(cloudflareConfig(env, db), { accountId: "acc-banco", token: "tok-banco" });
+  assert.deepEqual(cloudflareConfig(env, { accountId: "acc-banco" }), { accountId: "acc-env", token: "tok-env" });
+  assert.deepEqual(cloudflareConfig({}, db), { accountId: "acc-banco", token: "tok-banco" });
+  assert.equal(cloudflareConfig({}, { token: "tok-banco" }), null);
+  assert.equal(imageProvider({}, db), "cloudflare");
+  assert.equal(imageProvider({}, null), "gemini");
+});
+
+test("sucesso lendo a chave do banco, sem nenhum secret no ambiente", async () => {
+  const posts = [post()];
+  const db = fakeDb(posts);
+  const jpeg = await fakeJpeg();
+  let seenUrl = "";
+  const fetchImpl = async (url: any, init: any) => {
+    seenUrl = String(url);
+    assert.equal(init.headers.Authorization, "Bearer " + "tok-banco-secreto");
+    return new Response(JSON.stringify({ success: true, result: { image: jpeg.toString("base64") } }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  const made = await makeCovers(baseOpts(db, {
+    env: {},
+    cloudflare: { accountId: "acc-banco", token: "tok-banco-secreto" },
+    fetchImpl,
+  }) as any);
+  assert.equal(made, 1);
+  assert.ok(seenUrl.includes("/accounts/acc-banco/ai/run/@cf/black-forest-labs/flux-1-schnell"));
+  assert.equal((posts[0] as any).cover_credit, "Ilustração: Pauta");
+  assert.ok(!JSON.stringify(db.runs).includes("tok-banco-secreto"));
+});
+
+test("erro da Cloudflare com chave do banco: fallback Pexels e token fora do log", async () => {
+  const posts = [post()];
+  const db = fakeDb(posts);
+  const fetchImpl = async (url: any) =>
+    String(url).includes("api.cloudflare.com")
+      ? new Response("falhou com tok-banco-secreto na mensagem", { status: 500 })
+      : pexelsOk();
+  const made = await makeCovers(baseOpts(db, {
+    env: {},
+    cloudflare: { accountId: "acc-banco", token: "tok-banco-secreto" },
+    fetchImpl,
+  }) as any);
+  assert.equal(made, 1);
+  assert.equal((posts[0] as any).cover_credit, "Foto: Ana / Pexels");
+  assert.ok(!JSON.stringify(db.runs).includes("tok-banco-secreto"));
+  assert.equal(redactSecrets("a tok-banco-secreto b", ["tok-banco-secreto"]), "a [oculto] b");
 });
