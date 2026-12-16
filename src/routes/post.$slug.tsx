@@ -13,7 +13,7 @@ import {
 import { PostByline, AboutAuthor, AboutAuthorPadrao } from "@/components/blog/PostAuthor";
 import { PostHero, PostCover, PostCoverCredit, PostFacts } from "@/components/blog/PostHero";
 import { ListCard, SectionTitle, minutosDeLeitura } from "@/components/blog/PostCards";
-import { ContinueLendo, btnPrimary } from "@/components/blog/Reading";
+import { ContinueLendo, btnPrimary, btnPrimaryCard } from "@/components/blog/Reading";
 import { nomeCurto } from "@/lib/taxonomy";
 import { alternarSalvo, useSalvo } from "@/lib/salvos";
 import { Comments } from "@/components/blog/Comments";
@@ -375,7 +375,7 @@ function PostPage() {
 
       <div className="site-gutter mx-auto max-w-7xl">
         <div className="mx-auto mt-11 grid max-w-[680px] gap-10 lg:max-w-none lg:grid-cols-[220px_minmax(0,680px)] lg:justify-center lg:gap-14">
-          <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-7 lg:self-start">
+          <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-7 lg:max-h-[calc(100dvh-3.5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pb-1 lg:pr-1 [scrollbar-width:thin]">
             <SumarioLateral itens={sumario} />
             <div className="rounded-[18px] bg-dark-card p-[24px] text-dark-card-ink">
               <h2 className="m-0 mb-2 text-[20px] font-extrabold">Depois deste guia</h2>
@@ -388,14 +388,17 @@ function PostPage() {
                 <Link
                   to="/post/$slug"
                   params={{ slug: proximoGuia.slug }}
-                  className={`${btnPrimary} w-full min-w-0 rounded-[18px] px-4 py-3 text-center text-[15px] leading-[1.35]`}
+                  className={`${btnPrimaryCard} w-full min-w-0 justify-start px-4 text-left text-[15px]`}
                 >
                   <span className="min-w-0">
-                    Ler: {proximoGuia.title} (
-                    {minutosDeLeitura(
-                      proximoGuia as { word_count?: number | null; content?: string },
-                    )}{" "}
-                    min) →
+                    Ler: {proximoGuia.title}{" "}
+                    <span className="whitespace-nowrap">
+                      (
+                      {minutosDeLeitura(
+                        proximoGuia as { word_count?: number | null; content?: string },
+                      )}{" "}
+                      min) →
+                    </span>
                   </span>
                 </Link>
               )}

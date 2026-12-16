@@ -27,6 +27,22 @@ export const btnGhost =
 export const btnGhostDark =
   "inline-flex min-h-[48px] max-w-full items-center justify-center gap-2 rounded-full border border-white/45 bg-transparent px-[26px] py-3 text-center text-base font-bold leading-[1.1] text-dark-card-ink transition [overflow-wrap:anywhere] hover:border-[#ffa26b] hover:text-[#ffa26b]";
 
+/**
+ * Variantes para botões de leitura com título longo, que quebram em várias
+ * linhas (coluna lateral do artigo, "Continue lendo", Comece por aqui).
+ * Sem `rounded-full`: num botão alto e estreito o raio de pílula vira uma
+ * elipse desproporcional — e acrescentar `rounded-[18px]` depois da base
+ * não resolve, porque na cascata do Tailwind o `rounded-full` vencia.
+ * Raio fixo de 16px (rounded-2xl), proporcional em qualquer altura.
+ * Alinhamento (justify/text) fica por conta de cada uso.
+ */
+export const btnPrimaryCard =
+  "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl bg-primary-btn px-5 py-3.5 font-bold leading-[1.35] text-white transition [overflow-wrap:anywhere] hover:bg-primary-btn-hover";
+export const btnGhostCard =
+  "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl border border-foreground bg-transparent px-5 py-3.5 font-bold leading-[1.35] text-foreground transition [overflow-wrap:anywhere] hover:border-primary hover:text-orange-text";
+export const btnGhostDarkCard =
+  "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl border border-white/45 bg-transparent px-5 py-3.5 font-bold leading-[1.35] text-dark-card-ink transition [overflow-wrap:anywhere] hover:border-[#ffa26b] hover:text-[#ffa26b]";
+
 /** Guia em destaque do hero e do menu mobile (slug real, com fallback). */
 export const GUIA_DESTAQUE_SLUG = "primeiro-salario-como-organizar";
 
@@ -210,10 +226,11 @@ export function ContinueLendo({
           <Link
             to="/post/$slug"
             params={{ slug: proximo.slug }}
-            className={`${btnPrimary} min-h-[52px] min-w-0 flex-[1_1_100%] rounded-[24px] px-[22px] py-3.5 text-center leading-[1.35]`}
+            className={`${btnPrimaryCard} min-w-0 flex-[1_1_100%] justify-center px-[22px] text-center text-base`}
           >
             <span className="min-w-0">
-              Ler: {proximo.title} ({minutosDeLeitura(proximo)} min) →
+              Ler: {proximo.title}{" "}
+              <span className="whitespace-nowrap">({minutosDeLeitura(proximo)} min) →</span>
             </span>
           </Link>
         )}
@@ -221,7 +238,7 @@ export function ContinueLendo({
           <Link
             to="/nicho/$slug"
             params={{ slug: assuntoSlug }}
-            className={`${btnGhostDark} min-h-[52px] min-w-0 flex-[1_1_220px] rounded-[24px] px-[22px] py-3.5 text-center leading-[1.35]`}
+            className={`${btnGhostDarkCard} min-w-0 flex-[1_1_220px] justify-center px-[22px] text-center text-base`}
           >
             <span className="min-w-0">Ver a trilha de {assuntoNome ?? "assunto"} →</span>
           </Link>
@@ -229,7 +246,7 @@ export function ContinueLendo({
         <Link
           to="/comecar"
           hash="salvos"
-          className={`${btnGhostDark} min-h-[52px] min-w-0 flex-[1_1_220px] rounded-[24px] px-[22px] py-3.5 text-center leading-[1.35]`}
+          className={`${btnGhostDarkCard} min-w-0 flex-[1_1_220px] justify-center px-[22px] text-center text-base`}
         >
           <span className="min-w-0">Meus salvos</span>
         </Link>

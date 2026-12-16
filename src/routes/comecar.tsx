@@ -7,8 +7,8 @@ import {
   ColunaDireto,
   INDICACOES,
   ListaSalvos,
-  btnGhost,
-  btnPrimary,
+  btnGhostCard,
+  btnPrimaryCard,
   minutosDeLeitura,
   resolverIndicacao,
 } from "@/components/blog/Reading";
@@ -84,16 +84,17 @@ function ComecarPage() {
                   <Link
                     to="/post/$slug"
                     params={{ slug: artigo.slug }}
-                    className={`${btnPrimary} min-w-0 rounded-[24px] text-left leading-[1.35]`}
+                    className={`${btnPrimaryCard} min-w-0 justify-start text-left text-base`}
                   >
                     <span className="min-w-0">
-                      Ler: {artigo.title} ({minutosDeLeitura(artigo)} min) →
+                      Ler: {artigo.title}{" "}
+                      <span className="whitespace-nowrap">({minutosDeLeitura(artigo)} min) →</span>
                     </span>
                   </Link>
                   <Link
                     to="/nicho/$slug"
                     params={{ slug: ind.assuntoSlug }}
-                    className={`${btnGhost} min-w-0 rounded-[24px] text-left leading-[1.35]`}
+                    className={`${btnGhostCard} min-w-0 justify-start text-left text-base`}
                   >
                     <span className="min-w-0">Trilha do assunto</span>
                   </Link>

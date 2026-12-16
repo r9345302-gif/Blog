@@ -302,8 +302,11 @@ export function BarraProgressoLeitura() {
   );
 }
 
-/** Sumário lateral (desktop): fica no contêiner sticky da coluna direita, com
- *  destaque da seção atual (scroll-spy, como no MVP). */
+/** Sumário lateral (desktop): fica dentro do contêiner sticky da coluna
+ *  lateral (o <aside> da rota do artigo), com destaque da seção atual
+ *  (scroll-spy, como no MVP). NÃO pode ser sticky ele mesmo: sticky aninhado
+ *  fazia o índice deslizar por cima do cartão "Depois deste guia" ao rolar.
+ *  Quem gruda é só o aside, com altura máxima e rolagem interna próprias. */
 export function SumarioLateral({ itens }: { itens: ItemSumario[] }) {
   const [ativo, setAtivo] = useState(itens[0]?.id ?? "");
   useEffect(() => {
@@ -323,7 +326,7 @@ export function SumarioLateral({ itens }: { itens: ItemSumario[] }) {
   return (
     <nav
       aria-labelledby="sumario-titulo"
-      className="rounded-[18px] border border-border bg-card p-[20px_22px] lg:sticky lg:top-7 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
+      className="rounded-[18px] border border-border bg-card p-[20px_22px] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
     >
       <h2
         id="sumario-titulo"
