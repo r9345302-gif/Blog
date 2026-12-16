@@ -20,7 +20,7 @@
  * público mudou (post aprovado, configuração editada...), sem esperar o deploy diário.
  */
 import { createClient } from "@supabase/supabase-js";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { makeCovers } from "./covers.ts";
 import { fetchSourcesFor } from "./sources.ts";
 import { addSourceCovers } from "./source-covers.ts";
@@ -229,6 +229,70 @@ async function main() {
     await beat({ last_run_at: new Date().toISOString() });
     const { data: secret } = await db.from("secret_settings").select("*").eq("id", 1).single();
     const { data: settings } = await db.from("site_settings").select("*").eq("id", 1).single();
+    // TESTE TEMPORÁRIO de capa ilustrada (remover depois): scripts/teste-capa.json com
+    // {"acao":"criar"|"limpar","slug":"..."}. Cria post PENDENTE (não aparece no site),
+    // gera a capa pelo caminho real (Cloudflare do banco, fallback Pexels) e registra o
+    // resultado. Nunca loga valores de chave, só presença/ausência.
+    try {
+      if (existsSync("scripts/teste-capa.json")) {
+        const teste = JSON.parse(readFileSync("scripts/teste-capa.json", "utf8"));
+        const slugTeste = String(teste.slug || "teste-capa-ilustrada");
+        const colunas = secret ? Object.keys(secret) : [];
+        console.log(
+          `  🧪 TESTE DE CAPA (${teste.acao}): patch 012 ${colunas.includes("cloudflare_api_token") ? "aplicado" : "NÃO aplicado"}; ` +
+            `account_id salvo: ${secret?.cloudflare_account_id ? "sim" : "não"}; token salvo: ${secret?.cloudflare_api_token ? "sim" : "não"}.`,
+        );
+        if (teste.acao === "limpar") {
+          await db.from("posts").delete().eq("slug", slugTeste);
+          await db.storage.from("post-images").remove([`covers/${slugTeste}.jpg`, `thumbs/${slugTeste}.webp`]);
+          console.log(`  🧪 TESTE DE CAPA: post ${slugTeste} e imagem removidos.`);
+        } else {
+          const { data: existente } = await db.from("posts").select("id,cover_url,cover_credit").eq("slug", slugTeste).maybeSingle();
+          if (!existente) {
+            const { data: nichos } = await db.from("niches").select("id,image_source").limit(20);
+            const nicho = (nichos ?? []).find((n: any) => n.image_source !== "none") ?? (nichos ?? [])[0];
+            const { error: insErr } = await db.from("posts").insert({
+              niche_id: nicho?.id ?? null,
+              title: "[TESTE] Capa ilustrada: como guardar dinheiro todo mês",
+              slug: slugTeste,
+              excerpt: "Artigo de teste para verificar a geração da capa ilustrada. Não publicar.",
+              content: "## Teste\n\nArtigo temporário de teste da capa ilustrada do Pauta. Não publicar.",
+              meta_description: "Teste de capa ilustrada do Pauta.",
+              author_name: "Redação",
+              status: "pending",
+              cover_url: "",
+              cover_hint: "a glass jar with gold coins and a small green plant on a kitchen table, an envelope and a calculator beside it",
+              photo_keyword: "saving money jar coins",
+            });
+            if (insErr) console.warn(`  🧪 TESTE DE CAPA: falha ao criar post: ${insErr.message}`);
+          }
+          const { data: antes } = await db.from("posts").select("cover_url").eq("slug", slugTeste).maybeSingle();
+          if (antes && !antes.cover_url) {
+            await makeCovers({
+              db,
+              apiKey: "",
+              textModel: "gemini-2.5-flash",
+              imageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image",
+              settings,
+              pexelsKey: process.env.PEXELS_API_KEY || secret?.pexels_api_key,
+              cloudflare: { accountId: secret?.cloudflare_account_id, token: secret?.cloudflare_api_token },
+              env: { ...process.env, IMAGE_PROVIDER: "cloudflare" },
+              maxPerRun: 1,
+              maxPerDay: 20,
+              hasTime: () => true,
+            });
+          }
+          const { data: depois } = await db
+            .from("posts")
+            .select("status,cover_url,cover_thumb_url,cover_alt,cover_credit")
+            .eq("slug", slugTeste)
+            .maybeSingle();
+          console.log(`  🧪 TESTE DE CAPA resultado: ${JSON.stringify(depois)}`);
+        }
+      }
+    } catch (e) {
+      console.warn(`  🧪 TESTE DE CAPA falhou: ${e instanceof Error ? e.message : e}`);
+    }
     // Cada nicho usa a própria chave do Gemini: a cota é contada por chave, então um assunto
     // não consome o limite do outro. Sem chave cadastrada no nicho, ele espera (não usa a de outro).
     const { data: keyRows, error: keyErr } = await db
