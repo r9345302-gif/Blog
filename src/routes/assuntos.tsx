@@ -1,10 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { nicheCountsQuery, nichesQuery } from "@/lib/api";
 import { gruposDeAssuntos } from "@/lib/taxonomy";
 import { loadSite, seoHead } from "@/lib/seo";
-import { EmailSignup } from "@/components/blog/EmailSignup";
-import { blogConfig } from "@/data/blog.config";
+import { CartaoAssunto, numeroGrupo } from "@/components/blog/Reading";
 
 export const Route = createFileRoute("/assuntos")({
   loader: async ({ context: { queryClient } }) => {
@@ -33,85 +32,53 @@ function AssuntosPage() {
   const grupos = gruposDeAssuntos(niches, totais);
 
   return (
-    <div className="site-gutter mx-auto max-w-6xl py-12">
-      <p className="text-xs font-bold uppercase tracking-widest text-primary">Índice</p>
-      <h1 className="mt-2 text-[clamp(1.65rem,3.3vw,2.35rem)] font-black tracking-tight">
-        Assuntos
-      </h1>
-      <p className="mt-3 max-w-2xl text-lg leading-snug text-muted-foreground">
-        Cada assunto trata de uma vida possível — não de um manual genérico. Escolha o que mais
-        parece com a sua e comece por ali.
-      </p>
+    <div className="site-gutter mx-auto max-w-7xl">
+      <div className="max-w-[860px] pt-[52px]">
+        <p className="m-0 mb-3.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text">
+          Casa · Mente · Bolso
+        </p>
+        <h1 className="m-0 mb-4 text-[38px] font-extrabold leading-[1.15] tracking-[-0.02em]">
+          Assuntos
+        </h1>
+        <p className="m-0 font-serif text-[21px] leading-[1.55] text-muted-foreground">
+          Oito nichos, três frentes. Escolha o assunto que combina com o seu momento — cada um tem
+          guias curtos, na ordem em que você precisa deles.
+        </p>
+      </div>
 
       {grupos.map((g) => (
-        <section key={g.slug} aria-labelledby={`grupo-${g.slug}`} className="mt-12">
-          <div className="border-b-2 border-ink pb-2">
+        <section
+          key={g.slug}
+          id={`grupo-${g.slug}`}
+          aria-labelledby={`grupo-titulo-${g.slug}`}
+          className="mt-[76px] scroll-mt-8 max-md:mt-14"
+        >
+          <div className="mb-7 border-b-2 border-foreground pb-3.5">
             <h2
-              id={`grupo-${g.slug}`}
-              className="inline-block bg-ink px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-foreground"
+              id={`grupo-titulo-${g.slug}`}
+              className="m-0 text-[28px] font-extrabold leading-[1.2] tracking-[-0.01em]"
             >
+              {numeroGrupo(g.slug) && (
+                <span className="mr-2.5 text-orange-text">{numeroGrupo(g.slug)}</span>
+              )}
               {g.nome}
             </h2>
+            <p className="m-0 mt-1.5 text-[15.5px] text-muted-foreground">{g.descricao}</p>
           </div>
-          <p className="mt-3 text-sm text-muted-foreground">{g.descricao}</p>
-
-          <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-[18px] md:grid-cols-2 lg:grid-cols-3">
             {g.assuntos.map((a) => (
-              <li
+              <CartaoAssunto
                 key={a.id}
-                className="flex flex-col rounded-[18px] border border-border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="text-lg font-bold leading-snug">
-                    <Link
-                      to="/nicho/$slug"
-                      params={{ slug: a.slug }}
-                      className="hover:text-primary"
-                    >
-                      {a.nomeCurto}
-                    </Link>
-                  </h3>
-                  <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    {a.emBreve ? "em breve" : `${a.total} ${a.total === 1 ? "artigo" : "artigos"}`}
-                  </span>
-                </div>
-                <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">
-                  {a.descricaoCurta}
-                </p>
-                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-bold uppercase tracking-wider">
-                  <Link
-                    to="/nicho/$slug"
-                    params={{ slug: a.slug }}
-                    className="text-primary hover:underline"
-                  >
-                    {a.emBreve ? "Conhecer o assunto →" : "Ler os artigos →"}
-                  </Link>
-                </div>
-              </li>
+                grupoNome={g.nome}
+                nomeCurto={a.nomeCurto}
+                descricao={a.descricaoCurta}
+                total={a.total}
+                slug={a.slug}
+              />
             ))}
-          </ul>
+          </div>
         </section>
       ))}
-
-      <section
-        id="receber"
-        aria-labelledby="receber-titulo"
-        className="mt-16 scroll-mt-24 border-t border-border pt-10"
-      >
-        <h2 id="receber-titulo" className="text-2xl font-black tracking-tight">
-          {blogConfig.email.enviando
-            ? blogConfig.email.microcopy.home
-            : "Novos artigos, sem cadastro"}
-        </h2>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-          {blogConfig.email.enviando
-            ? "Um e-mail quando sair artigo novo."
-            : "Adicione o endereço do feed ao seu aplicativo de leitura."}
-        </p>
-        <div className="mt-5 max-w-xl">
-          <EmailSignup variante="faixa" />
-        </div>
-      </section>
     </div>
   );
 }

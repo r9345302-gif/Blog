@@ -1,254 +1,184 @@
-import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { chamadaEntrada, type EntradaHero } from "@/lib/hero-entradas";
+import type { Post } from "@/lib/types";
+import type { GrupoComAssuntos } from "@/lib/taxonomy";
+import { nomeCurto } from "@/lib/taxonomy";
 import { blogConfig } from "@/data/blog.config";
 import { withBase } from "@/lib/utils";
+import { Cover } from "./Cover";
+import { Meta } from "./PostCards";
+import { ProvaLeitura, btnGhost, btnPrimary, numeroGrupo, subGrupo } from "./Reading";
 
 /**
- * Head da home no formato editorial (MVP aprovado, formato maior pedido pelo
- * dono): texto e botões em cima, ilustração GRANDE em largura quase total
- * logo abaixo — sobre fundo escuro com canto inferior arredondado (28px),
- * H1 com no máximo 52px (ainda menor que o "pauta." de 64px) e, na base,
- * "Comece por aqui" com os cartões de entrada.
- *
- * PADRÃO DA HEAD (pedido do dono, com a captura): a base da ilustração tem
- * um degradê escuro forte (de transparente para o fundo escuro da head) e
- * a seção "Comece por aqui" sobe com margem negativa sobre esse degradê,
- * ficando um pouco em cima da imagem — uma camada sobre a outra, dando
- * textura à transição entre o hero e o resto da página. Nenhum crédito
- * visível sobre a imagem: sem legenda de capa/foto no hero (o alt continua,
- * só não é exibido na tela).
- *
- * CORTE FULL-BLEED (pedido do dono, com a captura): a ilustração vai de um
- * canto ao outro da tela — sai do container max-w-7xl, ocupa 100% da
- * largura sem cantos arredondados e sem margem lateral, com object-cover
- * em corte panorâmico (altura fixa por breakpoint). O charme é esse corte:
- * estante à esquerda, janela com a cidade à noite no centro e o casal à
- * direita, como na captura. Texto e botões continuam dentro do container
- * centralizado, com os espaçamentos laterais aprovados.
- *
- * Imagem: a ilustração do hero da home do MVP — um casal em casa, à noite,
- * organizando as contas à mesa (public/hero-home.webp). Sem crédito visível
- * sobre ela.
- *
- * POR QUE O FALLBACK NÃO É SÓ onError: o <img> do hero é pré-renderizado
- * (o site é estático) e carrega com prioridade alta, então ele pode dar 404
- * ANTES de o React hidratar e anexar o onError — nesse caso o erro já passou
- * e o handler nunca dispara, e o navegador deixa o retângulo preto com o
- * ícone de imagem quebrada. Foi exatamente o que aconteceu no ar com o
- * a801493: o onError existia no código, mas não salvou a imagem.
- *
- * Por isso a fonte inicial é SEMPRE a foto do Pexels (que existe), e a
- * ilustração só entra depois de um teste de carga em segundo plano
- * (new Image() em useEffect): se hero-home.webp carregar, trocamos para
- * ela; se falhar, ficamos no Pexels. O onError continua como segunda rede
- * de segurança, junto com uma checagem de imagem já falhada no ref — mas
- * nenhum dos dois é mais o único caminho.
+ * Parte inicial do MVP de leitura: capa de jornal que vende a leitura.
+ * Texto à esquerda, cartão do guia em destaque à direita, ilustração
+ * full-bleed com degradê na base e "Comece por aqui" sobreposto a ela.
+ * Sem captura de e-mail e sem crédito visível sobre a imagem.
  */
-const HERO_HOME = withBase("hero-home.webp");
-const pexelsUrl = (w: number) =>
-  `https://images.pexels.com/photos/5638815/pexels-photo-5638815.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
-const PEXELS_FALLBACK = pexelsUrl(1600);
-const PEXELS_SRCSET = `${pexelsUrl(1200)} 1200w, ${pexelsUrl(1600)} 1600w, ${pexelsUrl(2000)} 2000w, ${pexelsUrl(2400)} 2400w`;
-
 export function HomeHero({
-  pitch,
+  guia,
   grupos,
-  entradas,
+  totalGuias,
+  totalAssuntos,
 }: {
-  /** H1 da home (config). */
-  pitch: string;
-  /** Nomes dos grupos, do arquivo de dados (ex.: ["Casa", "Mente", "Bolso"]). */
-  grupos: string[];
-  /** Portas de entrada para os assuntos (até três). */
-  entradas: EntradaHero[];
+  guia: Post;
+  grupos: GrupoComAssuntos[];
+  totalGuias: number;
+  totalAssuntos: number;
 }) {
-  // Com três assuntos o cartão "Todos os assuntos" não entra (o link acima já leva lá).
-  const comTodos = entradas.length < 3;
-  const colunas = Math.min(3, entradas.length + (comTodos ? 1 : 0));
-  const [antes, depois] = pitch.includes("cada assunto")
-    ? pitch.split("cada assunto")
-    : [pitch, ""];
-  // Fonte inicial SEMPRE o Pexels (existe): a ilustração só entra depois
-  // de provar que carrega (useEffect abaixo). Assim o hero nunca nasce
-  // quebrado, mesmo que hero-home.webp ainda não esteja no ar.
-  const [fotoSrc, setFotoSrc] = useState(PEXELS_FALLBACK);
-  const fotoAlt =
-    fotoSrc === HERO_HOME
-      ? "Ilustração de um casal em casa, à noite, organizando as contas à mesa"
-      : "Mesa posta em casa ao anoitecer — foto de Askar Abayev no Pexels";
-  // Se hero-home.webp já estiver no ar, troca para a ilustração; se der
-  // 404, fica no Pexels. O teste roda em segundo plano, sem tocar no <img>.
-  useEffect(() => {
-    let cancelado = false;
-    const prova = new Image();
-    prova.onload = () => {
-      if (!cancelado) setFotoSrc(HERO_HOME);
-    };
-    prova.onerror = () => {
-      /* hero-home.webp ausente: fica no Pexels, sem imagem quebrada */
-    };
-    prova.src = HERO_HOME;
-    return () => {
-      cancelado = true;
-    };
-  }, []);
-  // Rede extra: se o <img> já chegou falhado na montagem (erro antes da
-  // hidratação), volta para o Pexels na hora.
-  const aoMontarImg = (el: HTMLImageElement | null) => {
-    if (el && el.complete && el.naturalWidth === 0) {
-      setFotoSrc((atual) => (atual === PEXELS_FALLBACK ? atual : PEXELS_FALLBACK));
-    }
-  };
-
   return (
-    <section
-      aria-labelledby="home-hero"
-      className="w-full overflow-hidden rounded-b-[28px] bg-ink text-ink-foreground"
-    >
-      <div className="site-gutter mx-auto max-w-7xl pb-10 pt-14 md:pt-16">
-        <div className="max-w-4xl">
-          {grupos.length > 0 && (
-            <p className="text-sm font-extrabold uppercase tracking-[0.22em] text-primary-bright">
-              {grupos.join(" · ")}
+    <>
+      <section
+        aria-labelledby="home-hero"
+        className="site-gutter mx-auto max-w-7xl pt-[54px] max-[760px]:pt-7"
+      >
+        <div className="grid items-center gap-[52px] min-[901px]:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] max-[900px]:gap-9">
+          <div>
+            <p className="m-0 mb-[18px] text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text">
+              {blogConfig.pitch}
             </p>
-          )}
-          <h1
-            id="home-hero"
-            className="mt-4 text-[clamp(2.4rem,5vw,3.25rem)] font-black leading-[1.04] tracking-tight"
-          >
-            {antes}
-            {depois !== "" && (
-              <>
-                <span className="text-primary-bright">cada assunto</span>
-                {depois}
-              </>
-            )}
-          </h1>
-          <p className="mt-5 max-w-[48rem] font-serif text-[clamp(1.2rem,2vw,1.5rem)] leading-[1.5] text-ink-foreground/85">
-            {blogConfig.pitchLongo}
-          </p>
-          <div className="mt-8 flex flex-wrap gap-4">
-            <Link
-              to="/assuntos"
-              className="inline-flex min-h-[52px] items-center whitespace-nowrap rounded-full bg-primary px-7 text-base font-bold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <h1
+              id="home-hero"
+              className="m-0 mb-5 text-[48px] font-extrabold leading-[1.1] tracking-[-0.02em] [text-wrap:balance] max-[760px]:text-[32px]"
             >
-              Ver os assuntos
-            </Link>
-            <Link
-              to="/arquivo"
-              className="inline-flex min-h-[52px] items-center whitespace-nowrap rounded-full border border-ink-foreground/40 px-7 text-base font-bold text-ink-foreground transition hover:border-primary hover:text-primary-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Últimos artigos
-            </Link>
+              O que ler hoje para organizar dinheiro, casa e cabeça — sem jargão.
+            </h1>
+            <p className="m-0 mb-[30px] max-w-[600px] font-serif text-[21.5px] leading-[1.55] text-muted-foreground max-[760px]:text-[19px]">
+              Guias curtos e práticos para quem mora sozinho, casais, famílias, autônomos e
+              neurodivergentes. Comece pelo guia em destaque, siga uma trilha por assunto ou salve
+              para ler depois — sem cadastro, direto na leitura.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 max-[760px]:[&>*]:flex-1">
+              <Link to="/post/$slug" params={{ slug: guia.slug }} className={btnPrimary}>
+                Ler o guia em destaque →
+              </Link>
+              <Link to="/assuntos" className={btnGhost}>
+                Explorar os assuntos
+              </Link>
+            </div>
+            <div className="mt-2.5">
+              <a
+                href="#quiz"
+                className="inline-flex min-h-[44px] items-center px-1.5 py-3 text-base font-bold text-foreground underline underline-offset-4 hover:text-orange-text"
+              >
+                Não sabe por onde começar? Responda em um toque ↓
+              </a>
+            </div>
+            <ProvaLeitura totalGuias={totalGuias} totalAssuntos={totalAssuntos} />
           </div>
-        </div>
-      </div>
 
-      {/* Ilustração full-bleed, de um canto ao outro da tela, como na
-          captura: fora do container, sem cantos arredondados e sem margem
-          lateral, com corte panorâmico (object-cover, altura por
-          breakpoint). A lógica de fonte inicial (Pexels) + probe para
-          hero-home.webp continua igual — só mudou o corte. */}
-      <div className="relative w-full overflow-hidden">
+          <Link
+            to="/post/$slug"
+            params={{ slug: guia.slug }}
+            className="group flex flex-col overflow-hidden rounded-[24px] border border-border bg-card text-foreground no-underline shadow-[0_18px_40px_rgba(60,35,10,0.14)] transition hover:-translate-y-1 hover:border-primary"
+          >
+            <span className="block aspect-[16/9] shrink-0 overflow-hidden">
+              <Cover
+                post={guia}
+                size="lg"
+                className="h-full w-full"
+                box="(max-width: 900px) 100vw, 520px"
+              />
+            </span>
+            <span className="flex flex-col gap-2.5 p-[24px_26px_26px]">
+              <span className="text-xs font-extrabold uppercase tracking-[0.14em] text-orange-text">
+                Guia em destaque
+                {guia.niche ? ` · ${nomeCurto(guia.niche.slug, guia.niche.name)}` : ""}
+              </span>
+              <span className="text-[25px] font-extrabold leading-[1.25] tracking-[-0.01em] group-hover:text-orange-text">
+                {guia.title}
+              </span>
+              {guia.excerpt && (
+                <span className="line-clamp-3 text-[15.5px] leading-[1.55] text-muted-foreground">
+                  {guia.excerpt}
+                </span>
+              )}
+              <span className="mt-1 flex items-center justify-between gap-3">
+                <Meta post={guia} />
+                <span className="whitespace-nowrap font-extrabold text-orange-text">
+                  Ler agora →
+                </span>
+              </span>
+            </span>
+          </Link>
+        </div>
+      </section>
+
+      {/* Ilustração full-bleed, de um canto ao outro, degradê na base e
+          "Comece por aqui" sobreposto — o charme é esse corte em camadas. */}
+      <figure className="relative m-0 mt-[52px] max-[760px]:mt-9">
         <img
-          ref={aoMontarImg}
-          src={fotoSrc}
-          srcSet={fotoSrc === PEXELS_FALLBACK ? PEXELS_SRCSET : undefined}
-          sizes={fotoSrc === PEXELS_FALLBACK ? "100vw" : undefined}
-          onError={() => {
-            setFotoSrc((atual) => (atual === PEXELS_FALLBACK ? atual : PEXELS_FALLBACK));
-          }}
-          alt={fotoAlt}
+          src={withBase("hero-home.webp")}
+          alt="Ilustração de um casal em casa à noite organizando contas e um caderno à mesa, com janela aberta para a cidade iluminada"
           width={1920}
           height={1280}
           loading="eager"
           fetchPriority="high"
           decoding="async"
-          className="h-[300px] w-full object-cover object-center sm:h-[400px] lg:h-[520px] xl:h-[600px]"
+          className="h-[clamp(340px,50vw,560px)] w-full object-cover [object-position:center_62%] max-[760px]:h-[clamp(300px,86vw,420px)]"
         />
-        <div className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-ink via-ink/70 to-transparent" />
-      </div>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-[linear-gradient(to_bottom,rgba(10,6,3,0),rgba(10,6,3,0.93))]"
+        />
+      </figure>
 
-      {/* "Comece por aqui" sobreposto à base da imagem: margem negativa
-          sobre o degradê, para a seção ficar um pouco em cima do hero e
-          dar a textura de camada da captura. Os cartões têm fundo sólido
-          (bg-ink) para o texto continuar legível sobre a imagem nos dois
-          temas — nada de fundo translúcido sobre a ilustração. */}
-      <div className="site-gutter relative z-10 mx-auto -mt-16 max-w-7xl pb-12 sm:-mt-20 lg:-mt-24">
-        {entradas.length > 0 && (
-          <div className="border-t border-ink-foreground/30 pt-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h2 className="text-[13px] font-extrabold uppercase tracking-[0.2em] text-ink-muted">
-                Comece por aqui
-              </h2>
-              {!comTodos && (
-                <Link
-                  to="/assuntos"
-                  className="text-xs font-bold text-primary-bright underline decoration-2 underline-offset-4 hover:text-ink-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                >
-                  Todos os assuntos →
-                </Link>
-              )}
-            </div>
-
-            <ul
-              className={`mt-4 grid gap-4 ${
-                colunas === 3 ? "sm:grid-cols-3" : colunas === 2 ? "sm:grid-cols-2" : ""
-              }`}
-            >
-              {entradas.map((e) => (
-                <li key={e.slug}>
-                  <Link
-                    to="/nicho/$slug"
-                    params={{ slug: e.slug }}
-                    className="group flex h-full flex-col rounded-[18px] border border-ink-foreground/10 bg-ink p-6 shadow-lg transition hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                  >
-                    <span className="flex flex-wrap items-center gap-2 text-xs font-extrabold uppercase tracking-[0.16em] text-primary-bright">
-                      {e.grupo}
-                      {e.emBreve && (
-                        <span className="border border-ink-foreground/50 px-1 py-0.5 text-[9px] tracking-[0.14em] text-ink-foreground/85">
-                          em breve
+      <section
+        aria-labelledby="comece-por-aqui"
+        className="site-gutter relative z-[2] mx-auto -mt-[84px] max-w-7xl max-[760px]:-mt-16"
+      >
+        <h2
+          id="comece-por-aqui"
+          className="m-0 mb-4 text-[15px] font-extrabold uppercase tracking-[0.16em] text-white [text-shadow:0_2px_14px_rgba(0,0,0,0.65)]"
+        >
+          Comece por aqui
+        </h2>
+        <div className="grid gap-5 min-[901px]:grid-cols-3">
+          {grupos.map((g) => {
+            const total = g.assuntos.reduce((soma, a) => soma + a.total, 0);
+            return (
+              <div
+                key={g.slug}
+                className="flex flex-col rounded-[18px] border border-white/[0.08] bg-dark-card p-[26px_26px_22px] text-dark-card-ink shadow-[0_18px_40px_rgba(60,35,10,0.14)]"
+              >
+                <h3 className="m-0 mb-1.5 text-[24px] font-extrabold tracking-[-0.01em]">
+                  {numeroGrupo(g.slug) && (
+                    <span className="mr-2 text-[#ffa26b]">{numeroGrupo(g.slug)}</span>
+                  )}
+                  {g.nome}
+                </h3>
+                <p className="m-0 mb-4 text-[15.5px] leading-normal text-dark-card-muted">
+                  {subGrupo(g.slug, g.descricao)}
+                </p>
+                <ul className="m-0 flex list-none flex-col p-0">
+                  {g.assuntos.map((a) => (
+                    <li key={a.id}>
+                      <Link
+                        to="/nicho/$slug"
+                        params={{ slug: a.slug }}
+                        className="flex min-h-[48px] w-full items-center justify-between gap-2.5 border-t border-white/[0.14] px-0.5 py-[13px] text-left text-base font-bold text-dark-card-ink no-underline hover:text-[#ffa26b]"
+                      >
+                        <span>{a.nomeCurto}</span>
+                        <span className="shrink-0 text-[#ffa26b]" aria-hidden>
+                          →
                         </span>
-                      )}
-                    </span>
-                    <span className="mt-2 font-serif text-[21px] font-semibold leading-snug group-hover:text-primary-bright">
-                      {e.titulo}
-                    </span>
-                    <span className="mt-1.5 line-clamp-2 text-[15px] leading-snug text-ink-muted">
-                      {e.texto}
-                    </span>
-                    <span className="mt-3 text-sm font-bold text-primary-bright">
-                      {chamadaEntrada(e)} →
-                    </span>
-                  </Link>
-                </li>
-              ))}
-
-              {comTodos && (
-                <li>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-auto pt-4">
                   <Link
                     to="/assuntos"
-                    className="group flex h-full flex-col justify-between rounded-[18px] border border-dashed border-ink-foreground/50 bg-ink p-6 shadow-lg transition hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                    hash={`grupo-${g.slug}`}
+                    className="inline-flex min-h-[44px] items-center px-0.5 py-2.5 text-left text-[14.5px] font-extrabold text-[#ffa26b] no-underline hover:underline"
                   >
-                    <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-ink-muted">
-                      O blog inteiro
-                    </span>
-                    <span className="mt-2 font-serif text-[21px] font-semibold leading-snug group-hover:text-primary-bright">
-                      Todos os assuntos
-                    </span>
-                    <span className="mt-1.5 line-clamp-2 text-[15px] leading-snug text-ink-muted">
-                      Do aluguel à saída das dívidas: veja tudo o que já está no ar e o que vem por
-                      aí.
-                    </span>
-                    <span className="mt-3 text-xs font-bold text-primary-bright">Explorar →</span>
+                    Explorar {g.nome} · {total === 1 ? "1 artigo" : `${total} artigos`} →
                   </Link>
-                </li>
-              )}
-            </ul>
-          </div>
-        )}
-      </div>
-    </section>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </>
   );
 }

@@ -17,19 +17,19 @@ export const GRUPOS: Grupo[] = [
   {
     slug: "casa",
     nome: "Casa",
-    descricao: "Aluguel, contas e a vida a dois ou em família.",
+    descricao: "Morar sozinho, a dois ou em família",
     ordem: 1,
   },
   {
     slug: "mente",
     nome: "Mente",
-    descricao: "Dinheiro quando a cabeça pesa ou a energia social acaba.",
+    descricao: "Dinheiro respeitando o seu ritmo",
     ordem: 2,
   },
   {
     slug: "bolso",
     nome: "Bolso",
-    descricao: "Renda irregular, dívidas e os primeiros passos.",
+    descricao: "Renda, dívidas e primeiros passos",
     ordem: 3,
   },
 ];

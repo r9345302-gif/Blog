@@ -9,10 +9,11 @@ import {
 } from "@/lib/api";
 import { gruposDeAssuntos } from "@/lib/taxonomy";
 import type { Post } from "@/lib/types";
-import { SectionTitle, ListCard } from "@/components/blog/PostCards";
-import { LoadMoreList } from "@/components/blog/LoadMoreList";
-import { EmailSignup } from "@/components/blog/EmailSignup";
-import { blogConfig } from "@/data/blog.config";
+import { SectionTitle, ListCard, Meta } from "@/components/blog/PostCards";
+import { CartaoAssunto, btnGhost } from "@/components/blog/Reading";
+import { Cover } from "@/components/blog/Cover";
+import { fetchPosts } from "@/lib/api";
+import { useState } from "react";
 import { loadSite, seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/nicho/$slug")({
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/nicho/$slug")({
     if (!niche) throw notFound();
     const [totais] = await Promise.all([
       queryClient.ensureQueryData(nicheCountsQuery(niches)),
-      queryClient.ensureQueryData(postsQuery({ nicheId: niche.id, limit: 12 })),
+      queryClient.ensureQueryData(postsQuery({ nicheId: niche.id, limit: 1000 })),
       queryClient.ensureQueryData(tagCountsQuery()),
       queryClient.ensureQueryData(postsQuery({ limit: 30 })),
     ]);
@@ -78,15 +79,21 @@ function NicheContent({
   assunto: ReturnType<typeof gruposDeAssuntos>[number]["assuntos"][number];
   grupos: ReturnType<typeof gruposDeAssuntos>;
 }) {
-  const { data: posts } = useSuspenseQuery(postsQuery({ nicheId: assunto.id, limit: 12 }));
+  const { data: posts } = useSuspenseQuery(postsQuery({ nicheId: assunto.id, limit: 1000 }));
   const { data: tagCounts } = useSuspenseQuery(tagCountsQuery());
   const { data: recentes } = useSuspenseQuery(postsQuery({ limit: 30 }));
   const { disclaimer } = Route.useLoaderData();
+  const [extras, setExtras] = useState<Post[]>([]);
+  const [carregando, setCarregando] = useState(false);
 
-  // Só aparece o assunto-irmão e o grupo dele.
   const grupo = grupos.find((g) => g.slug === assunto.grupoSlug);
   const irmaos = (grupo?.assuntos ?? []).filter((a) => a.id !== assunto.id);
   const vizinhos = new Set(irmaos.map((a) => a.id));
+  const outros = grupos
+    .filter((g) => g.slug !== assunto.grupoSlug)
+    .flatMap((g) => g.assuntos.map((a) => ({ assunto: a, grupoNome: g.nome })))
+    .sort((a, b) => b.assunto.total - a.assunto.total)
+    .slice(0, 4);
 
   const tagsDoAssunto = tagCounts
     .filter((t) => t.assuntos.includes(assunto.slug) && t.total >= 2)
@@ -95,82 +102,180 @@ function NicheContent({
 
   const proximos = recentes.filter((p) => p.niche_id && vizinhos.has(p.niche_id)).slice(0, 3);
 
+  // Trilha: destaque primeiro, depois do mais antigo ao mais recente.
+  const trilha = [...posts].sort(
+    (a, b) =>
+      Number(b.featured) - Number(a.featured) ||
+      (a.published_at ?? "").localeCompare(b.published_at ?? ""),
+  );
+  const passoPorId = new Map(trilha.map((p, i) => [p.id, i + 1]));
+  const capa = trilha[0];
+
+  async function carregarMais() {
+    setCarregando(true);
+    try {
+      const next = await fetchPosts({
+        nicheId: assunto.id,
+        limit: 12,
+        offset: posts.length + extras.length,
+      });
+      const ids = new Set([...posts, ...extras].map((p) => p.id));
+      setExtras((atual) => [...atual, ...next.filter((p) => !ids.has(p.id))]);
+    } finally {
+      setCarregando(false);
+    }
+  }
+
   return (
-    <div className="site-gutter mx-auto max-w-4xl py-12">
-      <p className="text-xs font-bold uppercase tracking-widest text-primary">Assunto</p>
-      <h1 className="mt-2 text-[clamp(1.65rem,3.3vw,2.35rem)] font-black tracking-tight">
-        {assunto.nome}
-      </h1>
+    <div className="site-gutter mx-auto max-w-7xl">
+      <nav
+        aria-label="Migalhas"
+        className="flex flex-wrap items-center gap-2 pt-9 text-[14.5px] font-semibold text-muted-foreground"
+      >
+        <Link
+          to="/"
+          className="inline-flex min-h-[44px] items-center px-1 py-2.5 hover:text-orange-text"
+        >
+          Início
+        </Link>
+        <span aria-hidden className="text-orange-text">
+          /
+        </span>
+        <Link
+          to="/assuntos"
+          className="inline-flex min-h-[44px] items-center px-1 py-2.5 hover:text-orange-text"
+        >
+          Assuntos
+        </Link>
+        <span aria-hidden className="text-orange-text">
+          /
+        </span>
+        <span aria-current="page" className="px-1 py-2.5 text-foreground">
+          {assunto.nomeCurto}
+        </span>
+      </nav>
 
-      {assunto.descricaoCurta && (
-        <p className="mt-3 max-w-2xl text-lg leading-snug text-muted-foreground">
-          {assunto.descricaoCurta}
+      <div className="max-w-[860px] pt-3">
+        <p className="m-0 mb-3.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text">
+          {grupo?.nome ?? "Assunto"}
         </p>
-      )}
-
-      <p className="mt-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-        {assunto.emBreve
-          ? "Primeiros artigos a caminho"
-          : `${assunto.total} ${assunto.total === 1 ? "artigo" : "artigos"}`}
-      </p>
-
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        {posts.length > 0 && (
-          <section aria-label="Comece aqui" className="w-full rounded-xl border bg-card p-4">
-            <h2 className="text-xs font-bold uppercase tracking-widest text-primary">
-              Comece aqui
-            </h2>
-            <ol className="mt-2 list-decimal pl-5">
-              {[...posts]
-                .sort(
-                  (a, b) =>
-                    Number(b.featured) - Number(a.featured) ||
-                    (a.published_at ?? "").localeCompare(b.published_at ?? ""),
-                )
-                .slice(0, 3)
-                .map((p) => (
-                  <li key={p.id}>
-                    <Link
-                      className="block py-2 font-semibold hover:underline"
-                      to="/post/$slug"
-                      params={{ slug: p.slug }}
-                    >
-                      {p.title}
-                    </Link>
-                  </li>
-                ))}
-            </ol>
-          </section>
+        <h1 className="m-0 mb-4 text-[38px] font-extrabold leading-[1.15] tracking-[-0.02em] [text-wrap:balance]">
+          {assunto.nomeCurto}
+        </h1>
+        {assunto.descricaoCurta && (
+          <p className="m-0 font-serif text-[21px] leading-[1.55] text-muted-foreground">
+            {assunto.descricaoCurta}
+          </p>
         )}
-        <details className="group">
-          <summary className="cursor-pointer text-sm font-semibold text-primary marker:content-none hover:underline">
+        <details className="mt-4">
+          <summary className="inline-flex min-h-[44px] cursor-pointer items-center px-1 py-2.5 font-bold text-orange-text hover:underline">
             Saiba mais
           </summary>
-          <div className="mt-3 max-w-2xl border-l-2 border-border pl-4">
-            <p className="text-sm leading-relaxed text-muted-foreground">
+          <div className="max-w-[720px] border-l-2 border-border pl-4">
+            <p className="text-[15px] leading-[1.65] text-muted-foreground">
               {assunto.descricaoLonga}
             </p>
             {disclaimer && (
-              <p className="mt-3 text-xs leading-relaxed text-muted-foreground/80">{disclaimer}</p>
+              <p className="mt-3 text-[13.5px] leading-[1.6] text-muted-foreground">{disclaimer}</p>
             )}
           </div>
         </details>
       </div>
 
+      {capa && (
+        <figure className="m-0 mt-9 overflow-hidden rounded-[24px] border border-border">
+          <Cover
+            post={capa}
+            size="lg"
+            className="h-[clamp(240px,34vw,380px)] w-full"
+            box="(max-width: 1280px) 100vw, 1168px"
+          />
+        </figure>
+      )}
+
+      {assunto.emBreve ? (
+        <EmptyNiche assunto={assunto} proximos={proximos} />
+      ) : (
+        <>
+          <section aria-labelledby="trilha-titulo" className="mt-[76px] max-md:mt-14">
+            <SectionTitle>
+              <span id="trilha-titulo">Leia nesta ordem</span>
+            </SectionTitle>
+            <p className="m-0 mb-6 max-w-[720px] leading-[1.6] text-muted-foreground">
+              A trilha deste assunto, do primeiro passo ao último. Comece pelo passo 1 e avance no
+              seu ritmo — cada guia leva de 5 a 7 minutos.
+            </p>
+            <ol className="m-0 list-none p-0">
+              {trilha.map((post, i) => (
+                <li key={post.id}>
+                  <Link
+                    to="/post/$slug"
+                    params={{ slug: post.slug }}
+                    className="group flex min-h-[64px] items-center gap-5 border-t border-border px-0.5 py-4 no-underline last:border-b"
+                  >
+                    <span className="text-[28px] font-black leading-none text-orange-text">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[19px] font-extrabold leading-[1.35] text-foreground group-hover:text-orange-text">
+                        {post.title}
+                      </span>
+                      <span className="mt-1 block">
+                        <Meta post={post} />
+                      </span>
+                    </span>
+                    <span aria-hidden className="shrink-0 font-extrabold text-orange-text">
+                      →
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section aria-labelledby="artigos-assunto-titulo" className="mt-[76px] max-md:mt-14">
+            <SectionTitle>
+              <span id="artigos-assunto-titulo">Artigos deste assunto</span>
+            </SectionTitle>
+            <div className="grid gap-[22px] md:grid-cols-2 lg:grid-cols-3">
+              {[...posts, ...extras].map((post) => (
+                <ListCard key={post.id} post={post} passo={passoPorId.get(post.id)} />
+              ))}
+            </div>
+            {posts.length + extras.length < assunto.total && (
+              <div className="mt-10 text-center">
+                <button
+                  type="button"
+                  onClick={carregarMais}
+                  disabled={carregando}
+                  className={btnGhost}
+                >
+                  {carregando ? "Carregando…" : "Carregar mais artigos"}
+                </button>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
       {tagsDoAssunto.length > 0 && (
-        <section aria-labelledby="niche-tags-title" className="mt-8">
-          <h2 id="niche-tags-title" className="text-xs font-bold uppercase text-muted-foreground">
-            Temas deste assunto · totais no site
+        <section aria-labelledby="niche-tags-title" className="mt-[76px] max-md:mt-14">
+          <h2
+            id="niche-tags-title"
+            className="m-0 mb-3 text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text"
+          >
+            Temas deste assunto
           </h2>
-          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {tagsDoAssunto.map((t) => (
               <li key={t.slug}>
                 <Link
                   to="/tag/$slug"
                   params={{ slug: t.slug }}
-                  className="text-sm font-semibold hover:text-primary"
+                  className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full border-[1.5px] border-foreground px-[18px] py-2.5 text-[14.5px] font-bold text-foreground hover:border-primary hover:text-orange-text"
                 >
-                  {t.name} <span className="font-normal text-muted-foreground">{t.total}</span>
+                  {t.name}{" "}
+                  <span className="ml-1.5 font-semibold text-muted-foreground">{t.total}</span>
                 </Link>
               </li>
             ))}
@@ -178,66 +283,30 @@ function NicheContent({
         </section>
       )}
 
-      {assunto.emBreve ? (
-        <EmptyNiche assunto={assunto} proximos={proximos} />
-      ) : (
-        <div className="mt-12">
-          <SectionTitle>Artigos</SectionTitle>
-          <LoadMoreList
-            key={assunto.id}
-            initial={posts}
-            pageSize={blogConfig.porPagina}
-            filter={{ nicheId: assunto.id }}
-          />
-        </div>
-      )}
-
-      {irmaos.length > 0 && (
-        <section aria-labelledby="other-niches-title" className="mt-16 border-t border-border pt-8">
-          <h2
-            id="other-niches-title"
-            className="text-xs font-bold uppercase tracking-widest text-muted-foreground"
+      {outros.length > 0 && (
+        <section aria-labelledby="outros-assuntos-titulo" className="mt-[76px] max-md:mt-14">
+          <SectionTitle
+            link={
+              <Link
+                to="/assuntos"
+                className="inline-flex min-h-[44px] items-center whitespace-nowrap px-1 py-2.5 font-extrabold text-orange-text hover:underline"
+              >
+                Ver todos →
+              </Link>
+            }
           >
-            Explore também
-          </h2>
-          <div className="mt-4 grid gap-6 sm:grid-cols-2">
-            {Object.entries(
-              irmaos.reduce<Record<string, typeof irmaos>>((acc, a) => {
-                (acc[a.grupoSlug] ||= []).push(a);
-                return acc;
-              }, {}),
-            ).map(([slug, lista]) => (
-              <div key={slug}>
-                <h3 className="text-[11px] font-bold uppercase tracking-widest text-primary">
-                  {grupos.find((g) => g.slug === slug)?.nome ?? "Outros assuntos"}
-                </h3>
-                <ul className="mt-2">
-                  {lista.map((a) => (
-                    <li key={a.id}>
-                      <Link
-                        to="/nicho/$slug"
-                        params={{ slug: a.slug }}
-                        className="group flex items-baseline justify-between gap-3 border-b border-border/60 py-2 text-sm font-semibold hover:text-primary"
-                      >
-                        <span>
-                          {a.nomeCurto}
-                          {a.emBreve && (
-                            <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-                              em breve
-                            </span>
-                          )}
-                        </span>
-                        <span
-                          aria-hidden
-                          className="text-muted-foreground group-hover:text-primary"
-                        >
-                          →
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <span id="outros-assuntos-titulo">Outros assuntos</span>
+          </SectionTitle>
+          <div className="grid gap-[18px] md:grid-cols-2 lg:grid-cols-4">
+            {outros.map(({ assunto: a, grupoNome }) => (
+              <CartaoAssunto
+                key={a.id}
+                grupoNome={grupoNome}
+                nomeCurto={a.nomeCurto}
+                descricao={a.descricaoCurta}
+                total={a.total}
+                slug={a.slug}
+              />
             ))}
           </div>
         </section>
@@ -246,7 +315,7 @@ function NicheContent({
   );
 }
 
-/** Assunto ainda sem artigo: continua visível, avisa e convida (sem bloquear a leitura). */
+/** Assunto ainda sem artigo: avisa e aponta para a leitura vizinha, sem e-mail. */
 function EmptyNiche({
   assunto,
   proximos,
@@ -255,44 +324,32 @@ function EmptyNiche({
   proximos: Post[];
 }) {
   return (
-    <section aria-labelledby="empty-niche-title" className="mt-10 border-t border-border pt-8">
-      <h2 id="empty-niche-title" className="text-xl font-bold">
-        Estamos preparando os primeiros artigos sobre {assunto.nomeCurto}.
-      </h2>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-        Este assunto já está no índice, mas ainda não tem texto publicado. Deixe seu e-mail para ser
-        avisado quando o primeiro sair — ou procure outro tema enquanto isso.
-      </p>
-
-      <div className="mt-5 max-w-xl">
-        <EmailSignup variante="assunto" assunto={assunto.nomeCurto} />
+    <section aria-labelledby="empty-niche-title" className="mt-[76px] max-md:mt-14">
+      <div className="rounded-[18px] border-[1.5px] border-dashed border-border bg-card px-7 py-[52px] text-center">
+        <h2 id="empty-niche-title" className="m-0 mb-2.5 text-[24px] font-extrabold">
+          Estamos preparando os primeiros artigos sobre {assunto.nomeCurto}.
+        </h2>
+        <p className="mx-auto m-0 mb-6 max-w-[480px] leading-[1.6] text-muted-foreground">
+          Este assunto já está no índice, mas ainda não tem texto publicado. Enquanto isso, leia os
+          guias da mesma frente.
+        </p>
+        <Link to="/assuntos" className={btnGhost}>
+          Ver todos os assuntos
+        </Link>
       </div>
 
       {proximos.length > 0 && (
         <>
-          <h3 className="mt-10 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+          <h3 className="mb-5 mt-[76px] text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text max-md:mt-14">
             Enquanto isso, leia
           </h3>
-          <div className="mt-4 grid gap-8 md:grid-cols-3">
+          <div className="grid gap-[22px] md:grid-cols-2 lg:grid-cols-3">
             {proximos.map((p) => (
-              <div key={p.id} className="[&_article]:grid-cols-1">
-                <ListCard
-                  post={p}
-                  box="(min-width: 1152px) 300px, (min-width: 768px) 33vw, 100vw"
-                />
-              </div>
+              <ListCard key={p.id} post={p} />
             ))}
           </div>
         </>
       )}
-
-      <Link
-        to="/busca"
-        search={{ q: "" }}
-        className="mt-6 inline-block text-sm font-bold text-primary hover:underline"
-      >
-        Buscar em todos os assuntos →
-      </Link>
     </section>
   );
 }

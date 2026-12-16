@@ -240,3 +240,22 @@ Os arquivos ficam em `public/`: `favicon.ico` (16 a 256 px), `icon-32.png`, `ico
 O `head` declara os ícones e o `site.webmanifest` em `src/routes/__root.tsx`. A imagem de compartilhamento padrão é `site_settings.og_image_url`; cada artigo usa a própria capa quando existe.
 
 Para trocar a marca, exporte o PNG com fundo transparente, gere os tamanhos e substitua os arquivos em `public/`. Manter os mesmos nomes evita mexer no código.
+
+## Design de leitura (dez/2026)
+
+O site segue o MVP de leitura aprovado: header de jornal editorial com
+"pauta." centralizado, lema abaixo, busca em gaveta, tema claro/escuro e
+botão **Salvos** com contador; navegação Início · Casa · Mente · Bolso ·
+Comece por aqui · Assuntos · Artigos · Sobre. Não há captura de e-mail nem
+página de assinatura — a conversão é a leitura: guia em destaque na home,
+quiz "Não sabe por onde começar?", página **Comece por aqui** (`/comecar`),
+trilha "Leia nesta ordem" em cada assunto e "Continue lendo" no fim do
+artigo.
+
+Os salvos ficam só no navegador do leitor (`localStorage`, chave
+`pauta:salvo:<slug>`, dono único em `src/lib/salvos.ts`): não vão para o
+banco, não sincronizam entre aparelhos e somem se o leitor limpar os dados
+do navegador. O arquivo (`/arquivo`) aceita busca por termos sem acento
+(`?q=`), filtro por assunto, filtro de salvos e ordenação; a gaveta de
+busca da header cai nele já filtrado. Comentários continuam no Supabase
+pela função `add_comment`.

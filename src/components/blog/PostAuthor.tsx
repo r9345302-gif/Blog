@@ -10,7 +10,7 @@ export function PostByline({ post }: { post: Post }) {
       <Link
         to="/autor/$slug"
         params={{ slug: post.author.slug }}
-        className="font-semibold text-foreground hover:text-primary"
+        className="font-bold text-foreground hover:text-orange-text"
       >
         {post.author.name}
       </Link>
@@ -24,7 +24,7 @@ export function AboutAuthor({ author }: { author: Author }) {
   return (
     <section
       aria-label="Sobre o autor"
-      className="mt-7 flex gap-4 rounded-[18px] border border-border bg-card p-[22px] shadow-sm"
+      className="mt-10 flex gap-5 rounded-[18px] border border-border bg-card p-[26px] shadow-[0_18px_40px_rgba(60,35,10,0.14)]"
     >
       {author.avatar_url ? (
         <img
@@ -35,26 +35,53 @@ export function AboutAuthor({ author }: { author: Author }) {
       ) : (
         <span
           aria-hidden
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-[19px] font-black text-primary-foreground"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-btn text-[22px] font-black text-white"
         >
           {inicial}
         </span>
       )}
       <div className="min-w-0">
-        <h2 className="text-[16.5px] font-extrabold">
-          <Link to="/autor/$slug" params={{ slug: author.slug }} className="hover:text-primary">
+        <h2 className="m-0 text-[19px] font-extrabold">
+          <Link to="/autor/$slug" params={{ slug: author.slug }} className="hover:text-orange-text">
             {author.name}
           </Link>
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">{authorSubtitle(author)}</p>
+        <p className="m-0 mt-1 text-[14.5px] text-muted-foreground">{authorSubtitle(author)}</p>
         {author.bio && (
-          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{author.bio}</p>
+          <p className="m-0 mt-2 whitespace-pre-line leading-[1.65] text-muted-foreground">
+            {author.bio}
+          </p>
         )}
         {author.disclosure && (
           <p className="mt-3 whitespace-pre-line border-l-4 border-border pl-4 text-sm text-muted-foreground">
             {author.disclosure}
           </p>
         )}
+      </div>
+    </section>
+  );
+}
+
+/** Sem perfil de autor acessível: cartão padrão "Equipe Pauta" do MVP. */
+export function AboutAuthorPadrao() {
+  return (
+    <section
+      aria-label="Sobre o autor"
+      className="mt-10 flex gap-[18px] rounded-[18px] border border-border bg-card p-[26px] shadow-[0_18px_40px_rgba(60,35,10,0.14)] max-[760px]:flex-col"
+    >
+      <span
+        aria-hidden
+        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-btn text-[24px] font-black text-white"
+      >
+        p.
+      </span>
+      <div className="min-w-0">
+        <h2 className="m-0 mb-1.5 mt-0.5 text-[19px] font-extrabold">Equipe Pauta</h2>
+        <p className="m-0 text-[15px] leading-[1.6] text-muted-foreground">
+          Escrevemos guias práticos de finanças pessoais para a vida real brasileira: casa, mente e
+          bolso, um assunto de cada vez. Conteúdo produzido com apoio de inteligência artificial e
+          revisão editorial, conferido antes de publicar.
+        </p>
       </div>
     </section>
   );

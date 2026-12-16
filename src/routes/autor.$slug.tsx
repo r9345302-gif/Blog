@@ -49,8 +49,11 @@ export const Route = createFileRoute("/autor/$slug")({
 function AuthorPage() {
   const { author: a, posts } = Route.useLoaderData();
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12">
-      <Link to="/sobre" className="text-sm text-muted-foreground hover:text-primary">
+    <div className="site-gutter mx-auto max-w-7xl pt-[52px]">
+      <Link
+        to="/sobre"
+        className="inline-flex min-h-[44px] items-center px-1 py-2.5 font-semibold text-muted-foreground hover:text-orange-text"
+      >
         Sobre os autores
       </Link>
       <div className="mt-6 flex items-start gap-5">
@@ -64,7 +67,9 @@ function AuthorPage() {
           />
         )}
         <div className="min-w-0">
-          <h1 className="break-words text-[clamp(1.65rem,3.3vw,2.35rem)] font-black">{a.name}</h1>
+          <h1 className="m-0 break-words text-[38px] font-extrabold leading-[1.15] tracking-[-0.02em]">
+            {a.name}
+          </h1>
           <p className="mt-2 text-muted-foreground">{authorSubtitle(a)}</p>
         </div>
       </div>
@@ -90,7 +95,9 @@ function AuthorPage() {
           ))}
       </div>
       <section className="mt-12">
-        <h2 className="mb-6 text-2xl font-black">Artigos</h2>
+        <h2 className="m-0 mb-7 border-b-2 border-foreground pb-3.5 text-[34px] font-extrabold max-md:text-[27px]">
+          Artigos
+        </h2>
         <LoadMoreList key={a.id} initial={posts} pageSize={12} filter={{ authorId: a.id }} />
       </section>
     </div>

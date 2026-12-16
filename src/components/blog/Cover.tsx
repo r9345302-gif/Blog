@@ -1,6 +1,7 @@
 import type { Post } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DefaultCover } from "./DefaultCover";
+import { nomeCurto } from "@/lib/taxonomy";
 
 /**
  * Capa do artigo: a imagem gerada por IA, quando existir (miniatura leve nas listas; `full` usa a imagem grande),
@@ -65,7 +66,7 @@ export function Cover({
           src={src}
           srcSet={srcSet || undefined}
           sizes={srcSet ? sizes : undefined}
-          alt={post.cover_alt?.trim() ?? ""}
+          alt={post.cover_alt?.trim() || post.title}
           width={full ? 2048 : 960}
           height={full ? 878 : 540}
           loading={full ? "eager" : "lazy"}
@@ -85,8 +86,8 @@ export function Cover({
 export function NicheBadge({ post }: { post: Post }) {
   if (!post.niche) return null;
   return (
-    <span className="inline-block bg-ink px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-foreground">
-      {post.niche.name}
+    <span className="inline-block self-start rounded-md bg-primary-btn px-2.5 py-[5px] text-[11.5px] font-extrabold uppercase tracking-[0.1em] text-white">
+      {nomeCurto(post.niche.slug, post.niche.name)}
     </span>
   );
 }

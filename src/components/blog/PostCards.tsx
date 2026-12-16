@@ -1,104 +1,129 @@
 import { Link } from "@tanstack/react-router";
 import type { Post } from "@/lib/types";
 import { formatDate } from "@/lib/api";
-import { Cover, NicheBadge } from "./Cover";
+import { nomeCurto } from "@/lib/taxonomy";
+import { Cover } from "./Cover";
 
-/** Linha de apoio do cartão: tempo de leitura + data (o autor é sempre o mesmo, não informa). */
-export function Meta({ post }: { post: Post }) {
-  const palavras = post.word_count || post.content?.split(/\s+/).filter(Boolean).length || 0;
-  const minutos = Math.max(1, Math.round(palavras / 220));
+/** Tempo de leitura em minutos, como nos cartões do MVP. */
+export function minutosDeLeitura(post: { word_count?: number | null; content?: string }): number {
+  const palavras = post.word_count || post.content?.split(/\s+/).filter(Boolean).length || 1100;
+  return Math.max(1, Math.round(palavras / 220));
+}
+
+/** Linha de apoio do cartão: tempo de leitura + data. */
+export function Meta({ post, claro }: { post: Post; claro?: boolean }) {
   return (
-    <div className="text-xs text-muted-foreground">
-      <span>{minutos} min de leitura</span>
+    <span className={`text-sm font-semibold ${claro ? "text-[#e8dcc9]" : "text-muted-foreground"}`}>
+      {minutosDeLeitura(post)} min de leitura
       <span className="mx-1.5" aria-hidden>
         ·
       </span>
       <time dateTime={post.published_at ?? undefined}>{formatDate(post.published_at)}</time>
-    </div>
+    </span>
   );
 }
 
+/** Selo do assunto do MVP: laranja de botão, texto branco, nome curto. */
+export function NicheBadge({ post }: { post: Post }) {
+  if (!post.niche) return null;
+  return (
+    <span className="inline-block self-start rounded-md bg-primary-btn px-2.5 py-[5px] text-[11.5px] font-extrabold uppercase tracking-[0.1em] text-white">
+      {nomeCurto(post.niche.slug, post.niche.name)}
+    </span>
+  );
+}
+
+/**
+ * Cartão de destaque do MVP: imagem cheia, degradê forte até o topo para o
+ * título nunca perder contraste sobre a parte clara da capa, conteúdo embaixo.
+ * As linhas da grade têm 280px (o grande ocupa duas + gap = 580px).
+ */
 export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
   return (
     <Link
       to="/post/$slug"
       params={{ slug: post.slug }}
-      // No mobile o cartão precisa de altura mínima para a imagem aparecer
-      // (todos os filhos são absolutos; sem ele o tile colapsaria a 0).
-      // No desktop as linhas da grade também são 280px, então o tile nunca
-      // sai da sua célula — sem depender de override por variante.
-      className="group relative block h-full min-h-[252px] overflow-hidden rounded-[18px] shadow-sm transition hover:shadow-lg"
+      className="group relative block h-full min-h-[260px] overflow-hidden rounded-[18px] border border-border text-white transition hover:-translate-y-1 hover:border-primary hover:shadow-[0_18px_40px_rgba(60,35,10,0.14)]"
     >
       <Cover
         post={post}
         size={large ? "lg" : "md"}
         full={!!large}
-        className="absolute inset-0 transition-transform duration-500 group-hover:scale-105"
+        className="absolute inset-0"
+        box={large ? "(max-width: 900px) 100vw, 760px" : "(max-width: 900px) 100vw, 480px"}
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/75 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 p-6">
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-[linear-gradient(to_top,rgba(12,7,3,0.95)_0%,rgba(12,7,3,0.84)_48%,rgba(12,7,3,0.38)_84%,rgba(12,7,3,0.14)_100%)]"
+      />
+      <div className="absolute inset-x-0 bottom-0 z-[2] p-[26px_28px] [text-shadow:0_1px_14px_rgba(0,0,0,0.5)]">
         <NicheBadge post={post} />
-        <h2
-          className={`mt-2 font-black leading-tight text-ink-foreground ${large ? "text-[clamp(1.35rem,2.4vw,1.9rem)]" : "text-lg"}`}
+        <h3
+          className={`mb-2 mt-3 font-extrabold leading-[1.22] tracking-[-0.01em] [overflow-wrap:anywhere] group-hover:text-[#ffb287] ${
+            large ? "max-w-[560px] text-[32px] max-md:text-[26px]" : "text-[22px]"
+          }`}
         >
           {post.title}
-        </h2>
-        <div className="mt-2 text-xs text-ink-foreground/80">
-          {Math.max(1, Math.round((post.word_count || 0) / 220))} min de leitura ·{" "}
-          {formatDate(post.published_at)}
-        </div>
+        </h3>
+        {large && post.excerpt && (
+          <p className="mb-2.5 max-w-[520px] text-[15.5px] leading-normal text-[#f0e4d4]">
+            {post.excerpt}
+          </p>
+        )}
+        <Meta post={post} claro />
       </div>
     </Link>
   );
 }
 
+/**
+ * Cartão padrão do MVP: capa 16/10, selo, título 21px, resumo, meta e
+ * "Ler →" no rodapé. O cartão inteiro é um único link.
+ */
 export function ListCard({
   post,
-  box = "(min-width: 640px) 220px, 100vw",
+  box = "(max-width: 760px) calc(100vw - 56px), (max-width: 1020px) 50vw, 400px",
+  passo,
 }: {
   post: Post;
-  box?: string;
+  box?: string | undefined;
+  /** "Passo N da trilha", na tela do assunto. */
+  passo?: number | undefined;
 }) {
   return (
-    <article className="group flex flex-col overflow-hidden rounded-[18px] border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
-      <Link
-        to="/post/$slug"
-        params={{ slug: post.slug }}
-        className="block min-h-[200px] sm:min-h-[240px] overflow-hidden"
-        aria-label={post.title}
-      >
-        {/* `box` é o `sizes` da imagem: quem empilha o cartão (ex.: a vitrine por assunto)
-            precisa passar a largura real, senão o navegador baixa a miniatura pequena e a estica. */}
-        <Cover
-          post={post}
-          size="sm"
-          className="h-full w-full transition-transform duration-500 group-hover:scale-105"
-          box={box}
-        />
-      </Link>
-      <div className="flex flex-col p-5 gap-3">
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <NicheBadge post={post} />
-        </div>
-        <Link to="/post/$slug" params={{ slug: post.slug }}>
-          <h3 className="mt-0 text-[17.5px] font-extrabold leading-snug group-hover:text-primary">
-            {post.title}
-          </h3>
-        </Link>
-        <div className="mt-0 shrink-0">
+    <Link
+      to="/post/$slug"
+      params={{ slug: post.slug }}
+      className="group flex h-full w-full flex-col overflow-hidden rounded-[18px] border border-border bg-card text-left text-foreground transition hover:-translate-y-1 hover:border-primary hover:shadow-[0_18px_40px_rgba(60,35,10,0.14)]"
+    >
+      <span className="block aspect-[16/10] shrink-0 overflow-hidden">
+        <Cover post={post} size="sm" className="h-full w-full" box={box} />
+      </span>
+      <span className="flex flex-1 flex-col gap-2.5 p-[20px_22px_22px]">
+        <NicheBadge post={post} />
+        {passo ? (
+          <span className="text-[13px] font-extrabold uppercase tracking-[0.1em] text-orange-text">
+            Passo {passo} da trilha
+          </span>
+        ) : null}
+        <h3 className="m-0 text-[21px] font-extrabold leading-[1.28] tracking-[-0.01em] [overflow-wrap:anywhere] group-hover:text-orange-text">
+          {post.title}
+        </h3>
+        {post.excerpt && (
+          <span className="m-0 line-clamp-3 text-[15.5px] leading-[1.55] text-muted-foreground">
+            {post.excerpt}
+          </span>
+        )}
+        <span className="mt-auto flex items-center justify-between gap-3 pt-1.5">
           <Meta post={post} />
-        </div>
-        <p className="mt-auto line-clamp-2 text-sm leading-relaxed text-muted-foreground shrink-0">
-          {post.excerpt}
-        </p>
-      </div>
-    </article>
+          <span className="whitespace-nowrap font-extrabold text-orange-text">Ler →</span>
+        </span>
+      </span>
+    </Link>
   );
 }
 
-/** Linha horizontal das "Últimas publicações" (MVP): thumb 118px à esquerda,
-    texto à direita, sem cartão — selo, título 16px e meta 12.5px.
-    A linha inteira é um único link, para o artigo ser clicável em qualquer ponto. */
+/** Linha horizontal compacta (usada onde o MVP pede lista, não grade). */
 export function RowCard({ post }: { post: Post }) {
   return (
     <Link
@@ -106,25 +131,23 @@ export function RowCard({ post }: { post: Post }) {
       params={{ slug: post.slug }}
       className="group grid grid-cols-[minmax(0,1fr)] gap-3 rounded-[12px] p-1 transition hover:bg-card hover:shadow-sm sm:grid-cols-[118px_1fr]"
     >
-      <div className="block aspect-[2/1] overflow-hidden rounded-[10px] sm:aspect-[4/3]">
+      <span className="block aspect-[2/1] overflow-hidden rounded-[10px] sm:aspect-[4/3]">
         <Cover
           post={post}
           size="sm"
-          className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+          className="h-full w-full"
           box="(min-width: 640px) 118px, 100vw"
         />
-      </div>
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <NicheBadge post={post} />
-        </div>
-        <h3 className="mt-1.5 text-base font-extrabold leading-snug group-hover:text-primary">
+      </span>
+      <span className="min-w-0">
+        <NicheBadge post={post} />
+        <h3 className="mt-1.5 text-base font-extrabold leading-snug group-hover:text-orange-text">
           {post.title}
         </h3>
-        <div className="mt-1 text-xs text-muted-foreground">
+        <span className="mt-1 block">
           <Meta post={post} />
-        </div>
-      </div>
+        </span>
+      </span>
     </Link>
   );
 }
@@ -137,20 +160,39 @@ export function SideCard({ post }: { post: Post }) {
       className="group grid grid-cols-[112px_1fr] gap-3"
     >
       <Cover post={post} size="sm" className="aspect-[4/3] rounded-[10px]" box="112px" />
-      <div>
-        <p className="text-sm font-semibold leading-snug group-hover:text-primary">{post.title}</p>
-        <p className="mt-1 text-[11px] text-muted-foreground">{formatDate(post.published_at)}</p>
-      </div>
+      <span>
+        <span className="block text-sm font-semibold leading-snug group-hover:text-orange-text">
+          {post.title}
+        </span>
+        <span className="mt-1 block text-[11px] text-muted-foreground">
+          {formatDate(post.published_at)}
+        </span>
+      </span>
     </Link>
   );
 }
 
-export function SectionTitle({ children }: { children: React.ReactNode }) {
+/** Título de seção do MVP: 34px, filete forte embaixo, nota/link à direita. */
+export function SectionTitle({
+  children,
+  nota,
+  link,
+}: {
+  children: React.ReactNode;
+  nota?: string;
+  link?: React.ReactNode;
+}) {
   return (
-    <div className="mb-5 border-b-2 border-ink">
-      <h2 className="inline-block bg-ink px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-foreground">
+    <div className="mb-7 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2 border-b-2 border-foreground pb-3.5">
+      <h2 className="m-0 min-w-0 text-[34px] font-extrabold leading-[1.15] tracking-[-0.02em] max-md:text-[27px]">
         {children}
       </h2>
+      {link ??
+        (nota ? (
+          <span className="whitespace-nowrap text-[15px] font-semibold text-muted-foreground max-md:hidden">
+            {nota}
+          </span>
+        ) : null)}
     </div>
   );
 }
@@ -164,7 +206,7 @@ export function PostList({
 }) {
   if (!posts.length) return <p className="py-10 text-muted-foreground">{empty}</p>;
   return (
-    <div className="space-y-5">
+    <div className="grid gap-[22px] md:grid-cols-2 lg:grid-cols-3">
       {posts.map((p) => (
         <ListCard key={p.id} post={p} />
       ))}

@@ -76,6 +76,7 @@ export default defineConfig({
             "/",
             "/arquivo/",
             "/assuntos/",
+            "/comecar/",
             "/sobre/",
             "/privacidade/",
             "/busca/",

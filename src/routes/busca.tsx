@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { postsQuery } from "@/lib/api";
 import { PostList } from "@/components/blog/PostCards";
-import { EmailSignup } from "@/components/blog/EmailSignup";
+import { btnPrimary } from "@/components/blog/Reading";
 import { loadSite, seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/busca")({
@@ -41,67 +41,94 @@ function SearchPage() {
   });
   const resultados = data ?? [];
 
+  const chip =
+    "inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full border-[1.5px] border-foreground bg-transparent px-[18px] py-2.5 text-[14.5px] font-bold text-foreground transition hover:border-primary hover:text-orange-text";
+
   return (
-    <div className="site-gutter mx-auto max-w-4xl py-12">
-      <h1 className="text-[clamp(1.65rem,3.3vw,2.35rem)] font-black">Buscar</h1>
+    <div className="site-gutter mx-auto max-w-7xl">
+      <div className="max-w-[860px] pt-[52px]">
+        <p className="m-0 mb-3.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text">
+          Arquivo
+        </p>
+        <h1 className="m-0 mb-4 text-[38px] font-extrabold leading-[1.15] tracking-[-0.02em]">
+          Buscar no Pauta
+        </h1>
+        <p className="m-0 font-serif text-[21px] leading-[1.55] text-muted-foreground">
+          Busque por palavra em todos os artigos publicados — ou comece por uma destas:
+        </p>
+      </div>
+
       <form
         role="search"
-        className="mt-6 flex flex-col gap-2 sm:flex-row"
+        className="mt-9 max-w-[580px]"
         onSubmit={(e) => {
           e.preventDefault();
           navigate({ to: "/busca", search: { q: value } });
         }}
       >
-        <label htmlFor="busca-pagina" className="sr-only">
-          Buscar artigos por palavra-chave
+        <label htmlFor="busca-pagina" className="mb-2 block font-bold">
+          Buscar artigos
         </label>
-        <input
-          id="busca-pagina"
-          type="search"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className="h-12 flex-1 border border-input bg-card px-4 text-lg outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
-          placeholder="Digite um assunto…"
-          autoFocus
-          autoComplete="off"
-        />
-        <button className="h-12 bg-primary px-6 font-bold text-primary-foreground transition hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-          Buscar
-        </button>
+        <div className="flex items-center gap-2">
+          <input
+            id="busca-pagina"
+            type="search"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className="h-11 min-w-0 flex-1 rounded-full border-[1.5px] border-foreground bg-card px-4 text-base text-foreground outline-none placeholder:text-muted-foreground"
+            placeholder="Ex.: dívidas, primeiro salário, TDAH…"
+            autoFocus
+            autoComplete="off"
+          />
+          <button className="h-11 shrink-0 rounded-full bg-primary-btn px-5 font-bold text-white transition hover:bg-primary-btn-hover">
+            Buscar
+          </button>
+        </div>
       </form>
 
-      <p role="status" aria-live="polite" className="mt-6 text-sm text-muted-foreground">
+      <div className="mt-4 flex flex-wrap gap-2">
+        {["dívidas", "reserva", "TDAH", "primeiro salário"].map((termo) => (
+          <button
+            key={termo}
+            type="button"
+            className={chip}
+            onClick={() => navigate({ to: "/busca", search: { q: termo } })}
+          >
+            {termo}
+          </button>
+        ))}
+      </div>
+
+      <p
+        role="status"
+        aria-live="polite"
+        className="mb-5 mt-[26px] text-[15.5px] font-bold text-muted-foreground"
+      >
         {q.trim().length < 2
           ? "Digite pelo menos duas letras."
           : isLoading
             ? "Buscando…"
             : resultados.length === 0
-              ? `Nenhum artigo encontrado para "${q}".`
+              ? `Nenhum artigo encontrado para “${q}”.`
               : `${resultados.length} ${resultados.length === 1 ? "artigo encontrado" : "artigos encontrados"}.`}
       </p>
 
-      <div className="mt-6">
-        {q.trim().length >= 2 && !isLoading && resultados.length > 0 && (
-          <PostList posts={resultados} />
-        )}
+      {q.trim().length >= 2 && !isLoading && resultados.length > 0 && (
+        <PostList posts={resultados} />
+      )}
 
-        {q.trim().length >= 2 && !isLoading && resultados.length === 0 && (
-          <div className="mt-4 space-y-6">
-            <div>
-              <p className="text-sm text-muted-foreground">
-                Tente outra palavra ou explore os assuntos do blog:
-              </p>
-              <Link
-                to="/assuntos"
-                className="mt-2 inline-block text-sm font-bold text-primary hover:underline"
-              >
-                Ver todos os assuntos →
-              </Link>
-            </div>
-            <EmailSignup variante="cartao" titulo="Avisamos quando sair artigo novo" />
-          </div>
-        )}
-      </div>
+      {q.trim().length >= 2 && !isLoading && resultados.length === 0 && (
+        <div className="rounded-[18px] border-[1.5px] border-dashed border-border bg-card px-7 py-[52px] text-center">
+          <h2 className="m-0 mb-2.5 text-[24px] font-extrabold">Nada por aqui — ainda</h2>
+          <p className="mx-auto m-0 mb-6 max-w-[440px] leading-[1.6] text-muted-foreground">
+            Nenhum artigo combina com essa busca. Tente uma palavra mais curta ou limpe os filtros
+            para ver tudo o que já foi publicado.
+          </p>
+          <Link to="/arquivo" search={{}} className={btnPrimary}>
+            Limpar busca e filtros
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

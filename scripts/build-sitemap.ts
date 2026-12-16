@@ -109,6 +109,7 @@ const urls = [
         .map((n) => ({ loc: `/arquivo/pagina/${n}`, pri: "0.5" }))
     : []),
   { loc: "/assuntos", pri: "0.6" },
+  { loc: "/comecar", pri: "0.7" },
   { loc: "/sobre", pri: "0.3" },
   // Assunto sem nenhum artigo publicado fica fora: a página existe, mas é noindex até estrear.
   ...niches

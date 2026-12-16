@@ -34,8 +34,12 @@ export function LoadMoreList({
       <PostList posts={posts} />
       {!done && (
         <div className="mt-10 text-center">
-          <button onClick={more} disabled={loading} className="border border-input px-4 py-2 text-sm hover:border-primary hover:text-primary disabled:opacity-50">
-            {loading ? "Carregando..." : "Carregar mais artigos ›"}
+          <button
+            onClick={more}
+            disabled={loading}
+            className="inline-flex min-h-[48px] items-center justify-center rounded-full border border-foreground bg-transparent px-[26px] py-3 text-base font-bold text-foreground transition hover:border-primary hover:text-orange-text disabled:opacity-50"
+          >
+            {loading ? "Carregando..." : "Carregar mais artigos"}
           </button>
         </div>
       )}

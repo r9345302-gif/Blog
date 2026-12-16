@@ -38,9 +38,11 @@ function TagPage() {
   const { data: posts } = useSuspenseQuery(postsQuery({ tagSlug: slug, limit: 12 }));
   const { total } = Route.useLoaderData();
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12">
-      <p className="text-xs font-bold uppercase tracking-widest text-primary">Tema</p>
-      <h1 className="mt-2 text-[clamp(1.65rem,3.3vw,2.35rem)] font-black tracking-tight">
+    <div className="site-gutter mx-auto max-w-7xl pt-[52px]">
+      <p className="m-0 mb-3.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text">
+        Tema
+      </p>
+      <h1 className="m-0 mb-4 text-[38px] font-extrabold leading-[1.15] tracking-[-0.02em]">
         {tag?.name}
       </h1>
       <p className="mt-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">

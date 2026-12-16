@@ -1,83 +1,52 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Calculator, Rss, Menu, Search, X } from "lucide-react";
+import { Bookmark, Menu, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { nicheCountsQuery, nichesQuery, settingsQuery } from "@/lib/api";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { gruposDeAssuntos } from "@/lib/taxonomy";
+import { settingsQuery } from "@/lib/api";
 import { blogConfig } from "@/data/blog.config";
-import { withBase } from "@/lib/utils";
+import { useSalvos } from "@/lib/salvos";
+import { GUIA_DESTAQUE_SLUG, btnPrimary } from "./Reading";
 import { ThemeToggle } from "./ThemeToggle";
 
 /**
- * Novo layout (MVP aprovado): masthead editorial estilo NYT/Guardian/Substack.
- * Faixa fina com a data, logo "pauta." grande e SEMPRE centralizado
- * (grid 1fr auto 1fr, 64px no desktop / 46px no mobile), busca em gaveta,
- * botão "Assinar grátis" sem quebrar linha e navegação em faixa própria
- * centrada com filete duplo. Respiro lateral maior (clamp 32–56px) em
- * toda a header e no rodapé, simétrico para o logo ficar no centro.
- * Tema claro/escuro: ThemeToggle visível no desktop e no menu mobile.
+ * Header de jornal editorial do MVP de leitura: faixa fina com data e
+ * atalhos, "pauta." centralizado e maior que qualquer título com o lema
+ * logo abaixo, busca discreta em gaveta, tema claro/escuro e Salvos com
+ * contador. Sem botão de assinar e sem captura de e-mail — a conversão
+ * aqui é o próximo artigo.
  */
 
-/** No rodapé, só o primeiro parágrafo do "Sobre nós", resumido (o texto completo fica na página Sobre). */
-function footerAbout(about?: string) {
-  const first = (about ?? "").split(/\n\s*\n/)[0]?.trim() ?? "";
-  return first.length > 200 ? `${first.slice(0, 197).trimEnd()}…` : first;
-}
-
-/** Marca + nome do site. A marca é o mesmo arquivo da aba, para o leitor reconhecer o veículo. */
-function Logo({ name, dark }: { name: string; dark?: boolean }) {
+function ContadorSalvos() {
+  const salvos = useSalvos();
+  if (salvos.length === 0) return null;
   return (
-    <Link to="/" className="flex items-center gap-2">
-      <img
-        src={withBase("logo-mark.png")}
-        alt=""
-        width={110}
-        height={34}
-        className="h-[22px] w-auto shrink-0 md:h-[26px]"
-        decoding="async"
-      />
-      <span
-        className={`text-3xl font-black tracking-tight ${dark ? "text-ink-foreground" : "text-foreground"}`}
-      >
-        {name.toLowerCase()}
-        <span className="text-primary">.</span>
-      </span>
-    </Link>
-  );
-}
-
-/** Logo grande do masthead: só o nome, centralizado, maior que qualquer título da página. */
-function MastheadLogo({ name }: { name: string }) {
-  return (
-    <Link to="/" aria-label={`${name} — Início`} className="inline-block">
-      <span className="masthead-logo font-black tracking-tight text-foreground">
-        {name.toLowerCase()}
-        <span className="text-primary">.</span>
-      </span>
-    </Link>
-  );
-}
-
-/** Selo discreto para assunto que ainda não tem artigo. */
-function EmBreve() {
-  if (!blogConfig.mostrarSeloEmBreve) return null;
-  return (
-    <span className="ml-1.5 whitespace-nowrap border border-border px-1 py-px text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-      em breve
+    <span className="ml-1.5 rounded-full bg-primary-btn px-2 py-[2px] text-[12.5px] font-extrabold leading-[1.4] text-white">
+      {salvos.length}
     </span>
   );
 }
 
-const BUSCAS_POPULARES = ["reserva de emergência", "morar sozinho", "sair das dívidas"];
+function BotaoSalvos() {
+  const salvos = useSalvos();
+  return (
+    <Link
+      to="/comecar"
+      hash="salvos"
+      aria-label={
+        salvos.length ? `Salvos para ler depois, ${salvos.length}` : "Salvos para ler depois"
+      }
+      className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-foreground bg-transparent px-[18px] py-2.5 text-[15px] font-bold text-foreground transition hover:border-primary hover:text-orange-text"
+    >
+      <Bookmark className="h-[17px] w-[17px] shrink-0" aria-hidden />
+      Salvos
+      <ContadorSalvos />
+    </Link>
+  );
+}
 
-/** Gaveta de busca: campo com 42px de altura e fonte de 14px, máx. 580px. */
+const SUGESTOES_BUSCA = ["dívidas", "reserva", "TDAH", "primeiro salário"];
+
+/** Gaveta de busca do MVP: label visível, campo 44px/16px e sugestões em chips. */
 function BuscaDrawer({ aberto, onClose }: { aberto: boolean; onClose: () => void }) {
   const [q, setQ] = useState("");
   const navigate = useNavigate();
@@ -99,95 +68,103 @@ function BuscaDrawer({ aberto, onClose }: { aberto: boolean; onClose: () => void
   if (!aberto) return null;
 
   function buscar(valor: string) {
-    navigate({ to: "/busca", search: { q: valor } });
+    navigate({ to: "/arquivo", search: { q: valor } });
     onClose();
   }
 
   return (
-    <div className="border-b bg-background">
-      <div className="site-gutter mx-auto max-w-6xl py-3">
+    <div id="gaveta-busca" className="border-t border-border bg-surface-2">
+      <div className="site-gutter mx-auto max-w-7xl pb-[26px] pt-[22px]">
         <form
           role="search"
+          className="mx-auto max-w-[580px]"
           onSubmit={(e) => {
             e.preventDefault();
             buscar(q);
           }}
-          className="mx-auto flex max-w-[580px] items-center gap-2 rounded-full border-[1.5px] border-input bg-card px-3 py-1"
         >
-          <Search className="h-[15px] w-[15px] shrink-0 text-muted-foreground" aria-hidden />
-          <label htmlFor="busca-gaveta" className="sr-only">
-            Buscar artigos
+          <label htmlFor="busca-gaveta" className="mb-2 block font-bold">
+            Buscar no Pauta
           </label>
-          <input
-            ref={inputRef}
-            id="busca-gaveta"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder='Buscar artigos — tente "reserva" ou "dívidas"'
-            autoComplete="off"
-            type="search"
-            className="search-drawer-input min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
-          />
-          <button
-            type="submit"
-            className="search-drawer-button shrink-0 whitespace-nowrap rounded-full bg-primary px-4 font-bold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Buscar
-          </button>
-        </form>
-        <p className="mt-2 text-center text-[11.5px] text-muted-foreground">
-          Populares:{" "}
-          {BUSCAS_POPULARES.map((termo, i) => (
-            <span key={termo}>
-              {i > 0 && " · "}
+          <div className="flex items-center gap-2">
+            <input
+              ref={inputRef}
+              id="busca-gaveta"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Ex.: dívidas, primeiro salário, TDAH…"
+              autoComplete="off"
+              type="search"
+              className="search-drawer-input min-w-0 flex-1 rounded-full border-[1.5px] border-foreground bg-card px-4 text-foreground outline-none placeholder:text-muted-foreground"
+            />
+            <button
+              type="submit"
+              className="search-drawer-button shrink-0 rounded-full bg-primary-btn px-5 font-bold text-white transition hover:bg-primary-btn-hover"
+            >
+              Buscar
+            </button>
+          </div>
+          <p className="mx-0.5 mb-0 mt-2.5 text-[13.5px] text-muted-foreground">
+            A busca filtra os artigos publicados por título, assunto e resumo. Ou comece por uma
+            destas:
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {SUGESTOES_BUSCA.map((termo) => (
               <button
+                key={termo}
                 type="button"
                 onClick={() => buscar(termo)}
-                className="font-semibold text-foreground underline decoration-primary/50 underline-offset-2 hover:text-primary"
+                className="min-h-[44px] whitespace-nowrap rounded-full border-[1.5px] border-foreground bg-transparent px-[18px] py-2.5 text-[14.5px] font-bold text-foreground transition hover:border-primary hover:text-orange-text"
               >
                 {termo}
               </button>
-            </span>
-          ))}{" "}
-          — aperte Enter para ver os resultados
-        </p>
+            ))}
+          </div>
+        </form>
       </div>
     </div>
   );
 }
 
+const NAV: { rotulo: string; to: string; hash?: string }[] = [
+  { rotulo: "Início", to: "/" },
+  { rotulo: "Casa", to: "/assuntos", hash: "grupo-casa" },
+  { rotulo: "Mente", to: "/assuntos", hash: "grupo-mente" },
+  { rotulo: "Bolso", to: "/assuntos", hash: "grupo-bolso" },
+  { rotulo: "Comece por aqui", to: "/comecar" },
+  { rotulo: "Assuntos", to: "/assuntos" },
+  { rotulo: "Artigos", to: "/arquivo" },
+  { rotulo: "Sobre", to: "/sobre" },
+];
+
 export function SiteHeader() {
   const { data: settings } = useQuery(settingsQuery());
-  const { data: niches = [] } = useQuery(nichesQuery());
-  const { data: totais = {} } = useQuery(nicheCountsQuery(niches));
   const [aberto, setAberto] = useState(false);
   const [buscaAberta, setBuscaAberta] = useState(false);
   const painelRef = useRef<HTMLDivElement>(null);
   const botaoRef = useRef<HTMLButtonElement>(null);
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-
-  const grupos = gruposDeAssuntos(niches, totais);
-  const emAssunto = (g: { assuntos: { slug: string }[] }) =>
-    g.assuntos.some((a) => pathname.replace(/\/$/, "") === `/nicho/${a.slug}`);
-
-  const [dataHoje, setDataHoje] = useState("Finanças pessoais");
   const buscaRef = useRef<HTMLButtonElement>(null);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const nome = settings?.site_name ?? "Pauta";
+
+  const [dataHoje, setDataHoje] = useState("Finanças pessoais, sem jargão");
   useEffect(() => {
-    setDataHoje(
-      new Date().toLocaleDateString("pt-BR", {
-        dateStyle: "full",
-        timeZone: "America/Sao_Paulo",
-      }),
-    );
+    const texto = new Date().toLocaleDateString("pt-BR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "America/Sao_Paulo",
+    });
+    setDataHoje(texto.charAt(0).toUpperCase() + texto.slice(1));
   }, []);
 
-  // Fecha o menu ao trocar de página.
   useEffect(() => {
     setAberto(false);
     setBuscaAberta(false);
   }, [pathname]);
 
-  // Esc fecha, e o Tab fica preso dentro do painel enquanto ele estiver aberto.
+  // Esc fecha o menu mobile, e o Tab fica preso dentro do painel enquanto aberto.
   useEffect(() => {
     if (!aberto) return;
     const painel = painelRef.current;
@@ -224,32 +201,41 @@ export function SiteHeader() {
     return () => document.removeEventListener("keydown", onKey);
   }, [aberto]);
 
+  const rotaAtual = pathname.replace(/\/$/, "") || "/";
+  const navAtivo = (to: string, hash?: string) => {
+    if (hash) return false;
+    if (to === "/") return rotaAtual === "/";
+    return rotaAtual === to || rotaAtual.startsWith(`${to}/`);
+  };
+
   return (
     <header className="bg-background">
-      {/* Faixa fina do topo: data, frase da semana e links rápidos. */}
-      <div className="border-b">
-        <div className="site-gutter mx-auto flex max-w-6xl items-center justify-between gap-4 py-2 text-xs text-muted-foreground">
+      {/* Faixa fina: data e atalhos de leitura. Some no celular, como no MVP. */}
+      <div className="border-b border-border text-[13px] text-muted-foreground max-[760px]:hidden">
+        <div className="site-gutter mx-auto flex max-w-7xl items-center justify-between gap-4 py-2">
           <span>{dataHoje}</span>
-          <span className="hidden font-serif italic md:block">
-            Edição da semana — dinheiro, casa e mente, sem jargão
-          </span>
-          <nav aria-label="Links rápidos" className="hidden items-center gap-4 md:flex">
-            <Link to="/arquivo" className="font-semibold hover:text-primary">
-              Artigos
+          <nav aria-label="Atalhos" className="flex flex-wrap items-center justify-end gap-1">
+            <Link
+              to="/comecar"
+              className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-lg px-3 py-2.5 font-semibold hover:text-orange-text"
+            >
+              Comece por aqui
             </Link>
-            <Link to="/sobre" className="font-semibold hover:text-primary">
-              Sobre
+            <Link
+              to="/comecar"
+              hash="salvos"
+              className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-lg px-3 py-2.5 font-semibold hover:text-orange-text"
+            >
+              Salvos
+              <ContadorSalvos />
             </Link>
-            <a href={withBase("feed.xml")} className="font-semibold hover:text-primary">
-              RSS
-            </a>
           </nav>
         </div>
       </div>
 
-      {/* Masthead: buscar | pauta. centralizado | assinar + tema + menu. */}
-      <div className="site-gutter masthead-grid mx-auto max-w-6xl py-3 md:py-5">
-        <div className="flex items-center gap-1 justify-self-start">
+      {/* Masthead: busca | pauta. centralizado + lema | tema + Salvos. */}
+      <div className="site-gutter relative mx-auto flex min-h-[142px] max-w-7xl items-center justify-between pb-[18px] pt-6 max-[760px]:min-h-[76px] max-[760px]:pb-2.5 max-[760px]:pt-4">
+        <div className="z-[2] flex justify-start">
           <button
             type="button"
             ref={buscaRef}
@@ -258,34 +244,35 @@ export function SiteHeader() {
               setBuscaAberta((v) => !v);
             }}
             aria-expanded={buscaAberta}
-            aria-label="Buscar artigos"
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-border px-3 text-sm font-semibold hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-controls="gaveta-busca"
+            aria-label={buscaAberta ? "Fechar busca" : "Buscar artigos"}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary hover:text-orange-text"
           >
-            <Search className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">Buscar</span>
+            <Search className="h-5 w-5" aria-hidden />
           </button>
-          <span className="hidden min-[900px]:inline-block">
-            <ThemeToggle />
-          </span>
         </div>
 
-        <div className="flex flex-col items-center justify-self-center text-center">
-          <MastheadLogo name={settings?.site_name ?? "Pauta"} />
-          <p className="mt-1 hidden font-serif text-sm italic leading-snug text-muted-foreground md:block md:text-base">
-            {blogConfig.pitch}
-          </p>
-        </div>
+        <Link
+          to="/"
+          aria-label={`${nome} — ir para o início`}
+          className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap px-2 py-1 text-center max-[760px]:top-1/2 max-[760px]:-translate-y-1/2"
+        >
+          <span className="masthead-logo font-black leading-none tracking-[-0.04em] text-foreground">
+            {nome.toLowerCase()}
+            <span className="text-[#d9480f]">.</span>
+          </span>
+        </Link>
+        <p className="pointer-events-none absolute bottom-4 left-1/2 m-0 -translate-x-1/2 whitespace-nowrap font-serif text-[16.5px] italic text-muted-foreground max-[760px]:hidden">
+          {blogConfig.pitch}
+        </p>
 
-        <div className="flex items-center gap-1 justify-self-end">
-          <span className="min-[900px]:hidden">
+        <div className="z-[2] flex items-center justify-end gap-2.5">
+          <span className="max-[760px]:hidden">
             <ThemeToggle />
           </span>
-          <Link
-            to="/ferramentas"
-            className="hidden whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
-          >
-            Calculadoras
-          </Link>
+          <span className="max-[760px]:hidden">
+            <BotaoSalvos />
+          </span>
           <button
             ref={botaoRef}
             type="button"
@@ -296,7 +283,7 @@ export function SiteHeader() {
             aria-expanded={aberto}
             aria-controls="menu-mobile"
             aria-label={aberto ? "Fechar menu" : "Abrir menu"}
-            className="inline-flex h-10 w-10 items-center justify-center hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[900px]:hidden"
+            className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary hover:text-orange-text max-[760px]:inline-flex"
           >
             {aberto ? (
               <X className="h-5 w-5" aria-hidden />
@@ -307,99 +294,24 @@ export function SiteHeader() {
         </div>
       </div>
 
-      {/* Navegação em faixa própria, centrada, com filete duplo. */}
-      <nav
-        aria-label="Menu principal"
-        className="nav-double sticky top-0 z-30 hidden bg-background/95 backdrop-blur min-[900px]:block"
-      >
-        <div className="site-gutter mx-auto flex max-w-6xl items-center justify-center gap-6">
-          <Link
-            to="/"
-            className="flex h-12 items-center text-sm font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            activeProps={{ className: "text-primary" }}
-          >
-            Início
-          </Link>
-          {grupos.map((g) => (
-            <DropdownMenu key={g.slug}>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={`${g.nome}: ${g.descricao}`}
-                  className={`group flex h-12 cursor-pointer items-center gap-1 text-sm font-semibold outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring ${
-                    emAssunto(g) ? "text-primary" : ""
-                  }`}
-                >
-                  <span className="relative flex h-12 items-center">
-                    {g.nome}
-                    <span
-                      aria-hidden
-                      className={`pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-primary transition-opacity ${
-                        emAssunto(g) ? "opacity-100" : "opacity-0 group-hover:opacity-40"
-                      }`}
-                    />
-                  </span>
-                  <ChevronDown className="h-4 w-4" aria-hidden />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="center"
-                sideOffset={8}
-                className="w-[26rem] rounded-2xl p-4"
-              >
-                <p className="px-1 text-[11px] font-bold uppercase tracking-widest text-primary">
-                  {g.nome}
-                </p>
-                <p className="mt-1 px-1 text-xs leading-relaxed text-muted-foreground">
-                  {g.descricao}
-                </p>
-                <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-0.5">
-                  {g.assuntos.map((a) => (
-                    <DropdownMenuItem key={a.id} asChild>
-                      <Link
-                        to="/nicho/$slug"
-                        params={{ slug: a.slug }}
-                        className="flex w-full items-baseline rounded-md px-2 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover"
-                      >
-                        <span className="min-w-0">{a.nomeCurto}</span>
-                        {a.emBreve && <EmBreve />}
-                      </Link>
-                    </DropdownMenuItem>
-                  ))}
-                </div>
-                <DropdownMenuSeparator className="my-3" />
-                <DropdownMenuItem asChild>
-                  <Link
-                    to="/assuntos"
-                    className="block rounded-md px-2 py-1.5 text-sm font-bold text-primary"
-                  >
-                    Ver todos os assuntos →
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+      {/* Navegação entre filetes duplos, sem sticky e sem dropdown. */}
+      <nav aria-label="Menu principal" className="nav-double max-[760px]:hidden">
+        <div className="site-gutter mx-auto flex max-w-7xl flex-wrap justify-center gap-1.5 py-3">
+          {NAV.map((item) => (
+            <Link
+              key={item.rotulo}
+              to={item.to}
+              {...(item.hash ? { hash: item.hash } : {})}
+              aria-current={navAtivo(item.to, item.hash) ? "page" : undefined}
+              className={`inline-flex min-h-[44px] items-center whitespace-nowrap rounded-[10px] px-[15px] py-2.5 text-[16.5px] font-bold hover:text-orange-text ${
+                navAtivo(item.to, item.hash)
+                  ? "rounded-none text-orange-text shadow-[inset_0_-3px_0_var(--color-primary)]"
+                  : "text-foreground"
+              }`}
+            >
+              {item.rotulo}
+            </Link>
           ))}
-          <Link
-            to="/arquivo"
-            className="flex h-12 items-center text-sm font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            activeProps={{ className: "text-primary" }}
-          >
-            Artigos
-          </Link>
-          <Link
-            to="/assuntos"
-            className="flex h-12 items-center text-sm font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            activeProps={{ className: "text-primary" }}
-          >
-            Assuntos
-          </Link>
-          <Link
-            to="/sobre"
-            className="flex h-12 items-center text-sm font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            activeProps={{ className: "text-primary" }}
-          >
-            Sobre
-          </Link>
         </div>
       </nav>
 
@@ -415,91 +327,43 @@ export function SiteHeader() {
         <div
           id="menu-mobile"
           ref={painelRef}
-          className="site-gutter max-h-[calc(100dvh-4rem)] overflow-y-auto border-t bg-background pb-6 pt-3 min-[900px]:hidden"
+          className="border-t border-border bg-card min-[761px]:hidden"
         >
-          <button
-            className="py-3 text-sm font-semibold"
-            onClick={() => {
-              setAberto(false);
-              botaoRef.current?.focus();
-            }}
-          >
-            Fechar menu
-          </button>
-
-          <nav aria-label="Assuntos" className="mt-2">
-            {grupos.map((g) => (
-              <details key={g.slug} className="border-b border-border py-1">
-                <summary className="flex cursor-pointer list-none items-center justify-between py-2 text-sm font-bold uppercase tracking-wider">
-                  {g.nome}
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden />
-                </summary>
-                <p className="pb-2 text-xs leading-relaxed text-muted-foreground">{g.descricao}</p>
-                <ul className="pb-2">
-                  {g.assuntos.map((a) => (
-                    <li key={a.id}>
-                      <Link
-                        to="/nicho/$slug"
-                        params={{ slug: a.slug }}
-                        onClick={() => setAberto(false)}
-                        className="flex items-baseline py-2 text-sm font-semibold hover:text-primary"
-                      >
-                        {a.nomeCurto}
-                        {a.emBreve && <EmBreve />}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </details>
+          <div className="site-gutter mx-auto flex max-w-7xl flex-col gap-0.5 pb-5 pt-3.5">
+            {(
+              [
+                ["Início", "/", undefined],
+                ["Comece por aqui", "/comecar", undefined],
+                ["Casa", "/assuntos", "grupo-casa"],
+                ["Mente", "/assuntos", "grupo-mente"],
+                ["Bolso", "/assuntos", "grupo-bolso"],
+                ["Artigos", "/arquivo", undefined],
+                ["Assuntos", "/assuntos", undefined],
+                ["Salvos para ler depois", "/comecar", "salvos"],
+                ["Sobre", "/sobre", undefined],
+              ] as const
+            ).map(([rotulo, to, hash]) => (
+              <Link
+                key={rotulo}
+                to={to}
+                {...(hash ? { hash } : {})}
+                onClick={() => setAberto(false)}
+                className="flex min-h-[48px] items-center border-b border-border px-1.5 py-[13px] text-left text-[19px] font-bold text-foreground hover:text-orange-text"
+              >
+                {rotulo}
+                {rotulo.startsWith("Salvos") && <ContadorSalvos />}
+              </Link>
             ))}
-          </nav>
-
-          <Link
-            to="/assuntos"
-            onClick={() => setAberto(false)}
-            className="block border-b border-border py-3 text-sm font-bold text-primary"
-          >
-            Ver todos os assuntos →
-          </Link>
-          <Link
-            to="/arquivo"
-            onClick={() => setAberto(false)}
-            className="block border-b border-border py-3 text-sm font-semibold"
-          >
-            Artigos
-          </Link>
-          <Link
-            to="/sobre"
-            onClick={() => setAberto(false)}
-            className="block border-b border-border py-3 text-sm font-semibold"
-          >
-            Sobre
-          </Link>
-          {blogConfig.contato.email && (
-            <a
-              href={`mailto:${blogConfig.contato.email}`}
+            <ThemeToggle texto />
+            <Link
+              to="/post/$slug"
+              params={{ slug: GUIA_DESTAQUE_SLUG }}
               onClick={() => setAberto(false)}
-              className="block border-b border-border py-3 text-sm font-semibold"
+              className={`${btnPrimary} mt-4 w-full`}
             >
-              Contato
-            </a>
-          )}
-          <Link
-            to="/privacidade"
-            onClick={() => setAberto(false)}
-            className="block border-b border-border py-3 text-sm font-semibold"
-          >
-            Privacidade
-          </Link>
-
-          <Link
-            to="/ferramentas"
-            onClick={() => setAberto(false)}
-            className="mt-4 flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"
-          >
-            <Calculator className="h-4 w-4" aria-hidden />
-            Calculadoras e modelos
-          </Link>
+              Ler o guia em destaque
+            </Link>
+          </div>
         </div>
       )}
     </header>
@@ -508,134 +372,95 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   const { data: settings } = useQuery(settingsQuery());
-  const { data: niches = [] } = useQuery(nichesQuery());
-  const { data: totais = {} } = useQuery(nicheCountsQuery(niches));
-  const name = settings?.site_name ?? "Pauta";
-  const grupos = gruposDeAssuntos(niches, totais);
-  const contato = blogConfig.contato.email;
-
+  const nome = settings?.site_name ?? "Pauta";
+  const linkRodape =
+    "inline-flex min-h-[44px] items-center px-0.5 py-[9px] text-base font-semibold text-dark-card-ink no-underline hover:text-[#ffa26b]";
   return (
-    <footer className="mt-[70px] rounded-t-[28px] bg-ink text-ink-foreground">
-      <div className="site-gutter mx-auto grid max-w-6xl gap-10 py-14 md:grid-cols-2 lg:grid-cols-3">
-        <div>
-          <Logo name={name} dark />
-          <p className="mt-3 text-sm text-ink-muted">{blogConfig.pitch}</p>
-          <p className="mt-3 max-w-xs text-sm leading-relaxed text-ink-muted">
-            {footerAbout(settings?.about)}
-          </p>
-          <Link
-            to="/sobre"
-            className="mt-3 inline-block text-sm font-semibold text-primary hover:underline"
-          >
-            Conhecer o {name} →
-          </Link>
-        </div>
-
-        <div>
-          <h3 className="text-sm font-bold uppercase tracking-wider">Assuntos</h3>
-
-          {/* Celular: acordeão por grupo. */}
-          <div className="mt-3 md:hidden">
-            {grupos.map((g) => (
-              <details key={g.slug} className="border-b border-ink-muted/20 py-1">
-                <summary className="cursor-pointer list-none py-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-                  {g.nome}
-                </summary>
-                <ul className="pb-2">
-                  {g.assuntos.map((a) => (
-                    <li key={a.id}>
-                      <Link
-                        to="/nicho/$slug"
-                        params={{ slug: a.slug }}
-                        className="block py-1 text-sm text-ink-muted hover:text-primary"
-                      >
-                        {a.nomeCurto}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ))}
+    <footer className="mt-24 bg-dark-card text-dark-card-ink">
+      <div className="site-gutter mx-auto max-w-7xl pb-11 pt-[60px]">
+        <div className="grid gap-11 md:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr]">
+          <div>
+            <Link
+              to="/"
+              className="text-[40px] font-black leading-none tracking-[-0.04em] text-dark-card-ink no-underline"
+            >
+              {nome.toLowerCase()}
+              <span className="text-[#ffa26b]">.</span>
+            </Link>
+            <p className="m-0 mt-3.5 max-w-[340px] text-[15.5px] leading-[1.6] text-dark-card-muted">
+              {blogConfig.pitch}. Guias práticos para ler agora, sem jargão e sem cadastro.
+            </p>
           </div>
 
-          {/* Desktop: colunas por grupo. */}
-          <div className="mt-3 hidden gap-6 md:grid md:grid-cols-2">
-            {grupos.map((g) => (
-              <div key={g.slug}>
-                <p className="text-[11px] font-bold uppercase tracking-widest text-primary">
-                  {g.nome}
-                </p>
-                <ul className="mt-1.5">
-                  {g.assuntos.map((a) => (
-                    <li key={a.id}>
-                      <Link
-                        to="/nicho/$slug"
-                        params={{ slug: a.slug }}
-                        className="block py-0.5 text-sm text-ink-muted hover:text-primary"
-                      >
-                        {a.nomeCurto}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <nav aria-label="Navegue">
+            <h3 className="mb-3.5 mt-1.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-[#ffa26b]">
+              Navegue
+            </h3>
+            <div className="flex flex-col items-start">
+              <Link to="/" className={linkRodape}>
+                Início
+              </Link>
+              <Link to="/comecar" className={linkRodape}>
+                Comece por aqui
+              </Link>
+              <Link to="/arquivo" className={linkRodape}>
+                Todos os artigos
+              </Link>
+              <Link to="/assuntos" className={linkRodape}>
+                Assuntos
+              </Link>
+              <Link to="/sobre" className={linkRodape}>
+                Sobre nós
+              </Link>
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                className={`${linkRodape} bg-transparent text-left`}
+              >
+                Voltar ao topo ↑
+              </button>
+            </div>
+          </nav>
 
-          <Link
-            to="/assuntos"
-            className="mt-3 inline-block text-xs font-bold uppercase tracking-widest text-primary hover:underline"
-          >
-            Todos os assuntos →
-          </Link>
+          <nav aria-label="Continue lendo">
+            <h3 className="mb-3.5 mt-1.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-[#ffa26b]">
+              Continue lendo
+            </h3>
+            <div className="flex flex-col items-start">
+              <Link to="/post/$slug" params={{ slug: GUIA_DESTAQUE_SLUG }} className={linkRodape}>
+                Guia em destaque
+              </Link>
+              <Link to="/assuntos" hash="grupo-casa" className={linkRodape}>
+                Direto da Casa
+              </Link>
+              <Link to="/assuntos" hash="grupo-mente" className={linkRodape}>
+                Direto da Mente
+              </Link>
+              <Link to="/assuntos" hash="grupo-bolso" className={linkRodape}>
+                Direto do Bolso
+              </Link>
+              <Link to="/comecar" hash="salvos" className={linkRodape}>
+                Meus salvos
+                <ContadorSalvos />
+              </Link>
+            </div>
+          </nav>
         </div>
 
-        {/* Formulário compacto de e-mail. */}
-        <div>
-          <h3 className="text-sm font-bold uppercase tracking-wider">Acompanhe o Pauta</h3>
-          <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-            Receba os artigos no seu leitor de RSS, sem cadastro.
+        <div className="mt-12 flex flex-wrap justify-between gap-x-8 gap-y-2.5 border-t border-white/[0.16] pt-6 text-[13.5px] leading-[1.6] text-dark-card-muted">
+          <p className="m-0 max-w-[640px]">
+            Conteúdo educacional de finanças pessoais. Não substitui orientação financeira
+            individual. Produzido com apoio de IA e revisão editorial.
           </p>
-          <a
-            href={withBase("feed.xml")}
-            className="mt-3 inline-flex items-center gap-2 rounded-full border border-ink-muted/40 px-3 py-2 text-xs font-bold uppercase tracking-wider text-ink-foreground hover:border-primary hover:text-primary"
-          >
-            <Rss className="h-3.5 w-3.5" aria-hidden />
-            Abrir feed RSS
-          </a>
-        </div>
-      </div>
-
-      <div className="border-t border-ink-muted/20">
-        <div className="site-gutter mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 py-5 text-xs text-ink-muted">
-          <span>
-            © {new Date().getFullYear()} {name}
-          </span>
-          <nav aria-label="Rodapé" className="flex flex-wrap gap-5">
-            <Link to="/" className="hover:text-primary">
-              Início
-            </Link>
-            <Link to="/arquivo" className="hover:text-primary">
-              Artigos
-            </Link>
-            <Link to="/assuntos" className="hover:text-primary">
-              Assuntos
-            </Link>
-            <Link to="/sobre" className="hover:text-primary">
-              Sobre
-            </Link>
-            {contato && (
-              <a href={`mailto:${contato}`} className="hover:text-primary">
-                Contato
-              </a>
-            )}
-            <a href={withBase("feed.xml")} className="hover:text-primary">
-              RSS
-            </a>
-            <Link to="/privacidade" className="hover:text-primary">
+          <p className="m-0">
+            © {new Date().getFullYear()} {nome} ·{" "}
+            <Link
+              to="/privacidade"
+              className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
+            >
               Privacidade
             </Link>
-          </nav>
+          </p>
         </div>
       </div>
     </footer>

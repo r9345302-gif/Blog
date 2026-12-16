@@ -90,7 +90,7 @@ function CopiarAncora({ id, titulo }: { id: string; titulo: string }) {
       type="button"
       onClick={copiar}
       aria-label={`Copiar link da seção ${titulo}`}
-      className="ml-2 inline-flex h-7 w-7 shrink-0 translate-y-0.5 items-center justify-center rounded border border-transparent text-muted-foreground opacity-100 transition hover:border-border hover:text-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+      className="ml-1 inline-flex h-11 w-11 shrink-0 translate-y-0.5 items-center justify-center rounded border border-transparent text-muted-foreground opacity-100 transition hover:border-border hover:text-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
     >
       {copiado ? (
         <span aria-hidden className="text-[10px] font-bold text-primary">
@@ -196,7 +196,7 @@ export function CorpoDoArtigo({
          Archivo, título em negrito laranja): "Checkpoint", "TL;DR",
          "Erro comum" — o "Na prática:" do MVP não existe neste artigo; o
          único blockquote dele é o "Checkpoint", que usa este mesmo estilo. */
-      <aside className="callout my-6 space-y-2 rounded-[12px] border border-primary/25 bg-callout px-5 py-4 font-sans text-[0.95rem] leading-relaxed text-callout-foreground">
+      <aside className="callout my-7 space-y-2 rounded-[18px] bg-callout p-[24px_26px] font-sans text-[16px] leading-[1.6] text-callout-foreground">
         {children}
       </aside>
     ),
@@ -206,8 +206,7 @@ export function CorpoDoArtigo({
 
   return (
     <>
-      {sumario.length > 1 && <SumarioMobile itens={sumario} />}
-      <div className="prose-article mt-8">
+      <div className="prose-article">
         {corte ? (
           <>
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
@@ -245,27 +244,6 @@ function cortePrimeiroParagrafo(md: string): { primeiro: string; resto: string }
   if (!resto) return null;
   if (/^(\||#{1,6}\s|[-*]\s|\d+\.\s|>|```)/m.test(primeiro)) return null;
   return { primeiro, resto };
-}
-
-function SumarioMobile({ itens }: { itens: ItemSumario[] }) {
-  return (
-    <details className="mt-6 border border-border bg-card px-4 py-3 md:hidden">
-      <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-muted-foreground">
-        Neste artigo
-      </summary>
-      <nav aria-label="Sumário do artigo" className="mt-2">
-        <ol className="space-y-1.5 text-sm">
-          {itens.map((i) => (
-            <li key={i.id}>
-              <a href={`#${i.id}`} className="hover:text-primary">
-                {i.texto}
-              </a>
-            </li>
-          ))}
-        </ol>
-      </nav>
-    </details>
-  );
 }
 
 /** Barra de progresso de leitura (3,5px, topo fixo, só na página do artigo).
@@ -345,24 +323,24 @@ export function SumarioLateral({ itens }: { itens: ItemSumario[] }) {
   return (
     <nav
       aria-labelledby="sumario-titulo"
-      className="hidden rounded-[18px] border border-border bg-card p-5 shadow-sm md:block"
+      className="rounded-[18px] border border-border bg-card p-[20px_22px] lg:sticky lg:top-7 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
     >
       <h2
         id="sumario-titulo"
-        className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground"
+        className="m-0 mb-3 text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text"
       >
         Neste artigo
       </h2>
-      <ol className="mt-2 space-y-1.5 border-l border-border pl-3 text-sm">
+      <ol className="m-0 list-none p-0">
         {itens.map((i) => (
           <li key={i.id}>
             <a
               href={`#${i.id}`}
               aria-current={ativo === i.id ? "true" : undefined}
-              className={`block border-l-[3px] py-0.5 pl-2 leading-snug transition hover:text-primary ${
+              className={`flex min-h-[44px] items-center border-l-[3px] px-3 py-2.5 text-[15px] leading-[1.4] no-underline transition hover:text-orange-text ${
                 ativo === i.id
-                  ? "-ml-[15px] border-primary bg-primary/10 font-bold text-primary"
-                  : "-ml-[15px] border-transparent text-muted-foreground"
+                  ? "border-primary font-extrabold text-orange-text"
+                  : "border-border font-semibold text-muted-foreground"
               }`}
             >
               {i.texto}

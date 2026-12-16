@@ -11,7 +11,13 @@ import { alternarTema, aplicarTemaSalvo } from "@/lib/tema";
  * Todas as instâncias do botão (desktop, menu mobile) se mantêm sincronizadas
  * pelo evento "tema-mudou".
  */
-export function ThemeToggle({ className = "" }: { className?: string }) {
+export function ThemeToggle({
+  className = "",
+  texto = false,
+}: {
+  className?: string;
+  texto?: boolean;
+}) {
   const [escuro, setEscuro] = useState(false);
 
   useEffect(() => {
@@ -39,11 +45,25 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       type="button"
       onClick={alternar}
       aria-pressed={escuro}
-      aria-label={escuro ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
+      aria-label="Alternar tema claro e escuro"
       title={escuro ? "Tema claro" : "Tema escuro"}
-      className={`inline-flex h-9 w-9 items-center justify-center border border-transparent text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${className}`}
+      className={
+        texto
+          ? `flex min-h-[48px] w-full items-center border-b border-border px-1.5 py-[13px] text-left text-[19px] font-bold text-foreground hover:text-orange-text ${className}`
+          : `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary hover:text-orange-text ${className}`
+      }
     >
-      {escuro ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
+      {texto ? (
+        escuro ? (
+          "Ativar tema claro"
+        ) : (
+          "Ativar tema escuro"
+        )
+      ) : escuro ? (
+        <Sun className="h-5 w-5" aria-hidden />
+      ) : (
+        <Moon className="h-5 w-5" aria-hidden />
+      )}
     </button>
   );
 }

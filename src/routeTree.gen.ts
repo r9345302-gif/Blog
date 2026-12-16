@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ArquivoRouteImport } from './routes/arquivo'
 import { Route as AssuntosRouteImport } from './routes/assuntos'
 import { Route as BuscaRouteImport } from './routes/busca'
+import { Route as ComecarRouteImport } from './routes/comecar'
 import { Route as FerramentasRouteImport } from './routes/ferramentas'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as SobreRouteImport } from './routes/sobre'
@@ -46,6 +47,11 @@ const AssuntosRoute = AssuntosRouteImport.update({
 const BuscaRoute = BuscaRouteImport.update({
   id: '/busca',
   path: '/busca',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComecarRoute = ComecarRouteImport.update({
+  id: '/comecar',
+  path: '/comecar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FerramentasRoute = FerramentasRouteImport.update({
@@ -95,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/arquivo': typeof ArquivoRoute
   '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
+  '/comecar': typeof ComecarRoute
   '/ferramentas': typeof FerramentasRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/arquivo': typeof ArquivoRoute
   '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
+  '/comecar': typeof ComecarRoute
   '/ferramentas': typeof FerramentasRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
@@ -126,6 +134,7 @@ export interface FileRoutesById {
   '/arquivo': typeof ArquivoRoute
   '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
+  '/comecar': typeof ComecarRoute
   '/ferramentas': typeof FerramentasRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
@@ -143,6 +152,7 @@ export interface FileRouteTypes {
     | '/arquivo'
     | '/assuntos'
     | '/busca'
+    | '/comecar'
     | '/ferramentas'
     | '/privacidade'
     | '/sobre'
@@ -158,6 +168,7 @@ export interface FileRouteTypes {
     | '/arquivo'
     | '/assuntos'
     | '/busca'
+    | '/comecar'
     | '/ferramentas'
     | '/privacidade'
     | '/sobre'
@@ -173,6 +184,7 @@ export interface FileRouteTypes {
     | '/arquivo'
     | '/assuntos'
     | '/busca'
+    | '/comecar'
     | '/ferramentas'
     | '/privacidade'
     | '/sobre'
@@ -189,6 +201,7 @@ export interface RootRouteChildren {
   ArquivoRoute: typeof ArquivoRoute
   AssuntosRoute: typeof AssuntosRoute
   BuscaRoute: typeof BuscaRoute
+  ComecarRoute: typeof ComecarRoute
   FerramentasRoute: typeof FerramentasRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   SobreRoute: typeof SobreRoute
@@ -234,6 +247,13 @@ declare module '@tanstack/react-router' {
       path: '/busca'
       fullPath: '/busca'
       preLoaderRoute: typeof BuscaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comecar': {
+      id: '/comecar'
+      path: '/comecar'
+      fullPath: '/comecar'
+      preLoaderRoute: typeof ComecarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ferramentas': {
@@ -301,6 +321,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArquivoRoute: ArquivoRoute,
   AssuntosRoute: AssuntosRoute,
   BuscaRoute: BuscaRoute,
+  ComecarRoute: ComecarRoute,
   FerramentasRoute: FerramentasRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   SobreRoute: SobreRoute,
