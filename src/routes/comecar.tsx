@@ -84,7 +84,7 @@ function ComecarPage() {
                   <Link
                     to="/post/$slug"
                     params={{ slug: artigo.slug }}
-                    className={`${btnPrimaryCard} min-w-0 justify-start text-left text-base`}
+                    className={`${btnPrimaryCard} min-w-0 justify-start px-5 text-left text-base`}
                   >
                     <span className="min-w-0">
                       Ler: {artigo.title}{" "}
@@ -94,7 +94,7 @@ function ComecarPage() {
                   <Link
                     to="/nicho/$slug"
                     params={{ slug: ind.assuntoSlug }}
-                    className={`${btnGhostCard} min-w-0 justify-start text-left text-base`}
+                    className={`${btnGhostCard} min-w-0 justify-start px-5 text-left text-base`}
                   >
                     <span className="min-w-0">Trilha do assunto</span>
                   </Link>

@@ -37,11 +37,11 @@ export const btnGhostDark =
  * Alinhamento (justify/text) fica por conta de cada uso.
  */
 export const btnPrimaryCard =
-  "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl bg-primary-btn px-5 py-3.5 font-bold leading-[1.35] text-white transition [overflow-wrap:anywhere] hover:bg-primary-btn-hover";
+  "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl bg-primary-btn py-3.5 font-bold leading-[1.35] text-white transition [overflow-wrap:anywhere] hover:bg-primary-btn-hover";
 export const btnGhostCard =
-  "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl border border-foreground bg-transparent px-5 py-3.5 font-bold leading-[1.35] text-foreground transition [overflow-wrap:anywhere] hover:border-primary hover:text-orange-text";
+  "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl border border-foreground bg-transparent py-3.5 font-bold leading-[1.35] text-foreground transition [overflow-wrap:anywhere] hover:border-primary hover:text-orange-text";
 export const btnGhostDarkCard =
-  "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl border border-white/45 bg-transparent px-5 py-3.5 font-bold leading-[1.35] text-dark-card-ink transition [overflow-wrap:anywhere] hover:border-[#ffa26b] hover:text-[#ffa26b]";
+  "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl border border-white/45 bg-transparent py-3.5 font-bold leading-[1.35] text-dark-card-ink transition [overflow-wrap:anywhere] hover:border-[#ffa26b] hover:text-[#ffa26b]";
 
 /** Guia em destaque do hero e do menu mobile (slug real, com fallback). */
 export const GUIA_DESTAQUE_SLUG = "primeiro-salario-como-organizar";
