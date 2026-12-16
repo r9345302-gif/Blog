@@ -40,14 +40,14 @@ function SegmentadoLeitura({ rotaAtual, hash }: { rotaAtual: string; hash: strin
   const ativo: "ler" | "comecar" | "salvos" =
     rotaAtual === "/comecar" ? (hash === "#salvos" ? "salvos" : "comecar") : "ler";
   const item = (id: typeof ativo) =>
-    `inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-4 py-2 text-[14px] font-extrabold uppercase tracking-[0.04em] transition max-[420px]:px-2.5 max-[420px]:text-[11.5px] max-[420px]:tracking-normal ${
+    `inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-4 py-0 text-[14px] font-extrabold uppercase leading-none tracking-[0.04em] transition max-[420px]:px-2.5 max-[420px]:text-[11.5px] max-[420px]:tracking-normal ${
       ativo === id
         ? "bg-foreground text-background"
         : "text-muted-foreground hover:text-orange-text"
     }`;
   return (
     <nav aria-label="Modos de leitura" className="flex justify-center px-4 pb-5 pt-1">
-      <div className="inline-flex max-w-full items-center gap-1 rounded-xl bg-surface-2 p-1">
+      <div className="inline-flex max-w-full items-center gap-1 rounded-[14px] bg-surface-2 p-[5px]">
         <Link to="/" aria-current={ativo === "ler" ? "page" : undefined} className={item("ler")}>
           Ler
         </Link>
@@ -253,7 +253,7 @@ export function SiteHeader() {
               <li
                 key={item.rotulo}
                 className={`flex shrink-0 items-center ${
-                  i > 0 ? "border-l border-dotted border-foreground/30" : ""
+                  i > 0 ? "border-l-2 border-dotted border-foreground/45" : ""
                 }`}
               >
                 <Link
@@ -309,7 +309,7 @@ export function SiteHeader() {
               <span className="text-[#d9480f]">.</span>
             </span>
           </Link>
-          <p className="m-0 mt-1 whitespace-nowrap font-serif text-[15.5px] italic text-muted-foreground max-[760px]:hidden">
+          <p className="m-0 mt-1 whitespace-nowrap font-serif text-[15.5px] italic text-foreground/85 max-[760px]:hidden dark:text-muted-foreground">
             {blogConfig.pitch}
           </p>
         </div>
