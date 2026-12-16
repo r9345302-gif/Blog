@@ -12,12 +12,20 @@ import { ListCard, Meta, minutosDeLeitura } from "./PostCards";
  * "Direto da Casa/Mente/Bolso", cartões de assunto e FAQ da home.
  */
 
+/**
+ * Botões de leitura. Sem `whitespace-nowrap` na base: um título longo de
+ * próximo guia precisa quebrar dentro do cartão (coluna lateral de 220px,
+ * "Continue lendo", Comece por aqui). Com nowrap na base, o
+ * `whitespace-normal` local perdia na cascata do Tailwind e o texto vazava
+ * para os dois lados do botão. Rótulos curtos continuam numa linha só
+ * enquanto couberem.
+ */
 export const btnPrimary =
-  "inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary-btn px-[26px] py-3 text-base font-bold leading-[1.1] text-white transition hover:bg-primary-btn-hover";
+  "inline-flex min-h-[48px] max-w-full items-center justify-center gap-2 rounded-full bg-primary-btn px-[26px] py-3 text-center text-base font-bold leading-[1.1] text-white transition [overflow-wrap:anywhere] hover:bg-primary-btn-hover";
 export const btnGhost =
-  "inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-full border border-foreground bg-transparent px-[26px] py-3 text-base font-bold leading-[1.1] text-foreground transition hover:border-primary hover:text-orange-text";
+  "inline-flex min-h-[48px] max-w-full items-center justify-center gap-2 rounded-full border border-foreground bg-transparent px-[26px] py-3 text-center text-base font-bold leading-[1.1] text-foreground transition [overflow-wrap:anywhere] hover:border-primary hover:text-orange-text";
 export const btnGhostDark =
-  "inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/45 bg-transparent px-[26px] py-3 text-base font-bold leading-[1.1] text-dark-card-ink transition hover:border-[#ffa26b] hover:text-[#ffa26b]";
+  "inline-flex min-h-[48px] max-w-full items-center justify-center gap-2 rounded-full border border-white/45 bg-transparent px-[26px] py-3 text-center text-base font-bold leading-[1.1] text-dark-card-ink transition [overflow-wrap:anywhere] hover:border-[#ffa26b] hover:text-[#ffa26b]";
 
 /** Guia em destaque do hero e do menu mobile (slug real, com fallback). */
 export const GUIA_DESTAQUE_SLUG = "primeiro-salario-como-organizar";
@@ -202,26 +210,28 @@ export function ContinueLendo({
           <Link
             to="/post/$slug"
             params={{ slug: proximo.slug }}
-            className={`${btnPrimary} min-h-[52px] flex-[1_1_100%] whitespace-normal rounded-[24px] px-[22px] py-3.5 text-center leading-[1.35]`}
+            className={`${btnPrimary} min-h-[52px] min-w-0 flex-[1_1_100%] rounded-[24px] px-[22px] py-3.5 text-center leading-[1.35]`}
           >
-            Ler: {proximo.title} ({minutosDeLeitura(proximo)} min) →
+            <span className="min-w-0">
+              Ler: {proximo.title} ({minutosDeLeitura(proximo)} min) →
+            </span>
           </Link>
         )}
         {assuntoSlug && (
           <Link
             to="/nicho/$slug"
             params={{ slug: assuntoSlug }}
-            className={`${btnGhostDark} min-h-[52px] flex-[1_1_220px] whitespace-normal rounded-[24px] px-[22px] py-3.5 text-center leading-[1.35]`}
+            className={`${btnGhostDark} min-h-[52px] min-w-0 flex-[1_1_220px] rounded-[24px] px-[22px] py-3.5 text-center leading-[1.35]`}
           >
-            Ver a trilha de {assuntoNome ?? "assunto"} →
+            <span className="min-w-0">Ver a trilha de {assuntoNome ?? "assunto"} →</span>
           </Link>
         )}
         <Link
           to="/comecar"
           hash="salvos"
-          className={`${btnGhostDark} min-h-[52px] flex-[1_1_220px] whitespace-normal rounded-[24px] px-[22px] py-3.5 text-center leading-[1.35]`}
+          className={`${btnGhostDark} min-h-[52px] min-w-0 flex-[1_1_220px] rounded-[24px] px-[22px] py-3.5 text-center leading-[1.35]`}
         >
-          Meus salvos
+          <span className="min-w-0">Meus salvos</span>
         </Link>
       </div>
     </section>

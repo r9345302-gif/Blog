@@ -388,9 +388,15 @@ function PostPage() {
                 <Link
                   to="/post/$slug"
                   params={{ slug: proximoGuia.slug }}
-                  className={`${btnPrimary} w-full whitespace-normal rounded-[18px] px-4 py-3 text-center text-[15px] leading-[1.35]`}
+                  className={`${btnPrimary} w-full min-w-0 rounded-[18px] px-4 py-3 text-center text-[15px] leading-[1.35]`}
                 >
-                  Ler: {proximoGuia.title} ({minutosDeLeitura(proximoGuia as { word_count?: number | null; content?: string })} min) →
+                  <span className="min-w-0">
+                    Ler: {proximoGuia.title} (
+                    {minutosDeLeitura(
+                      proximoGuia as { word_count?: number | null; content?: string },
+                    )}{" "}
+                    min) →
+                  </span>
                 </Link>
               )}
               {post.niche && (

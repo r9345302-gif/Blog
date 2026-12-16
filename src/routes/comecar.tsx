@@ -84,16 +84,18 @@ function ComecarPage() {
                   <Link
                     to="/post/$slug"
                     params={{ slug: artigo.slug }}
-                    className={`${btnPrimary} max-w-full whitespace-normal rounded-[24px] text-left leading-[1.35]`}
+                    className={`${btnPrimary} min-w-0 rounded-[24px] text-left leading-[1.35]`}
                   >
-                    Ler: {artigo.title} ({minutosDeLeitura(artigo)} min) →
+                    <span className="min-w-0">
+                      Ler: {artigo.title} ({minutosDeLeitura(artigo)} min) →
+                    </span>
                   </Link>
                   <Link
                     to="/nicho/$slug"
                     params={{ slug: ind.assuntoSlug }}
-                    className={`${btnGhost} max-w-full whitespace-normal rounded-[24px] text-left leading-[1.35]`}
+                    className={`${btnGhost} min-w-0 rounded-[24px] text-left leading-[1.35]`}
                   >
-                    Trilha do assunto
+                    <span className="min-w-0">Trilha do assunto</span>
                   </Link>
                 </div>
               </div>
