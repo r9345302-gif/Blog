@@ -1,15 +1,16 @@
 /**
- * Capas dos artigos geradas pelo Gemini (modelo de imagem). Só roda no robô (Node) — nunca no navegador.
+ * Capas ilustradas dos artigos. Só roda no robô (Node) — nunca no navegador.
  *
- * Fluxo por artigo: (1) o Gemini de texto escreve o prompt da imagem; (2) o Gemini de imagem desenha;
- * (3) a imagem é reduzida (JPEG 1280 px para a capa, WebP 480 px para as listas) com "sharp";
- * (4) vai para o Storage público "post-images"; (5) os endereços são gravados no artigo.
- *
- * É opcional e à prova de falhas: sem a opção ligada, sem plano pago, sem cota ou com recusa do modelo,
- * o artigo continua com a capa de cores e o erro fica no histórico (aba Saúde do robô).
- * Custo: a API de imagens do Gemini é paga (cerca de US$ 0,04 por imagem).
+ * Com os secrets da Cloudflare (CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN), o robô gera a capa
+ * no Workers AI (FLUX.1 schnell, plano gratuito) sempre no estilo fixo do Pauta, recorta para 16:9,
+ * envia ao Storage público "post-images" e grava capa, miniatura, alt e crédito "Ilustração: Pauta".
+ * Se a Cloudflare não estiver configurada, falhar, estourar a cota ou devolver imagem inválida, a
+ * capa cai para uma foto do Pexels (quando há chave) e o artigo publica normalmente: imagem nunca
+ * bloqueia publicação. Sem os secrets da Cloudflare, o comportamento anterior é preservado
+ * (Gemini/Pollinations conforme IMAGE_PROVIDER, Pexels nos nichos de banco gratuito).
  */
 import { callGemini, QuotaError } from "../src/lib/pipeline-core.ts";
+import { searchPexels } from "./stock-photos.ts";
 
 type DB = any;
 
@@ -26,6 +27,12 @@ export interface CoverOptions {
   maxPerRun: number;
   maxPerDay: number;
   hasTime: () => boolean;
+  /** Ambiente (secrets). Padrão: process.env. Injetável nos testes. */
+  env?: Record<string, string | undefined>;
+  /** fetch injetável nos testes (Cloudflare/Pexels mockados, sem rede). */
+  fetchImpl?: typeof fetch;
+  /** Chave do Pexels para o fallback quando a ilustração falha. */
+  pexelsKey?: string | null;
 }
 
 interface Img {
@@ -78,53 +85,165 @@ async function generateImage(apiKey: string, model: string, prompt: string, with
 }
 
 /**
- * Geradores GRATUITOS (alternativa ao Gemini, que é pago):
- *  - cloudflare: Workers AI, modelo Flux schnell. Chave grátis (secrets CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_AI_TOKEN);
- *    o plano gratuito dá cerca de 100 imagens por dia.
- *  - pollinations: sem chave, mas serviço comunitário sem garantia (pode ficar lento ou fora do ar).
+ * Estilo fixo das capas ilustradas do Pauta (o mesmo da ilustração de carteira aprovada pelo dono):
+ * editorial flat, laranja queimado, creme e verde-azulado escuro, contorno preto grosso, grão sutil.
+ * Fica no código, não na configuração, para toda capa nova sair com a mesma cara.
+ */
+export const PAUTA_COVER_STYLE =
+  "flat editorial illustration, burnt orange background, cream and deep teal shapes, thick black outlines, " +
+  "flat colors, subtle grain texture, small sparkle accents, dotted pattern detail, clean centered composition";
+
+/** Prompt final da capa ilustrada: assunto do artigo (em inglês) + estilo fixo do Pauta. Sem texto na imagem. */
+export function buildIllustratedCoverPrompt(subject: string): string {
+  const clean = String(subject ?? "").replace(/\s+/g, " ").trim().slice(0, 600) || "personal finance at home";
+  return (
+    `Blog cover illustration about: ${clean}. Style: ${PAUTA_COVER_STYLE}. ` +
+    "Wide horizontal 16:9 composition with the main subject centered and safe margins on all sides. " +
+    "No text, no letters, no numbers, no logos, no watermark, no real people, no celebrities."
+  ).slice(0, 2000);
+}
+
+/** Secrets da Cloudflare. O nome oficial é CLOUDFLARE_API_TOKEN; CLOUDFLARE_AI_TOKEN (antigo) segue aceito. */
+export function cloudflareConfig(
+  env: Record<string, string | undefined> = process.env,
+): { accountId: string; token: string } | null {
+  const accountId = (env.CLOUDFLARE_ACCOUNT_ID || "").trim();
+  const token = (env.CLOUDFLARE_API_TOKEN || env.CLOUDFLARE_AI_TOKEN || "").trim();
+  return accountId && token ? { accountId, token } : null;
+}
+
+/**
+ * Geradores de capa:
+ *  - cloudflare: Workers AI, FLUX.1 schnell. Secrets CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN;
+ *    o plano gratuito dá 10.000 neurons/dia (dezenas de capas por dia, muito acima do ritmo do blog).
+ *  - pollinations: sem chave, mas serviço comunitário sem garantia.
+ *  - gemini: modelo de imagem do Gemini (pago).
+ * IMAGE_PROVIDER força a escolha; sem forçar, Cloudflare configurada vence, senão o comportamento antigo.
  */
 export function imageProvider(env: Record<string, string | undefined> = process.env): "gemini" | "cloudflare" | "pollinations" {
   const p = (env.IMAGE_PROVIDER || "").trim().toLowerCase();
   if (p === "gemini" || p === "cloudflare" || p === "pollinations") return p;
-  return env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_AI_TOKEN ? "cloudflare" : "gemini";
+  return cloudflareConfig(env) ? "cloudflare" : "gemini";
 }
 
-async function generateCloudflare(prompt: string): Promise<{ data: Buffer; mime: string }> {
-  const acc = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const tok = process.env.CLOUDFLARE_AI_TOKEN;
-  if (!acc || !tok) throw new Error("Faltam os secrets CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_AI_TOKEN.");
-  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${acc}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt: prompt.slice(0, 2000), steps: 6 }),
-    signal: AbortSignal.timeout(120_000),
-  });
+/** Dimensões lidas do cabeçalho (JPEG/PNG/WebP), sem depender do sharp. Null se não reconhecer. */
+export function imageDimensions(data: Buffer): { width: number; height: number } | null {
+  if (data.length >= 24 && data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47) {
+    return { width: data.readUInt32BE(16), height: data.readUInt32BE(20) };
+  }
+  if (data.length >= 4 && data[0] === 0xff && data[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < data.length) {
+      if (data[i] !== 0xff) return null;
+      const marker = data[i + 1]!;
+      const len = data.readUInt16BE(i + 2);
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        return { height: data.readUInt16BE(i + 5), width: data.readUInt16BE(i + 7) };
+      }
+      if (len < 2) return null;
+      i += 2 + len;
+    }
+    return null;
+  }
+  if (data.length >= 30 && data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP") {
+    const kind = data.toString("ascii", 12, 16);
+    if (kind === "VP8X") {
+      return { width: 1 + (data[24]! | (data[25]! << 8) | (data[26]! << 16)), height: 1 + (data[27]! | (data[28]! << 8) | (data[29]! << 16)) };
+    }
+    if (kind === "VP8L" && data.length >= 25) {
+      const b = data.readUInt32LE(21);
+      return { width: 1 + (b & 0x3fff), height: 1 + ((b >> 14) & 0x3fff) };
+    }
+    if (kind === "VP8 " && data.length >= 30) {
+      return { width: data.readUInt16LE(26) & 0x3fff, height: data.readUInt16LE(28) & 0x3fff };
+    }
+  }
+  return null;
+}
+
+/**
+ * Valida a imagem gerada antes de subir: precisa ser JPEG/PNG/WebP de verdade (magic bytes),
+ * ter tamanho mínimo e dimensões mínimas. Resposta de erro disfarçada (JSON/HTML em base64) é recusada.
+ */
+export function validateGeneratedImage(data: Buffer, mime = ""): { mime: string; width: number; height: number } {
+  if (!data || data.length < 8_000) throw new Error(`imagem gerada pequena demais (${data?.length ?? 0} bytes)`);
+  const dims = imageDimensions(data);
+  if (!dims) throw new Error("imagem gerada não é JPEG, PNG ou WebP válido");
+  if (dims.width < 512 || dims.height < 288) throw new Error(`imagem gerada pequena demais (${dims.width}x${dims.height})`);
+  const detected =
+    data[0] === 0xff && data[1] === 0xd8 ? "image/jpeg" : data[0] === 0x89 ? "image/png" : "image/webp";
+  if (mime && mime.split(";")[0]!.trim() !== detected) {
+    // O tipo declarado mente: vale o conteúdo, mas fica registrado no erro se for algo estranho.
+    if (!/^image\/(jpeg|png|webp)$/.test(mime.split(";")[0]!.trim())) throw new Error(`tipo de imagem inesperado: ${mime}`);
+  }
+  return { mime: detected, width: dims.width, height: dims.height };
+}
+
+export async function generateCloudflare(
+  prompt: string,
+  env: Record<string, string | undefined> = process.env,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ data: Buffer; mime: string }> {
+  const cfg = cloudflareConfig(env);
+  if (!cfg) throw new Error("Faltam os secrets CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN.");
+  // FLUX.1 schnell no Workers AI aceita só prompt + steps (sem width/height) e devolve JPEG quadrado
+  // em base64; o recorte 16:9 é feito depois, no optimize(). 6 steps: qualidade boa gastando poucos neurons.
+  const res = await fetchImpl(
+    `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfg.accountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: prompt.slice(0, 2000), steps: 6 }),
+      signal: AbortSignal.timeout(120_000),
+    },
+  );
   const text = await res.text();
-  if (res.status === 429) throw new QuotaError(`Cloudflare: limite diário gratuito atingido (429). ${text.slice(0, 200)}`);
+  if (res.status === 429) throw new QuotaError("Cloudflare: limite diário gratuito atingido (429).");
   if (!res.ok) throw new Error(`Cloudflare (imagem) respondeu ${res.status}: ${text.slice(0, 300)}`);
-  const img = JSON.parse(text)?.result?.image;
-  if (!img) throw new Error("A Cloudflare não devolveu imagem.");
-  return { data: Buffer.from(img, "base64"), mime: "image/jpeg" };
+  let json: any;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error("A Cloudflare devolveu uma resposta ilegível ao gerar a imagem.");
+  }
+  if (json?.success === false) {
+    const detail = Array.isArray(json.errors) ? json.errors.map((e: any) => e?.message).filter(Boolean).join("; ") : "";
+    throw new Error(`Cloudflare recusou a geração${detail ? `: ${detail.slice(0, 300)}` : ""}.`);
+  }
+  const img = json?.result?.image;
+  if (!img || typeof img !== "string") throw new Error("A Cloudflare não devolveu imagem.");
+  const data = Buffer.from(img, "base64");
+  const valid = validateGeneratedImage(data, "image/jpeg");
+  return { data, mime: valid.mime };
 }
 
-async function generatePollinations(prompt: string): Promise<{ data: Buffer; mime: string }> {
-  const res = await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1500))}?width=1280&height=720&nologo=true`, { signal: AbortSignal.timeout(120_000) });
+async function generatePollinations(prompt: string, fetchImpl: typeof fetch = fetch): Promise<{ data: Buffer; mime: string }> {
+  const res = await fetchImpl(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1500))}?width=1280&height=720&nologo=true`, { signal: AbortSignal.timeout(120_000) });
   if (res.status === 429) throw new QuotaError("Pollinations: muitos pedidos (429).");
   if (!res.ok) throw new Error(`Pollinations respondeu ${res.status}`);
-  return { data: Buffer.from(await res.arrayBuffer()), mime: res.headers.get("content-type") || "image/jpeg" };
+  const data = Buffer.from(await res.arrayBuffer());
+  const valid = validateGeneratedImage(data, res.headers.get("content-type") || "image/jpeg");
+  return { data, mime: valid.mime };
 }
 
-/** Reduz a imagem: capa em JPEG 1280 px e miniatura em WebP 480 px. Sem o "sharp", usa a imagem original. */
+/** Recorta para 16:9 e reduz: capa JPEG 1280x720 e miniatura WebP 480x270. Sem sharp, valida e usa a original. */
 async function optimize(src: Buffer, mime: string): Promise<{ full: Img; thumb: Img | null }> {
+  const valid = validateGeneratedImage(src, mime);
   try {
     const sharp = (await import("sharp")).default;
-    const full = await sharp(src).resize({ width: 1280, withoutEnlargement: true }).jpeg({ quality: 82, progressive: true, mozjpeg: true }).toBuffer();
-    const thumb = await sharp(src).resize({ width: 480, withoutEnlargement: true }).webp({ quality: 72 }).toBuffer();
+    const full = await sharp(src)
+      .resize({ width: 1280, height: 720, fit: "cover", position: "centre" })
+      .jpeg({ quality: 82, progressive: true, mozjpeg: true })
+      .toBuffer();
+    const thumb = await sharp(src)
+      .resize({ width: 480, height: 270, fit: "cover", position: "centre" })
+      .webp({ quality: 72 })
+      .toBuffer();
     return { full: { data: full, type: "image/jpeg", ext: "jpg" }, thumb: { data: thumb, type: "image/webp", ext: "webp" } };
   } catch (e) {
     console.warn(`  (sharp indisponível; enviando a imagem original: ${e instanceof Error ? e.message : e})`);
-    const ext = mime.includes("jpeg") ? "jpg" : mime.includes("webp") ? "webp" : "png";
-    return { full: { data: src, type: mime, ext }, thumb: null };
+    const ext = valid.mime === "image/jpeg" ? "jpg" : valid.mime === "image/webp" ? "webp" : "png";
+    return { full: { data: src, type: valid.mime, ext }, thumb: null };
   }
 }
 
@@ -151,20 +270,26 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
   const recent = new Date(Date.now() - BACKFILL_DAYS * 24 * 60 * MIN).toISOString();
   const { data: posts } = await o.db
     .from("posts")
-    .select("id,niche_id,title,slug,excerpt,cover_hint,niche:niches(name,image_source)")
+    .select("id,niche_id,title,slug,excerpt,cover_hint,photo_keyword,niche:niches(name,image_source)")
     .in("status", ["published", "pending"])
     .eq("cover_url", "")
     .gte("created_at", recent)
     .order("created_at", { ascending: false })
     .limit(budget + 6);
 
+  const env = o.env ?? process.env;
+  const fetchImpl = o.fetchImpl ?? fetch;
+  const provider = imageProvider(env);
+  const illustrated = provider === "cloudflare";
   let made = 0;
   for (const p of posts ?? []) {
     if (budget <= 0 || !o.hasTime()) break;
-    // Origem da imagem por nicho: "ai" sempre; "auto" (padrão) segue a opção geral; "none"/"stock" nunca.
+    // Com a Cloudflare configurada, a capa ilustrada é o padrão do site (todos os nichos, menos
+    // "none"); o Pexels vira só fallback. Sem Cloudflare, vale a regra antiga por nicho.
     const nm = Array.isArray(p.niche) ? p.niche[0] : p.niche;
     const src = nm?.image_source || "auto";
-    if (src === "none" || src === "stock" || (src === "auto" && !o.settings?.cover_images)) continue;
+    if (src === "none") continue;
+    if (!illustrated && (src === "stock" || (src === "auto" && !o.settings?.cover_images))) continue;
     // Falhou nas últimas 24 h? Não insiste (evita gastar cota e dinheiro em loop).
     const { count: failed } = await o.db
       .from("pipeline_runs")
@@ -175,11 +300,19 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
       .gte("created_at", since24h);
     if ((failed ?? 0) > 0) continue;
     try {
-      const style = o.settings?.cover_style?.trim() || "ilustração digital editorial, composição limpa, cores vibrantes, sem texto";
-      const nicheName = Array.isArray(p.niche) ? p.niche[0]?.name : p.niche?.name;
-      const meta = await callGemini<{ prompt: string; alt: string }>(
-        { apiKey: o.apiKey, model: o.textModel },
-        `Você cria prompts para um gerador de imagens que ilustra artigos de blog.
+      let img: { data: Buffer; mime: string };
+      let alt: string;
+      if (illustrated) {
+        // Assunto em inglês (cover_description do pipeline); estilo fixo do Pauta por cima.
+        const subject = String(p.cover_hint || p.photo_keyword || p.title || "").trim();
+        img = await generateCloudflare(buildIllustratedCoverPrompt(subject), env, fetchImpl);
+        alt = `Ilustração sobre ${String(p.title ?? "").trim()}`.slice(0, 200);
+      } else {
+        const style = o.settings?.cover_style?.trim() || PAUTA_COVER_STYLE;
+        const nicheName = Array.isArray(p.niche) ? p.niche[0]?.name : p.niche?.name;
+        const meta = await callGemini<{ prompt: string; alt: string }>(
+          { apiKey: o.apiKey, model: o.textModel },
+          `Você cria prompts para um gerador de imagens que ilustra artigos de blog.
 Artigo: "${p.title}"
 Resumo: ${p.excerpt}
 Assunto do blog: ${nicheName ?? "geral"}
@@ -188,22 +321,63 @@ Estilo visual do site: ${style}${p.cover_hint ? `\nReferência (descrição suge
 Escreva:
 - "prompt": em INGLÊS, de 40 a 80 palavras, descrevendo UMA cena de capa horizontal (16:9) que represente o tema do artigo. Regras obrigatórias: sem texto, letras, números, legendas, logotipos nem marcas d'água; sem pessoas reais, celebridades ou rostos de pessoas conhecidas; sem personagens, marcas ou franquias existentes (se o tema for anime, jogo, filme ou série, crie cenas e personagens ORIGINAIS inspirados no gênero, nunca os personagens da obra); sem violência explícita. Termine citando o estilo visual.
 - "alt": texto alternativo em ${o.settings?.language || "pt-BR"}, até 120 caracteres, descrevendo a imagem.`,
-        { type: "object", properties: { prompt: { type: "string" }, alt: { type: "string" } }, required: ["prompt", "alt"] },
-      );
-      const finalPrompt = `${meta.prompt}\n\nHorizontal 16:9 composition. No text, no letters, no logos, no watermark.`;
-      const provider = imageProvider();
-      const img =
-        provider === "cloudflare" ? await generateCloudflare(finalPrompt) : provider === "pollinations" ? await generatePollinations(finalPrompt) : await generateImage(o.apiKey, o.imageModel, finalPrompt);
+          { type: "object", properties: { prompt: { type: "string" }, alt: { type: "string" } }, required: ["prompt", "alt"] },
+        );
+        const finalPrompt = buildIllustratedCoverPrompt(meta.prompt);
+        img = provider === "pollinations" ? await generatePollinations(finalPrompt, fetchImpl) : await generateImage(o.apiKey, o.imageModel, finalPrompt);
+        alt = String(meta.alt ?? "").slice(0, 200);
+      }
       const { full, thumb } = await optimize(img.data, img.mime);
       const coverUrl = await upload(o.db, `covers/${p.slug}.${full.ext}`, full);
       const thumbUrl = thumb ? await upload(o.db, `thumbs/${p.slug}.${thumb.ext}`, thumb) : "";
-      await o.db.from("posts").update({ cover_url: coverUrl, cover_thumb_url: thumbUrl, cover_alt: String(meta.alt ?? "").slice(0, 200) }).eq("id", p.id);
-      await o.db.from("pipeline_runs").insert({ niche_id: p.niche_id, step: "cover", status: "ok", message: `post ${p.id}: ${p.slug}`, source: "robot" });
-      console.log(`  🖼 capa gerada: ${p.title}`);
+      await o.db
+        .from("posts")
+        .update({ cover_url: coverUrl, cover_thumb_url: thumbUrl, cover_alt: alt, cover_credit: "Ilustração: Pauta" })
+        .eq("id", p.id);
+      await o.db.from("pipeline_runs").insert({
+        niche_id: p.niche_id,
+        step: "cover",
+        status: "ok",
+        message: `post ${p.id}: ${p.slug} (capa ilustrada via ${provider})`,
+        source: "robot",
+      });
+      console.log(`  🖼 capa ilustrada (${provider}): ${p.title}`);
       made++;
       budget--;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      // Fallback obrigatório: ilustração falhou (sem secret, cota, erro ou imagem inválida) ->
+      // foto do Pexels, e o artigo segue publicado. Sem chave do Pexels, registra e segue sem capa.
+      let fellBack = false;
+      if (illustrated && o.pexelsKey) {
+        try {
+          const photos = await searchPexels(o.pexelsKey, String(p.photo_keyword || p.title || "personal finance"), fetchImpl);
+          const photo = photos[0];
+          if (photo) {
+            await o.db
+              .from("posts")
+              .update({ cover_url: photo.full, cover_thumb_url: photo.thumb, cover_alt: "", cover_credit: photo.credit.slice(0, 200) })
+              .eq("id", p.id);
+            await o.db.from("pipeline_runs").insert({
+              niche_id: p.niche_id,
+              step: "cover",
+              status: "ok",
+              message: `post ${p.id}: ${p.slug} (fallback pexels: ${msg})`.slice(0, 2000),
+              source: "robot",
+            });
+            console.log(`  📷 capa via Pexels (fallback, ilustração falhou: ${msg}): ${p.title}`);
+            fellBack = true;
+            made++;
+            budget--;
+          }
+        } catch (fallbackError) {
+          console.warn(`  fallback Pexels também falhou para "${p.title}": ${fallbackError instanceof Error ? fallbackError.message : fallbackError}`);
+        }
+      }
+      if (fellBack) {
+        if (e instanceof QuotaError) break; // cota da Cloudflare acabou: não tenta ilustrar os demais agora
+        continue;
+      }
       console.warn(`  não foi possível gerar a capa de "${p.title}": ${msg}`);
       await o.db.from("pipeline_runs").insert({ niche_id: p.niche_id, step: "cover", status: "error", message: `post ${p.id}: ${msg}`.slice(0, 2000), source: "robot" });
       if (e instanceof QuotaError) break; // sem cota/plano: não tenta os demais agora

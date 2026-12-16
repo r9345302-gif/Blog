@@ -131,8 +131,20 @@ Rode antes de enviar mudanças em `scripts/` ou em `src/lib/pipeline-core.ts`. A
 ## Imagens de capa
 - Por nicho, em **Imagem de capa**: seguir Configurações gerais, nenhuma, banco de fotos gratuito ou IA.
 - **Banco gratuito:** cadastre a chave do Pexels ou do Unsplash em Configurações gerais (ou secrets `PEXELS_API_KEY` / `UNSPLASH_ACCESS_KEY`). O crédito do fotógrafo aparece abaixo da capa.
-- **IA grátis:** crie os secrets `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_AI_TOKEN` (Cloudflare → Workers AI; cerca de 100 imagens/dia no plano gratuito) e o robô usa a Cloudflare no lugar do Gemini (que é pago). A variável `IMAGE_PROVIDER` força `gemini`, `cloudflare` ou `pollinations` (sem chave, sem garantia).
-- A imagem dos blogs originais nunca é copiada: a IA cria uma capa nova a partir de uma descrição.
+- **Capas ilustradas grátis (Cloudflare Workers AI):** com os dois secrets abaixo criados, o robô gera a capa de cada artigo novo como ilustração no estilo fixo do Pauta (fundo laranja queimado, formas creme e verde-azulado, contorno preto grosso, grão sutil, sem texto na imagem), recorta para 16:9, sobe para o Storage e grava o crédito **“Ilustração: Pauta”**. Vale para todos os nichos, menos os marcados como **Nenhuma**. A imagem dos blogs originais nunca é copiada: a ilustração nasce da descrição do tema.
+- **Fallback:** se os secrets não existirem, o comportamento é o de antes (Pexels nos nichos de banco gratuito etc.). Se a Cloudflare falhar, estourar a cota gratuita do dia ou devolver imagem inválida, o robô coloca uma foto do Pexels e o artigo publica normalmente — imagem nunca bloqueia a publicação. O caminho usado (Cloudflare ou fallback Pexels, com o motivo) fica no log do robô e na aba Saúde do robô, passo `cover`, sem mostrar a chave.
+- A variável `IMAGE_PROVIDER` (GitHub → Settings → Secrets and variables → Actions → Variables) força `gemini`, `cloudflare` ou `pollinations` (sem chave, sem garantia). Sem ela, Cloudflare configurada vence.
+
+### Como ligar as capas ilustradas (uma vez só)
+São **dois** valores, e eles vão **só** como secrets do GitHub — nunca em conversa, print ou arquivo do projeto:
+1. Crie uma conta gratuita em [cloudflare.com](https://www.cloudflare.com) (não precisa de cartão para o Workers AI gratuito: 10.000 neurons/dia, dezenas de capas por dia).
+2. No painel da Cloudflare, abra **Workers AI** e crie um token de API com permissão de Workers AI (em **My Profile → API Tokens → Create Token**, ou pelo atalho “Use REST API” dentro de Workers AI). Copie o token na hora — ele só aparece uma vez.
+3. Pegue o **Account ID**: ele aparece no painel da Cloudflare, na página inicial da conta / em Workers & Pages, como uma sequência de letras e números.
+4. No GitHub, abra o repositório do blog → **Settings → Secrets and variables → Actions → New repository secret** e crie os dois secrets, com estes nomes exatos:
+   - `CLOUDFLARE_ACCOUNT_ID` — o Account ID do passo 3;
+   - `CLOUDFLARE_API_TOKEN` — o token do passo 2. (O nome antigo `CLOUDFLARE_AI_TOKEN` também é aceito, se já existir.)
+5. Pronto: não precisa mudar código nem configuração do painel. Na próxima rodada do robô, o log mostra “capas ilustradas via Cloudflare Workers AI” e o primeiro artigo novo já sai com ilustração. Para conferir: abra o artigo e veja o crédito “Ilustração: Pauta” abaixo da capa; se vier foto do Pexels, o motivo do fallback está no log da rodada e na Saúde do robô.
+6. Para desligar, apague os dois secrets (ou crie a variável `IMAGE_PROVIDER` com outro valor): o robô volta ao comportamento anterior sozinho.
 
 - **Excluir nicho** apaga também todos os posts dele (com comentários, avaliações e visitas). Não há como desfazer.
 
@@ -184,7 +196,7 @@ Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cad
 
 ## Imagens das fontes (modo Fontes de referência)
 
-- A opção **Imagem de capa** do nicho manda em tudo: **Seguir Configurações gerais** usa a imagem da página original (comportamento clássico do modo fontes); **Banco de fotos gratuito** usa Pexels/Unsplash e troca, uma única vez, a capa antiga vinda da fonte (crédito `Imagem: ...`); **Gerada por IA** deixa a capa para o Gemini; **Nenhuma** usa a capa de cores. Com banco ou IA, o miolo do artigo também não puxa imagens do outro blog. A decisão fica em `scripts/image-policy.ts`.
+- A opção **Imagem de capa** do nicho manda em tudo: **Seguir Configurações gerais** usa a imagem da página original (comportamento clássico do modo fontes); **Banco de fotos gratuito** usa Pexels/Unsplash e troca, uma única vez, a capa antiga vinda da fonte (crédito `Imagem: ...`); **Gerada por IA** deixa a capa para a IA (Cloudflare ilustrada quando os secrets existem, senão Gemini); **Nenhuma** usa a capa de cores. Com banco ou IA, o miolo do artigo também não puxa imagens do outro blog. A decisão fica em `scripts/image-policy.ts`.
 - Fontes oficiais (`.gov.br`, `.leg.br`, `.jus.br`, `.mp.br`, `.mil.br` etc.) podem ser citadas como prova, mas **nunca viram capa nem imagem do corpo**: `editorialSourceUrls` filtra todas as URLs oficiais antes de escolher imagem em `scripts/source-covers.ts` e `scripts/inline-images.ts`, inclusive quando `source_urls` mistura blogs de referência e referências oficiais.
 - Só páginas de artigo entram na fila: listas de categoria, tag, autor e busca servem apenas para descobrir links (antes, o menu de uma categoria podia ser "reescrito" como se fosse artigo).
 - Ao ler a página, o robô escolhe a imagem pela nota de cada `img` + `og:image`: ganha a que tem o nome do assunto no arquivo ou no `alt`, e vale mais ainda quando o nome aparece nas 3 primeiras palavras do título (quem o artigo cita, ex.: "Sasuke…"). Miniatura de YouTube (maxresdefault) e logotipo perdem pontos. Com isso a capa mostra o personagem, não um conceito ou um cosplay.

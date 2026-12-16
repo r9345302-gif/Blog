@@ -273,8 +273,13 @@ async function main() {
     };
     const housekeeping = async () => {
       // Tarefas de manutenção (depois dos posts): capas com IA e reestruturação de artigos antigos.
-      // Primeiro a imagem da própria fonte (grátis e fiel ao artigo original); depois banco/IA.
-      if (Date.now() - startedAt < budgetMs) {
+      // Com a Cloudflare configurada, a capa é a ilustração no estilo do Pauta: a imagem da fonte
+      // não entra (senão ela ocuparia a capa antes da ilustração). Sem Cloudflare, vale o fluxo antigo.
+      const cloudflareReady = Boolean(
+        process.env.CLOUDFLARE_ACCOUNT_ID && (process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_AI_TOKEN),
+      );
+      if (cloudflareReady) console.log("  🎨 capas ilustradas via Cloudflare Workers AI (fallback: Pexels).");
+      if (!cloudflareReady && Date.now() - startedAt < budgetMs) {
         const sourceCovers = await addSourceCovers({
           db,
           maxPerRun: 8,
@@ -300,6 +305,7 @@ async function main() {
           textModel: hk.model,
           imageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image",
           settings,
+          pexelsKey: process.env.PEXELS_API_KEY || secret?.pexels_api_key,
           maxPerRun: 2,
           maxPerDay: Number(process.env.MAX_COVERS_PER_DAY) || 20,
           hasTime: () => Date.now() - startedAt < budgetMs,

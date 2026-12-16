@@ -34,7 +34,7 @@ const PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
   // SUPABASE_SERVICE_ROLE_KEY = "...." — referências sem valor não casam.
   [
     "atribuicao-de-segredo",
-    /(SUPABASE_SERVICE_ROLE_KEY|GEMINI_API_KEY|PEXELS_API_KEY|UNSPLASH_ACCESS_KEY|CLOUDFLARE_AI_TOKEN|CLOUDFLARE_ACCOUNT_ID|ALERT_WEBHOOK_URL)\s*[:=]\s*['"][^'"]{8,}['"]/,
+    /(SUPABASE_SERVICE_ROLE_KEY|GEMINI_API_KEY|PEXELS_API_KEY|UNSPLASH_ACCESS_KEY|CLOUDFLARE_API_TOKEN|CLOUDFLARE_AI_TOKEN|CLOUDFLARE_ACCOUNT_ID|ALERT_WEBHOOK_URL)\s*[:=]\s*['"][^'"]{8,}['"]/,
   ],
   // Atribuição genérica ("api_key": "valor-longo") — pega o que os padrões
   // acima não cobrem. O valor precisa ter 12+ caracteres para não pegar

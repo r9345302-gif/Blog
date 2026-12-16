@@ -83,4 +83,4 @@ O `schema.sql` completo só serve para projetos novos. Num projeto antigo, rode 
 
 ### Atualização: fontes de referência e imagens grátis
 1. Rode `supabase/patches/006-fontes-de-referencia.sql` no SQL Editor **antes** de subir o código novo.
-2. Opcional (GitHub → Settings → Secrets → Actions): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, `PEXELS_API_KEY`, `UNSPLASH_ACCESS_KEY`.
+2. Opcional (GitHub → Settings → Secrets → Actions): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (capas ilustradas grátis via Workers AI; ver `docs/OPERACAO.md`), `PEXELS_API_KEY`, `UNSPLASH_ACCESS_KEY`.

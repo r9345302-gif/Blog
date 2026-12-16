@@ -50,8 +50,8 @@ interface UnsplashJson {
   }[];
 }
 
-export async function searchPexels(key: string, q: string): Promise<Photo[]> {
-  const r = await fetch(
+export async function searchPexels(key: string, q: string, fetchImpl: typeof fetch = fetch): Promise<Photo[]> {
+  const r = await fetchImpl(
     `https://api.pexels.com/v1/search?per_page=20&orientation=landscape&query=${encodeURIComponent(q)}`,
     { headers: { Authorization: key }, signal: AbortSignal.timeout(20_000) },
   );
