@@ -3,16 +3,17 @@ import type { Post } from "@/lib/types";
 import type { GrupoComAssuntos } from "@/lib/taxonomy";
 import { nomeCurto } from "@/lib/taxonomy";
 import { blogConfig } from "@/data/blog.config";
-import { withBase } from "@/lib/utils";
 import { Cover } from "./Cover";
 import { Meta } from "./PostCards";
 import { ProvaLeitura, btnGhost, btnPrimary, numeroGrupo, subGrupo } from "./Reading";
 
 /**
  * Parte inicial do MVP de leitura: capa de jornal que vende a leitura.
- * Texto à esquerda, cartão do guia em destaque à direita, ilustração
- * full-bleed com degradê na base e "Comece por aqui" sobreposto a ela.
- * Sem captura de e-mail e sem crédito visível sobre a imagem.
+ * Texto à esquerda, cartão do guia em destaque à direita e, logo abaixo,
+ * "Comece por aqui" como seção normal no fluxo da página (a ilustração
+ * full-bleed que ficava entre os dois saiu a pedido do Robert; o arquivo
+ * public/hero-home.webp continua no repo, sem uso na home).
+ * Sem captura de e-mail.
  */
 export function HomeHero({
   guia,
@@ -103,32 +104,15 @@ export function HomeHero({
         </div>
       </section>
 
-      {/* Ilustração full-bleed, de um canto ao outro, degradê na base e
-          "Comece por aqui" sobreposto — o charme é esse corte em camadas. */}
-      <figure className="relative m-0 mt-[52px] max-[760px]:mt-9">
-        <img
-          src={withBase("hero-home.webp")}
-          alt="Ilustração de um casal em casa à noite organizando contas e um caderno à mesa, com janela aberta para a cidade iluminada"
-          width={1920}
-          height={1280}
-          loading="eager"
-          fetchPriority="high"
-          decoding="async"
-          className="h-[clamp(340px,50vw,560px)] w-full object-cover [object-position:center_62%] max-[760px]:h-[clamp(300px,86vw,420px)]"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-[linear-gradient(to_bottom,rgba(10,6,3,0),rgba(10,6,3,0.93))]"
-        />
-      </figure>
-
+      {/* "Comece por aqui" no fluxo normal da página, com o mesmo respiro
+          das demais seções da home — sem imagem, degradê nem sobreposição. */}
       <section
         aria-labelledby="comece-por-aqui"
-        className="site-gutter relative z-[2] mx-auto -mt-[84px] max-w-7xl max-[760px]:-mt-16"
+        className="site-gutter mx-auto mt-[76px] max-w-7xl max-md:mt-14"
       >
         <h2
           id="comece-por-aqui"
-          className="m-0 mb-4 text-[15px] font-extrabold uppercase tracking-[0.16em] text-white [text-shadow:0_2px_14px_rgba(0,0,0,0.65)]"
+          className="m-0 mb-5 text-[15px] font-extrabold uppercase tracking-[0.16em] text-orange-text"
         >
           Comece por aqui
         </h2>
@@ -138,15 +122,15 @@ export function HomeHero({
             return (
               <div
                 key={g.slug}
-                className="flex flex-col rounded-[18px] border border-white/[0.08] bg-dark-card p-[26px_26px_22px] text-dark-card-ink shadow-[0_18px_40px_rgba(60,35,10,0.14)]"
+                className="flex flex-col rounded-[18px] border border-border bg-card p-[26px_26px_22px] text-foreground shadow-[0_18px_40px_rgba(60,35,10,0.08)]"
               >
                 <h3 className="m-0 mb-1.5 text-[24px] font-extrabold tracking-[-0.01em]">
                   {numeroGrupo(g.slug) && (
-                    <span className="mr-2 text-[#ffa26b]">{numeroGrupo(g.slug)}</span>
+                    <span className="mr-2 text-orange-text">{numeroGrupo(g.slug)}</span>
                   )}
                   {g.nome}
                 </h3>
-                <p className="m-0 mb-4 text-[15.5px] leading-normal text-dark-card-muted">
+                <p className="m-0 mb-4 text-[15.5px] leading-normal text-muted-foreground">
                   {subGrupo(g.slug, g.descricao)}
                 </p>
                 <ul className="m-0 flex list-none flex-col p-0">
@@ -155,10 +139,10 @@ export function HomeHero({
                       <Link
                         to="/nicho/$slug"
                         params={{ slug: a.slug }}
-                        className="flex min-h-[48px] w-full items-center justify-between gap-2.5 border-t border-white/[0.14] px-0.5 py-[13px] text-left text-base font-bold text-dark-card-ink no-underline hover:text-[#ffa26b]"
+                        className="flex min-h-[48px] w-full items-center justify-between gap-2.5 border-t border-border px-0.5 py-[13px] text-left text-base font-bold text-foreground no-underline hover:text-orange-text"
                       >
                         <span>{a.nomeCurto}</span>
-                        <span className="shrink-0 text-[#ffa26b]" aria-hidden>
+                        <span className="shrink-0 text-orange-text" aria-hidden>
                           →
                         </span>
                       </Link>
@@ -169,7 +153,7 @@ export function HomeHero({
                   <Link
                     to="/assuntos"
                     hash={`grupo-${g.slug}`}
-                    className="inline-flex min-h-[44px] items-center px-0.5 py-2.5 text-left text-[14.5px] font-extrabold text-[#ffa26b] no-underline hover:underline"
+                    className="inline-flex min-h-[44px] items-center px-0.5 py-2.5 text-left text-[14.5px] font-extrabold text-orange-text no-underline hover:underline"
                   >
                     Explorar {g.nome} · {total === 1 ? "1 artigo" : `${total} artigos`}&nbsp;→
                   </Link>

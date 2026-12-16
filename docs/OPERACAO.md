@@ -265,6 +265,9 @@ verticais; data por extenso à esquerda,
 agrupados à direita; abaixo, segmentado centralizado **Ler · Comece por
 aqui · Salvos** (com contador), ativo conforme a rota. Não há captura de e-mail nem
 página de assinatura — a conversão é a leitura: guia em destaque na home,
+seção **Comece por aqui** logo abaixo no fluxo normal da página (a
+ilustração full-bleed `hero-home.webp` saiu da home em dez/2026; o arquivo
+continua em `public/`, sem uso, caso queiram voltar atrás),
 quiz "Não sabe por onde começar?", página **Comece por aqui** (`/comecar`),
 trilha "Leia nesta ordem" em cada assunto e "Continue lendo" no fim do
 artigo.
