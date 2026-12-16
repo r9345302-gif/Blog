@@ -13,7 +13,12 @@ import {
 import { PostByline, AboutAuthor, AboutAuthorPadrao } from "@/components/blog/PostAuthor";
 import { PostHero, PostCover, PostCoverCredit, PostFacts } from "@/components/blog/PostHero";
 import { ListCard, SectionTitle, minutosDeLeitura } from "@/components/blog/PostCards";
-import { ContinueLendo, btnPrimary, btnPrimaryCard } from "@/components/blog/Reading";
+import {
+  ContinueLendo,
+  RotuloComSeta,
+  btnPrimary,
+  btnPrimaryCard,
+} from "@/components/blog/Reading";
 import { nomeCurto } from "@/lib/taxonomy";
 import { alternarSalvo, useSalvo } from "@/lib/salvos";
 import { Comments } from "@/components/blog/Comments";
@@ -408,7 +413,9 @@ function PostPage() {
                   params={{ slug: post.niche.slug }}
                   className="mt-2 inline-flex min-h-[44px] items-center px-1 py-2.5 font-extrabold text-[#ffa26b] hover:underline"
                 >
-                  Ver a trilha de {nomeCurto(post.niche.slug, post.niche.name)} →
+                  <RotuloComSeta
+                    texto={`Ver a trilha de ${nomeCurto(post.niche.slug, post.niche.name)}`}
+                  />
                 </Link>
               )}
             </div>
@@ -420,8 +427,13 @@ function PostPage() {
 
             {revisao && (
               <Link className={`${btnPrimary} mt-9`} to="/ferramentas" hash={revisao[4]}>
-                {revisao[4] === "modelos" ? "Ver modelos de mensagem" : "Simular com meus valores"}{" "}
-                →
+                <RotuloComSeta
+                  texto={
+                    revisao[4] === "modelos"
+                      ? "Ver modelos de mensagem"
+                      : "Simular com meus valores"
+                  }
+                />
               </Link>
             )}
 
@@ -495,7 +507,7 @@ function PostPage() {
                 className="min-w-0 rounded-[18px] border border-border bg-card p-[24px_26px] text-right no-underline transition hover:-translate-y-1 hover:border-primary hover:shadow-[0_18px_40px_rgba(60,35,10,0.14)]"
               >
                 <span className="block text-[12px] font-extrabold uppercase tracking-[0.12em] text-orange-text">
-                  Próximo artigo →
+                  <RotuloComSeta texto="Próximo artigo" />
                 </span>
                 <span className="mt-2 block text-[19px] font-extrabold leading-[1.35] text-foreground">
                   {navigation.next.title}

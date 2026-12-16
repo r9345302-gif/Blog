@@ -43,6 +43,25 @@ export const btnGhostCard =
 export const btnGhostDarkCard =
   "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl border border-white/45 bg-transparent py-3.5 font-bold leading-[1.35] text-dark-card-ink transition [overflow-wrap:anywhere] hover:border-[#ffa26b] hover:text-[#ffa26b]";
 
+/**
+ * Rótulo de botão/link com seta presa à última palavra: sem isso, num
+ * cartão estreito (coluna lateral do artigo, "Continue lendo") a seta
+ * caía sozinha para a linha seguinte ("Ver a trilha de Primeiros
+ * passos" / "→"). O trecho final em `whitespace-nowrap` faz a última
+ * palavra e a seta quebrarem juntas, nunca a seta isolada.
+ */
+export function RotuloComSeta({ texto }: { texto: string }) {
+  const partes = texto.trim().split(/\s+/);
+  const ultima = partes.pop() ?? "";
+  const inicio = partes.join(" ");
+  return (
+    <span className="min-w-0">
+      {inicio ? `${inicio} ` : ""}
+      <span className="whitespace-nowrap">{ultima} →</span>
+    </span>
+  );
+}
+
 /** Guia em destaque do hero e do menu mobile (slug real, com fallback). */
 export const GUIA_DESTAQUE_SLUG = "primeiro-salario-como-organizar";
 
@@ -137,10 +156,10 @@ export function QuizPrimeiroGuia({ posts }: { posts: Post[] }) {
             </p>
             <div className="flex flex-wrap gap-2.5">
               <Link to="/post/$slug" params={{ slug: artigo.slug }} className={btnPrimary}>
-                Ler este guia →
+                <RotuloComSeta texto="Ler este guia" />
               </Link>
               <Link to="/nicho/$slug" params={{ slug: ind.assuntoSlug }} className={btnGhost}>
-                Ver a trilha do assunto →
+                <RotuloComSeta texto="Ver a trilha do assunto" />
               </Link>
             </div>
           </>
@@ -240,7 +259,9 @@ export function ContinueLendo({
             params={{ slug: assuntoSlug }}
             className={`${btnGhostDarkCard} min-w-0 flex-[1_1_220px] justify-center px-[22px] text-center text-base`}
           >
-            <span className="min-w-0">Ver a trilha de {assuntoNome ?? "assunto"} →</span>
+            <span className="min-w-0">
+              <RotuloComSeta texto={`Ver a trilha de ${assuntoNome ?? "assunto"}`} />
+            </span>
           </Link>
         )}
         <Link
@@ -349,7 +370,7 @@ export function ColunaDireto({
         hash={`grupo-${grupo.slug}`}
         className="mt-auto flex min-h-[48px] items-center border-t border-border pt-3.5 text-left text-[14.5px] font-extrabold text-orange-text no-underline"
       >
-        Ver assuntos de {grupo.nome} →
+        <RotuloComSeta texto={`Ver assuntos de ${grupo.nome}`} />
       </Link>
     </div>
   );
@@ -382,7 +403,7 @@ export function CartaoAssunto({
         {nomeCurto}
       </h3>
       <p className="m-0 mb-3.5 text-[14.5px] leading-normal text-muted-foreground">{descricao}</p>
-      <span className="text-sm font-extrabold">
+      <span className="whitespace-nowrap text-sm font-extrabold">
         {total === 1 ? "1 artigo" : `${total} artigos`}{" "}
         <span className="text-orange-text" aria-hidden>
           →

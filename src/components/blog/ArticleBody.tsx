@@ -145,7 +145,7 @@ export function CorpoDoArtigo({
     table: ({ children }) => (
       <>
         <p className="mt-5 font-sans text-sm text-muted-foreground sm:hidden">
-          Deslize a tabela para ver todas as colunas →
+          Deslize a tabela para ver todas as colunas&nbsp;→
         </p>
         <div
           role="region"

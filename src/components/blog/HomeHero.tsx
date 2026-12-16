@@ -49,7 +49,7 @@ export function HomeHero({
             </p>
             <div className="flex flex-wrap items-center gap-3 max-[760px]:[&>*]:flex-1">
               <Link to="/post/$slug" params={{ slug: guia.slug }} className={btnPrimary}>
-                Ler o guia em destaque →
+                Ler o guia em destaque&nbsp;→
               </Link>
               <Link to="/assuntos" className={btnGhost}>
                 Explorar os assuntos
@@ -171,7 +171,7 @@ export function HomeHero({
                     hash={`grupo-${g.slug}`}
                     className="inline-flex min-h-[44px] items-center px-0.5 py-2.5 text-left text-[14.5px] font-extrabold text-[#ffa26b] no-underline hover:underline"
                   >
-                    Explorar {g.nome} · {total === 1 ? "1 artigo" : `${total} artigos`} →
+                    Explorar {g.nome} · {total === 1 ? "1 artigo" : `${total} artigos`}&nbsp;→
                   </Link>
                 </div>
               </div>

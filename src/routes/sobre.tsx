@@ -165,7 +165,7 @@ function About() {
             params={{ slug: GUIA_DESTAQUE_SLUG }}
             className={`${btnPrimary} w-full`}
           >
-            Ler o guia em destaque →
+            Ler o guia em destaque&nbsp;→
           </Link>
           <Link to="/comecar" className={`${btnGhostDark} w-full`}>
             Ver por onde começar

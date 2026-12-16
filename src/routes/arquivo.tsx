@@ -333,7 +333,7 @@ export function ListaArquivo({
           <span className="text-sm font-semibold text-muted-foreground" aria-current="page">
             Página {atual} de {paginas}
           </span>
-          {pageLink(atual + 1, "Próxima →")}
+          {pageLink(atual + 1, "Próxima\u00A0→")}
         </nav>
       )}
     </div>

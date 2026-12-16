@@ -208,7 +208,7 @@ function Ferramentas() {
         <p role="status">{message}</p>
       </section>
       <Link to="/arquivo" className="font-bold text-primary">
-        Explorar artigos →
+        Explorar artigos&nbsp;→
       </Link>
     </div>
   );
