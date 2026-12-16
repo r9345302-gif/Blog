@@ -2,15 +2,21 @@ import { Link } from "@tanstack/react-router";
 import type { Author, Post } from "@/lib/types";
 import { authorSubtitle, extraRole } from "@/lib/author-label";
 
-export function PostByline({ post }: { post: Post }) {
+export function PostByline({ post, sobreCapa = false }: { post: Post; sobreCapa?: boolean }) {
   if (!post.author_id || !post.author)
-    return <span className="font-semibold text-foreground">{post.author_name}</span>;
+    return (
+      <span className={`font-semibold ${sobreCapa ? "text-white" : "text-foreground"}`}>
+        {post.author_name}
+      </span>
+    );
   return (
     <>
       <Link
         to="/autor/$slug"
         params={{ slug: post.author.slug }}
-        className="font-bold text-foreground hover:text-orange-text"
+        className={`font-bold ${
+          sobreCapa ? "text-white hover:underline" : "text-foreground hover:text-orange-text"
+        }`}
       >
         {post.author.name}
       </Link>

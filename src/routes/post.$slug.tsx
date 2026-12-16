@@ -11,7 +11,7 @@ import {
   postNavigationQuery,
 } from "@/lib/api";
 import { PostByline, AboutAuthor, AboutAuthorPadrao } from "@/components/blog/PostAuthor";
-import { PostHero, PostCover, PostCoverCredit, PostFacts } from "@/components/blog/PostHero";
+import { PostHero, PostCoverCredit, PostFacts } from "@/components/blog/PostHero";
 import { ListCard, SectionTitle, minutosDeLeitura } from "@/components/blog/PostCards";
 import {
   ContinueLendo,
@@ -178,10 +178,12 @@ function ShareRow({
   slug,
   title,
   urlPublica,
+  sobreCapa = false,
 }: {
   slug: string;
   title: string;
   urlPublica: string;
+  sobreCapa?: boolean;
 }) {
   const [salvo] = useSalvo(slug);
   const [copiado, setCopiado] = useState(false);
@@ -231,15 +233,22 @@ function ShareRow({
       novo ? "Salvo neste navegador. Veja em Comece por aqui → Salvos." : "Removido dos salvos.",
     );
   }
-  const btn =
-    "inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-foreground bg-transparent px-[18px] py-2.5 text-[15px] font-bold text-foreground transition hover:border-primary hover:text-orange-text";
+  const btn = sobreCapa
+    ? "inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-black/40 px-[18px] py-2.5 text-[15px] font-bold text-white backdrop-blur-sm transition hover:border-white hover:bg-black/60"
+    : "inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-foreground bg-transparent px-[18px] py-2.5 text-[15px] font-bold text-foreground transition hover:border-primary hover:text-orange-text";
   return (
     <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
       <button
         type="button"
         onClick={salvar}
         aria-pressed={salvo}
-        className={`${btn} ${salvo ? "border-primary bg-callout text-callout-foreground hover:text-callout-foreground" : ""}`}
+        className={`${btn} ${
+          salvo
+            ? sobreCapa
+              ? "border-transparent bg-primary-btn text-white hover:bg-primary-btn-hover"
+              : "border-primary bg-callout text-callout-foreground hover:text-callout-foreground"
+            : ""
+        }`}
       >
         <Bookmark
           className="h-[17px] w-[17px]"
@@ -261,14 +270,16 @@ function ShareRow({
         {copiado ? "Link copiado" : "Copiar link"}
       </button>
       <span
-        className="w-full text-[13.5px] font-semibold text-muted-foreground empty:hidden"
+        className={`w-full text-[13.5px] font-semibold empty:hidden ${
+          sobreCapa ? "text-[#f3e7d7]" : "text-muted-foreground"
+        }`}
         role="status"
         aria-live="polite"
       >
         {copiado ? "Link copiado." : notice}
       </span>
       {manual && (
-        <div className="w-full rounded-[18px] border border-border bg-surface-2 p-4">
+        <div className="w-full rounded-[18px] border border-border bg-surface-2 p-4 text-foreground">
           <label htmlFor="copia-manual" className="mb-1.5 block font-bold">
             Copie o endereço manualmente
           </label>
@@ -325,18 +336,22 @@ function PostPage() {
     .join(" — ");
   const proximoGuia = navigation.next ?? moreToRead[0];
   const nomeAutor = post.author?.name ?? post.author_name;
+  const sobreCapa = !!post.cover_url;
   const aviso =
     "Conteúdo educacional: este artigo ajuda você a organizar as próprias finanças, mas não substitui orientação financeira individual. Antes de decisões importantes — dívidas, investimentos, contratos — considere conversar com um profissional habilitado. Produzido com apoio de IA e revisão editorial.";
 
   return (
     <>
       <BarraProgressoLeitura />
-      <PostHero post={post} />
-
-      {/* Linha de autoria do MVP: avatar, nome, datas e tempo de leitura,
-          com Salvar/Compartilhar/Copiar link à direita, entre filetes. */}
-      <div className="site-gutter mx-auto max-w-7xl">
-        <div className="mx-auto mt-7 flex max-w-[820px] flex-wrap items-center gap-x-3.5 gap-y-3 border-y border-border py-4">
+      {/* Capa como fundo do bloco inicial, de canto a canto; a linha de
+          autoria (avatar, nome, datas, tempo e Salvar/Compartilhar/Copiar
+          link, entre filetes) vai dentro do hero, sobre a imagem. */}
+      <PostHero post={post}>
+        <div
+          className={`mt-7 flex flex-wrap items-center gap-x-3.5 gap-y-3 border-y py-4 ${
+            sobreCapa ? "border-white/35" : "border-border"
+          }`}
+        >
           <span
             aria-hidden
             className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-primary-btn text-[17px] font-black text-white"
@@ -344,8 +359,12 @@ function PostPage() {
             {(nomeAutor.trim().charAt(0) || "P").toUpperCase()}
           </span>
           <div className="min-w-0">
-            <PostByline post={post} />
-            <p className="m-0 text-[14px] font-semibold text-muted-foreground">
+            <PostByline post={post} sobreCapa={sobreCapa} />
+            <p
+              className={`m-0 text-[14px] font-semibold ${
+                sobreCapa ? "text-[#f3e7d7]" : "text-muted-foreground"
+              }`}
+            >
               {post.published_at && (
                 <>
                   Publicado em{" "}
@@ -368,13 +387,13 @@ function PostPage() {
             key={post.slug}
             slug={post.slug}
             title={post.title}
+            sobreCapa={sobreCapa}
             urlPublica={`${site.origin || "https://pautablog.com.br"}/post/${post.slug}/`}
           />
         </div>
-      </div>
+      </PostHero>
 
       <div className="site-gutter mx-auto max-w-7xl">
-        <PostCover post={post} />
         <PostCoverCredit>{capa}</PostCoverCredit>
       </div>
 

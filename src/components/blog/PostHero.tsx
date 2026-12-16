@@ -1,104 +1,131 @@
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import type { Post } from "@/lib/types";
 import { nomeCurto } from "@/lib/taxonomy";
 
 /**
- * Cabeçalho do artigo no padrão do MVP: coluna centrada de 820px, migalhas
- * sem cortar o título, selo do assunto, manchete de 36px e resumo em
- * Newsreader. A capa vem depois da linha de autoria, em 1020px com cantos
- * de 24px — sem texto sobre a imagem.
+ * Cabeçalho do artigo: a capa é o fundo do bloco inicial, de canto a canto
+ * da tela (sem margem lateral e sem cantos arredondados), com migalhas,
+ * selo, manchete, resumo e a linha de autoria (children) por cima, dentro
+ * da coluna de 820px. O véu escuro é forte o bastante para o texto claro
+ * passar contraste AA sobre qualquer capa — foto clara do Pexels ou
+ * ilustração laranja: no ponto mais claro do véu (canto direito, meio da
+ * altura) a opacidade combinada ainda é ~69%, então mesmo sobre imagem
+ * branca o fundo efetivo fica escuro o bastante para o branco passar de
+ * 7:1 e o creme dos textos secundários passar de 4,5:1. Sem capa, o bloco mantém o
+ * fundo do tema, sem buraco visual.
  */
-export function PostHero({ post }: { post: Post }) {
+export function PostHero({ post, children }: { post: Post; children?: ReactNode }) {
+  const sobreCapa = !!post.cover_url;
   return (
-    <div className="site-gutter mx-auto max-w-7xl">
-      <div className="mx-auto max-w-[820px] pt-11">
-        <nav
-          aria-label="Migalhas"
-          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14.5px] font-semibold text-muted-foreground"
-        >
-          <Link
-            to="/"
-            className="inline-flex min-h-[44px] items-center px-1 py-2.5 hover:text-orange-text"
+    <section
+      className={
+        sobreCapa
+          ? "relative isolate flex min-h-[clamp(480px,68svh,620px)] items-end overflow-hidden bg-[#140b06] text-white"
+          : "relative"
+      }
+    >
+      {sobreCapa && (
+        <>
+          <img
+            src={post.cover_url ?? undefined}
+            srcSet={
+              post.cover_thumb_url
+                ? `${post.cover_thumb_url} 960w, ${post.cover_url} 1600w`
+                : undefined
+            }
+            sizes="100vw"
+            alt={post.cover_alt?.trim() || post.title}
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(10,6,3,0.72)_0%,rgba(10,6,3,0.64)_55%,rgba(10,6,3,0.56)_100%),linear-gradient(to_top,rgba(10,6,3,0.68)_0%,rgba(10,6,3,0.30)_55%,rgba(10,6,3,0.42)_100%)]"
+          />
+        </>
+      )}
+      <div className="site-gutter relative mx-auto w-full max-w-7xl">
+        <div className={`mx-auto max-w-[820px] ${sobreCapa ? "pb-10 pt-16" : "pt-11"}`}>
+          <nav
+            aria-label="Migalhas"
+            className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[14.5px] font-semibold ${
+              sobreCapa ? "text-[#f3e7d7]" : "text-muted-foreground"
+            }`}
           >
-            Início
-          </Link>
+            <Link
+              to="/"
+              className={`inline-flex min-h-[44px] items-center px-1 py-2.5 ${
+                sobreCapa ? "hover:text-white hover:underline" : "hover:text-orange-text"
+              }`}
+            >
+              Início
+            </Link>
+            {post.niche && (
+              <>
+                <span aria-hidden className={sobreCapa ? "text-[#ffb27d]" : "text-orange-text"}>
+                  /
+                </span>
+                <Link
+                  to="/nicho/$slug"
+                  params={{ slug: post.niche.slug }}
+                  className={`inline-flex min-h-[44px] items-center px-1 py-2.5 ${
+                    sobreCapa ? "hover:text-white hover:underline" : "hover:text-orange-text"
+                  }`}
+                >
+                  {nomeCurto(post.niche.slug, post.niche.name)}
+                </Link>
+              </>
+            )}
+            <span aria-hidden className={sobreCapa ? "text-[#ffb27d]" : "text-orange-text"}>
+              /
+            </span>
+            <span
+              aria-current="page"
+              className={`px-1 py-2.5 ${sobreCapa ? "text-white" : "text-foreground"}`}
+            >
+              {post.title}
+            </span>
+          </nav>
+
           {post.niche && (
-            <>
-              <span aria-hidden className="text-orange-text">
-                /
-              </span>
-              <Link
-                to="/nicho/$slug"
-                params={{ slug: post.niche.slug }}
-                className="inline-flex min-h-[44px] items-center px-1 py-2.5 hover:text-orange-text"
-              >
-                {nomeCurto(post.niche.slug, post.niche.name)}
-              </Link>
-            </>
+            <Link
+              to="/nicho/$slug"
+              params={{ slug: post.niche.slug }}
+              className="mt-2 inline-flex min-h-[44px] items-center rounded-md bg-primary-btn px-2.5 py-[5px] text-[11.5px] font-extrabold uppercase tracking-[0.1em] text-white hover:bg-primary-btn-hover"
+            >
+              {nomeCurto(post.niche.slug, post.niche.name)}
+            </Link>
           )}
-          <span aria-hidden className="text-orange-text">
-            /
-          </span>
-          <span aria-current="page" className="px-1 py-2.5 text-foreground">
-            {post.title}
-          </span>
-        </nav>
-
-        {post.niche && (
-          <Link
-            to="/nicho/$slug"
-            params={{ slug: post.niche.slug }}
-            className="mt-2 inline-flex min-h-[44px] items-center rounded-md bg-primary-btn px-2.5 py-[5px] text-[11.5px] font-extrabold uppercase tracking-[0.1em] text-white hover:bg-primary-btn-hover"
+          <h1
+            id="post-hero"
+            className="m-0 mb-4 mt-3 text-[36px] font-extrabold leading-[1.18] tracking-[-0.015em] [overflow-wrap:anywhere] [text-wrap:balance] max-[760px]:text-[30px]"
           >
-            {nomeCurto(post.niche.slug, post.niche.name)}
-          </Link>
-        )}
-        <h1
-          id="post-hero"
-          className="m-0 mb-4 mt-3 text-[36px] font-extrabold leading-[1.18] tracking-[-0.015em] [overflow-wrap:anywhere] [text-wrap:balance] max-[760px]:text-[30px]"
-        >
-          {post.title}
-        </h1>
-        {post.excerpt && (
-          <p className="m-0 font-serif text-[21px] leading-[1.55] text-muted-foreground">
-            {post.excerpt}
-          </p>
-        )}
+            {post.title}
+          </h1>
+          {post.excerpt && (
+            <p
+              className={`m-0 font-serif text-[21px] leading-[1.55] ${
+                sobreCapa ? "text-[#f7ead9]" : "text-muted-foreground"
+              }`}
+            >
+              {post.excerpt}
+            </p>
+          )}
+          {children}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 
-/** Capa do artigo: 1020px, raio 24px, altura contida e degradê leve na base. */
-export function PostCover({ post }: { post: Post }) {
-  if (!post.cover_url) return null;
-  return (
-    <figure className="relative m-0 mx-auto mt-9 max-w-[1020px] overflow-hidden rounded-[24px] border border-border">
-      <img
-        src={post.cover_url}
-        srcSet={
-          post.cover_thumb_url ? `${post.cover_thumb_url} 960w, ${post.cover_url} 1600w` : undefined
-        }
-        sizes="(max-width: 1020px) 100vw, 1020px"
-        alt={post.cover_alt?.trim() || post.title}
-        loading="eager"
-        fetchPriority="high"
-        decoding="async"
-        className="h-[clamp(240px,38vw,420px)] w-full object-cover"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[35%] bg-[linear-gradient(to_bottom,rgba(10,6,3,0),rgba(10,6,3,0.35))]"
-      />
-    </figure>
-  );
-}
-
-/** Crédito/legenda da capa, fora da imagem (contraste previsível). */
+/** Crédito/legenda da capa, logo abaixo do hero, fora da imagem. */
 export function PostCoverCredit({ children }: { children?: string }) {
   if (!children?.trim()) return null;
   return (
-    <p className="mx-auto max-w-[1020px] pt-2 text-right text-[12px] leading-snug text-muted-foreground">
+    <p className="mx-auto max-w-[820px] pt-2 text-right text-[12px] leading-snug text-muted-foreground">
       {children}
     </p>
   );

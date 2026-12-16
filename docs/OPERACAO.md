@@ -129,6 +129,7 @@ Rode antes de enviar mudanças em `scripts/` ou em `src/lib/pipeline-core.ts`. A
 - Só funciona no robô automático (o botão de rodar manual do painel mostra um aviso).
 
 ## Imagens de capa
+- No artigo, a capa é o **fundo do bloco inicial** (migalhas, título, resumo e linha de autoria por cima), ocupando a largura toda da tela, sem margem nas laterais e sem cantos arredondados, com véu escuro para o texto ficar legível sobre qualquer imagem. O crédito continua logo abaixo desse bloco. Artigo sem capa mantém o fundo do tema.
 - Por nicho, em **Imagem de capa**: seguir Configurações gerais, nenhuma, banco de fotos gratuito ou IA.
 - **Banco gratuito:** cadastre a chave do Pexels ou do Unsplash em Configurações gerais (ou secrets `PEXELS_API_KEY` / `UNSPLASH_ACCESS_KEY`). O crédito do fotógrafo aparece abaixo da capa.
 - **Capas ilustradas grátis (Cloudflare Workers AI):** com a chave salva no painel (abaixo), o robô gera a capa de cada artigo novo como ilustração no estilo fixo do Pauta (fundo laranja queimado, formas creme e verde-azulado, contorno preto grosso, grão sutil, sem texto na imagem), recorta para 16:9, sobe para o Storage e grava o crédito **“Ilustração: Pauta”**. Vale para todos os nichos, menos os marcados como **Nenhuma**. A imagem dos blogs originais nunca é copiada: a ilustração nasce da descrição do tema.
