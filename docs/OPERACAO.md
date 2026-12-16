@@ -256,10 +256,13 @@ Para trocar a marca, exporte o PNG com fundo transparente, gere os tamanhos e su
 
 ## Design de leitura (dez/2026)
 
-O site segue o MVP de leitura aprovado: header de jornal editorial com
-"pauta." centralizado, lema abaixo, busca em gaveta, tema claro/escuro e
-botão **Salvos** com contador; navegação Início · Casa · Mente · Bolso ·
-Comece por aqui · Assuntos · Artigos · Sobre. Não há captura de e-mail nem
+O site segue o MVP de leitura aprovado, com a header reorganizada
+(dez/2026) só na disposição dos elementos: navegação Início · Casa ·
+Mente · Bolso · Comece por aqui · Assuntos · Artigos · Sobre no topo,
+centralizada e com divisórias pontilhadas; data por extenso à esquerda,
+"pauta." centralizado com o lema discreto abaixo e tema + busca em gaveta
+agrupados à direita; abaixo, segmentado centralizado **Ler · Comece por
+aqui · Salvos** (com contador), ativo conforme a rota. Não há captura de e-mail nem
 página de assinatura — a conversão é a leitura: guia em destaque na home,
 quiz "Não sabe por onde começar?", página **Comece por aqui** (`/comecar`),
 trilha "Leia nesta ordem" em cada assunto e "Continue lendo" no fim do

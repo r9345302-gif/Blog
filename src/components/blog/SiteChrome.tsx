@@ -9,11 +9,14 @@ import { GUIA_DESTAQUE_SLUG, btnPrimary } from "./Reading";
 import { ThemeToggle } from "./ThemeToggle";
 
 /**
- * Header de jornal editorial do MVP de leitura: faixa fina com data e
- * atalhos, "pauta." centralizado e maior que qualquer título com o lema
- * logo abaixo, busca discreta em gaveta, tema claro/escuro e Salvos com
- * contador. Sem botão de assinar e sem captura de e-mail — a conversão
- * aqui é o próximo artigo.
+ * Header reorganizada na disposição pedida pelo Robert (referência:
+ * organização de elementos de um jornal digital, só a disposição — nenhuma
+ * função nova): navegação de seções no topo, centralizada e com divisórias
+ * pontilhadas; linha principal com data por extenso à esquerda, "pauta."
+ * centralizado e maior que qualquer título, e tema + busca agrupados à
+ * direita; abaixo, controle segmentado centralizado (Ler · Comece por aqui
+ * · Salvos com contador). Sem botão de assinar e sem captura de e-mail — a
+ * conversão aqui é o próximo artigo.
  */
 
 function ContadorSalvos() {
@@ -26,21 +29,50 @@ function ContadorSalvos() {
   );
 }
 
-function BotaoSalvos() {
+/**
+ * Controle segmentado centralizado abaixo do masthead, reaproveitando
+ * destinos que já existiam: Ler (início), Comece por aqui (/comecar) e
+ * Salvos (/comecar#salvos, com contador). O ativo segue a rota atual;
+ * fora de /comecar, o ativo é "Ler" (a leitura é o modo padrão do site).
+ */
+function SegmentadoLeitura({ rotaAtual, hash }: { rotaAtual: string; hash: string }) {
   const salvos = useSalvos();
+  const ativo: "ler" | "comecar" | "salvos" =
+    rotaAtual === "/comecar" ? (hash === "#salvos" ? "salvos" : "comecar") : "ler";
+  const item = (id: typeof ativo) =>
+    `inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-4 py-2 text-[14px] font-extrabold uppercase tracking-[0.04em] transition max-[420px]:px-2.5 max-[420px]:text-[11.5px] max-[420px]:tracking-normal ${
+      ativo === id
+        ? "bg-foreground text-background"
+        : "text-muted-foreground hover:text-orange-text"
+    }`;
   return (
-    <Link
-      to="/comecar"
-      hash="salvos"
-      aria-label={
-        salvos.length ? `Salvos para ler depois, ${salvos.length}` : "Salvos para ler depois"
-      }
-      className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-foreground bg-transparent px-[18px] py-2.5 text-[15px] font-bold text-foreground transition hover:border-primary hover:text-orange-text"
-    >
-      <Bookmark className="h-[17px] w-[17px] shrink-0" aria-hidden />
-      Salvos
-      <ContadorSalvos />
-    </Link>
+    <nav aria-label="Modos de leitura" className="flex justify-center px-4 pb-5 pt-1">
+      <div className="inline-flex max-w-full items-center gap-1 rounded-xl bg-surface-2 p-1">
+        <Link to="/" aria-current={ativo === "ler" ? "page" : undefined} className={item("ler")}>
+          Ler
+        </Link>
+        <Link
+          to="/comecar"
+          aria-current={ativo === "comecar" ? "page" : undefined}
+          className={item("comecar")}
+        >
+          Comece por aqui
+        </Link>
+        <Link
+          to="/comecar"
+          hash="salvos"
+          aria-current={ativo === "salvos" ? "page" : undefined}
+          aria-label={
+            salvos.length ? `Salvos para ler depois, ${salvos.length}` : "Salvos para ler depois"
+          }
+          className={item("salvos")}
+        >
+          <Bookmark className="h-[15px] w-[15px] shrink-0 max-[420px]:hidden" aria-hidden />
+          Salvos
+          <ContadorSalvos />
+        </Link>
+      </div>
+    </nav>
   );
 }
 
@@ -145,6 +177,7 @@ export function SiteHeader() {
   const botaoRef = useRef<HTMLButtonElement>(null);
   const buscaRef = useRef<HTMLButtonElement>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const hash = useRouterState({ select: (s) => s.location.hash });
   const nome = settings?.site_name ?? "Pauta";
 
   const [dataHoje, setDataHoje] = useState("Finanças pessoais, sem jargão");
@@ -156,7 +189,7 @@ export function SiteHeader() {
       year: "numeric",
       timeZone: "America/Sao_Paulo",
     });
-    setDataHoje(texto.charAt(0).toUpperCase() + texto.slice(1));
+    setDataHoje(texto);
   }, []);
 
   useEffect(() => {
@@ -210,35 +243,83 @@ export function SiteHeader() {
 
   return (
     <header className="bg-background">
-      {/* Faixa fina: data e atalhos de leitura. Some no celular, como no MVP. */}
-      <div className="border-b border-border text-[13px] text-muted-foreground max-[760px]:hidden">
-        <div className="site-gutter mx-auto flex max-w-7xl items-center justify-between gap-4 py-2">
-          <span>{dataHoje}</span>
-          <nav aria-label="Atalhos" className="flex flex-wrap items-center justify-end gap-1">
-            <Link
-              to="/comecar"
-              className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-lg px-3 py-2.5 font-semibold hover:text-orange-text"
-            >
-              Comece por aqui
-            </Link>
-            <Link
-              to="/comecar"
-              hash="salvos"
-              className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-lg px-3 py-2.5 font-semibold hover:text-orange-text"
-            >
-              Salvos
-              <ContadorSalvos />
-            </Link>
-          </nav>
+      {/* Linha superior: navegação de seções centralizada, itens em negrito
+          pequeno separados por divisórias verticais pontilhadas. No celular
+          a linha rola na horizontal, sem empurrar a página. */}
+      <nav aria-label="Menu principal" className="border-b border-border">
+        <div className="site-gutter mx-auto max-w-7xl max-[760px]:px-0">
+          <ul className="m-0 flex list-none items-stretch justify-center overflow-x-auto p-0 max-[760px]:justify-start">
+            {NAV.map((item, i) => (
+              <li
+                key={item.rotulo}
+                className={`flex shrink-0 items-center ${
+                  i > 0 ? "border-l border-dotted border-foreground/30" : ""
+                }`}
+              >
+                <Link
+                  to={item.to}
+                  {...(item.hash ? { hash: item.hash } : {})}
+                  aria-current={navAtivo(item.to, item.hash) ? "page" : undefined}
+                  className={`inline-flex min-h-[44px] items-center whitespace-nowrap px-4 py-2 text-[14.5px] font-bold hover:text-orange-text ${
+                    navAtivo(item.to, item.hash)
+                      ? "text-orange-text shadow-[inset_0_-3px_0_var(--color-primary)]"
+                      : "text-foreground"
+                  }`}
+                >
+                  {item.rotulo}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
+      </nav>
 
-      {/* Masthead: busca | pauta. centralizado + lema | tema + Salvos. */}
-      <div className="site-gutter relative mx-auto flex min-h-[142px] max-w-7xl items-center justify-between pb-[18px] pt-6 max-[760px]:min-h-[76px] max-[760px]:pb-2.5 max-[760px]:pt-4">
-        <div className="z-[2] flex justify-start">
+      {/* Linha principal em 3 colunas: data por extenso à esquerda,
+          "pauta." centralizado (sempre no meio da tela) com o lema discreto
+          abaixo, e tema + busca agrupados à direita. No celular a data
+          some, a busca vai para a esquerda e o menu para a direita, com o
+          logotipo centralizado como antes. */}
+      <div className="site-gutter relative mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center pb-2 pt-7 max-[760px]:flex max-[760px]:min-h-[76px] max-[760px]:justify-between max-[760px]:pb-1 max-[760px]:pt-4">
+        <p className="m-0 min-w-0 pr-4 text-[14.5px] font-semibold text-foreground max-[760px]:hidden">
+          {dataHoje}
+        </p>
+        <button
+          type="button"
+          ref={buscaRef}
+          onClick={() => {
+            setAberto(false);
+            setBuscaAberta((v) => !v);
+          }}
+          aria-expanded={buscaAberta}
+          aria-controls="gaveta-busca"
+          aria-label={buscaAberta ? "Fechar busca" : "Buscar artigos"}
+          className="z-[2] hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary hover:text-orange-text max-[760px]:inline-flex"
+        >
+          <Search className="h-5 w-5" aria-hidden />
+        </button>
+
+        <div className="text-center max-[760px]:absolute max-[760px]:left-1/2 max-[760px]:top-1/2 max-[760px]:-translate-x-1/2 max-[760px]:-translate-y-1/2">
+          <Link
+            to="/"
+            aria-label={`${nome} — ir para o início`}
+            className="inline-block whitespace-nowrap px-2 py-1"
+          >
+            <span className="masthead-logo font-black leading-none tracking-[-0.04em] text-foreground">
+              {nome.toLowerCase()}
+              <span className="text-[#d9480f]">.</span>
+            </span>
+          </Link>
+          <p className="m-0 mt-1 whitespace-nowrap font-serif text-[15.5px] italic text-muted-foreground max-[760px]:hidden">
+            {blogConfig.pitch}
+          </p>
+        </div>
+
+        <div className="z-[2] flex items-center justify-end gap-2.5">
+          <span className="max-[760px]:hidden">
+            <ThemeToggle />
+          </span>
           <button
             type="button"
-            ref={buscaRef}
             onClick={() => {
               setAberto(false);
               setBuscaAberta((v) => !v);
@@ -246,33 +327,10 @@ export function SiteHeader() {
             aria-expanded={buscaAberta}
             aria-controls="gaveta-busca"
             aria-label={buscaAberta ? "Fechar busca" : "Buscar artigos"}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary hover:text-orange-text"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary hover:text-orange-text max-[760px]:hidden"
           >
             <Search className="h-5 w-5" aria-hidden />
           </button>
-        </div>
-
-        <Link
-          to="/"
-          aria-label={`${nome} — ir para o início`}
-          className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap px-2 py-1 text-center max-[760px]:top-1/2 max-[760px]:-translate-y-1/2"
-        >
-          <span className="masthead-logo font-black leading-none tracking-[-0.04em] text-foreground">
-            {nome.toLowerCase()}
-            <span className="text-[#d9480f]">.</span>
-          </span>
-        </Link>
-        <p className="pointer-events-none absolute bottom-4 left-1/2 m-0 -translate-x-1/2 whitespace-nowrap font-serif text-[16.5px] italic text-muted-foreground max-[760px]:hidden">
-          {blogConfig.pitch}
-        </p>
-
-        <div className="z-[2] flex items-center justify-end gap-2.5">
-          <span className="max-[760px]:hidden">
-            <ThemeToggle />
-          </span>
-          <span className="max-[760px]:hidden">
-            <BotaoSalvos />
-          </span>
           <button
             ref={botaoRef}
             type="button"
@@ -294,32 +352,19 @@ export function SiteHeader() {
         </div>
       </div>
 
-      {/* Navegação entre filetes duplos, sem sticky e sem dropdown. */}
-      <nav aria-label="Menu principal" className="nav-double max-[760px]:hidden">
-        <div className="site-gutter mx-auto flex max-w-7xl flex-wrap justify-center gap-1.5 py-3">
-          {NAV.map((item) => (
-            <Link
-              key={item.rotulo}
-              to={item.to}
-              {...(item.hash ? { hash: item.hash } : {})}
-              aria-current={navAtivo(item.to, item.hash) ? "page" : undefined}
-              className={`inline-flex min-h-[44px] items-center whitespace-nowrap rounded-[10px] px-[15px] py-2.5 text-[16.5px] font-bold hover:text-orange-text ${
-                navAtivo(item.to, item.hash)
-                  ? "rounded-none text-orange-text shadow-[inset_0_-3px_0_var(--color-primary)]"
-                  : "text-foreground"
-              }`}
-            >
-              {item.rotulo}
-            </Link>
-          ))}
-        </div>
-      </nav>
+      {/* Segmentado centralizado: Ler · Comece por aqui · Salvos. */}
+      <SegmentadoLeitura rotaAtual={rotaAtual} hash={hash} />
 
       <BuscaDrawer
         aberto={buscaAberta}
         onClose={() => {
           setBuscaAberta(false);
-          buscaRef.current?.focus();
+          // Há um botão de busca no celular e outro no desktop; devolve o
+          // foco ao que está visível.
+          const visivel = Array.from(
+            document.querySelectorAll<HTMLButtonElement>('[aria-controls="gaveta-busca"]'),
+          ).find((el) => el.offsetParent !== null);
+          (visivel ?? buscaRef.current)?.focus();
         }}
       />
 
