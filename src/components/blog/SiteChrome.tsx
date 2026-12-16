@@ -11,8 +11,9 @@ import { ThemeToggle } from "./ThemeToggle";
 /**
  * Header reorganizada na disposição pedida pelo Robert (referência:
  * organização de elementos de um jornal digital, só a disposição — nenhuma
- * função nova): navegação de seções no topo, centralizada e com divisórias
- * pontilhadas; linha principal com data por extenso à esquerda, "pauta."
+ * função nova): navegação de seções no topo, agrupada e centralizada com
+ * respiro entre os itens (sem divisórias); linha principal com data por
+ * extenso à esquerda, "pauta."
  * centralizado e maior que qualquer título, e tema + busca agrupados à
  * direita; abaixo, controle segmentado centralizado (Ler · Comece por aqui
  * · Salvos com contador). Sem botão de assinar e sem captura de e-mail — a
@@ -40,14 +41,14 @@ function SegmentadoLeitura({ rotaAtual, hash }: { rotaAtual: string; hash: strin
   const ativo: "ler" | "comecar" | "salvos" =
     rotaAtual === "/comecar" ? (hash === "#salvos" ? "salvos" : "comecar") : "ler";
   const item = (id: typeof ativo) =>
-    `inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-4 py-0 text-[14px] font-extrabold uppercase leading-none tracking-[0.04em] transition max-[420px]:px-2.5 max-[420px]:text-[11.5px] max-[420px]:tracking-normal ${
+    `inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-5 py-0 text-[12.5px] font-extrabold uppercase leading-none tracking-[0.07em] transition max-[420px]:px-3 max-[420px]:text-[11px] max-[420px]:tracking-[0.03em] ${
       ativo === id
         ? "bg-foreground text-background"
         : "text-muted-foreground hover:text-orange-text"
     }`;
   return (
-    <nav aria-label="Modos de leitura" className="flex justify-center px-4 pb-5 pt-1">
-      <div className="inline-flex max-w-full items-center gap-1 rounded-[14px] bg-surface-2 p-[5px]">
+    <nav aria-label="Modos de leitura" className="flex justify-center px-4 pb-6 pt-4">
+      <div className="inline-flex max-w-full items-center gap-0.5 rounded-full border border-border/70 bg-surface-2/80 p-1">
         <Link to="/" aria-current={ativo === "ler" ? "page" : undefined} className={item("ler")}>
           Ler
         </Link>
@@ -243,27 +244,23 @@ export function SiteHeader() {
 
   return (
     <header className="bg-background">
-      {/* Linha superior: navegação de seções centralizada, itens em negrito
-          pequeno separados por divisórias verticais pontilhadas. No celular
-          a linha rola na horizontal, sem empurrar a página. */}
-      <nav aria-label="Menu principal" className="border-b border-border">
+      {/* Linha superior: navegação de seções agrupada e centralizada, com
+          respiro generoso entre os itens e um filete fino embaixo — sem
+          divisórias verticais, para não virar caixinhas. No celular a
+          linha rola na horizontal, sem empurrar a página. */}
+      <nav aria-label="Menu principal">
         <div className="site-gutter mx-auto max-w-7xl max-[760px]:px-0">
-          <ul className="m-0 flex list-none items-stretch justify-center overflow-x-auto p-0 max-[760px]:justify-start">
-            {NAV.map((item, i) => (
-              <li
-                key={item.rotulo}
-                className={`flex shrink-0 items-center ${
-                  i > 0 ? "border-l-2 border-dotted border-foreground/45" : ""
-                }`}
-              >
+          <ul className="m-0 flex list-none items-center justify-center gap-x-[clamp(20px,3.2vw,38px)] overflow-x-auto border-b border-border/80 p-0 max-[760px]:justify-start max-[760px]:gap-x-7 max-[760px]:px-7">
+            {NAV.map((item) => (
+              <li key={item.rotulo} className="flex shrink-0 items-center">
                 <Link
                   to={item.to}
                   {...(item.hash ? { hash: item.hash } : {})}
                   aria-current={navAtivo(item.to, item.hash) ? "page" : undefined}
-                  className={`inline-flex min-h-[44px] items-center whitespace-nowrap px-4 py-2 text-[14.5px] font-bold hover:text-orange-text ${
+                  className={`relative inline-flex min-h-[44px] items-center whitespace-nowrap px-0.5 py-2 text-[13.5px] tracking-[0.02em] transition-colors hover:text-orange-text ${
                     navAtivo(item.to, item.hash)
-                      ? "text-orange-text shadow-[inset_0_-3px_0_var(--color-primary)]"
-                      : "text-foreground"
+                      ? "font-extrabold text-orange-text after:absolute after:bottom-[7px] after:left-1/2 after:h-[3px] after:w-[18px] after:-translate-x-1/2 after:rounded-full after:bg-primary after:content-['']"
+                      : "font-semibold text-muted-foreground"
                   }`}
                 >
                   {item.rotulo}
@@ -279,8 +276,8 @@ export function SiteHeader() {
           abaixo, e tema + busca agrupados à direita. No celular a data
           some, a busca vai para a esquerda e o menu para a direita, com o
           logotipo centralizado como antes. */}
-      <div className="site-gutter relative mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center pb-2 pt-7 max-[760px]:flex max-[760px]:min-h-[76px] max-[760px]:justify-between max-[760px]:pb-1 max-[760px]:pt-4">
-        <p className="m-0 min-w-0 pr-4 text-[14.5px] font-semibold text-foreground max-[760px]:hidden">
+      <div className="site-gutter relative mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center pb-1 pt-8 max-[760px]:flex max-[760px]:min-h-[76px] max-[760px]:justify-between max-[760px]:pb-1 max-[760px]:pt-4">
+        <p className="m-0 min-w-0 pr-4 text-[13px] font-semibold uppercase tracking-[0.06em] text-muted-foreground max-[760px]:hidden">
           {dataHoje}
         </p>
         <button
@@ -293,7 +290,7 @@ export function SiteHeader() {
           aria-expanded={buscaAberta}
           aria-controls="gaveta-busca"
           aria-label={buscaAberta ? "Fechar busca" : "Buscar artigos"}
-          className="z-[2] hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary hover:text-orange-text max-[760px]:inline-flex"
+          className="z-[2] hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition hover:bg-surface-2 hover:text-orange-text max-[760px]:inline-flex"
         >
           <Search className="h-5 w-5" aria-hidden />
         </button>
@@ -309,7 +306,7 @@ export function SiteHeader() {
               <span className="text-[#d9480f]">.</span>
             </span>
           </Link>
-          <p className="m-0 mt-1 whitespace-nowrap font-serif text-[15.5px] italic text-foreground/85 max-[760px]:hidden dark:text-muted-foreground">
+          <p className="m-0 mt-2 whitespace-nowrap font-serif text-[15.5px] italic text-foreground/85 max-[760px]:hidden dark:text-muted-foreground">
             {blogConfig.pitch}
           </p>
         </div>
@@ -327,7 +324,7 @@ export function SiteHeader() {
             aria-expanded={buscaAberta}
             aria-controls="gaveta-busca"
             aria-label={buscaAberta ? "Fechar busca" : "Buscar artigos"}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary hover:text-orange-text max-[760px]:hidden"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition hover:bg-surface-2 hover:text-orange-text max-[760px]:hidden"
           >
             <Search className="h-5 w-5" aria-hidden />
           </button>
@@ -341,7 +338,7 @@ export function SiteHeader() {
             aria-expanded={aberto}
             aria-controls="menu-mobile"
             aria-label={aberto ? "Fechar menu" : "Abrir menu"}
-            className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary hover:text-orange-text max-[760px]:inline-flex"
+            className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition hover:bg-surface-2 hover:text-orange-text max-[760px]:inline-flex"
           >
             {aberto ? (
               <X className="h-5 w-5" aria-hidden />

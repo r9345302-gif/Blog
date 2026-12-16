@@ -50,7 +50,7 @@ export function ThemeToggle({
       className={
         texto
           ? `flex min-h-[48px] w-full items-center border-b border-border px-1.5 py-[13px] text-left text-[19px] font-bold text-foreground hover:text-orange-text ${className}`
-          : `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary hover:text-orange-text ${className}`
+          : `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition hover:bg-surface-2 hover:text-orange-text ${className}`
       }
     >
       {texto ? (

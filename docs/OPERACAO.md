@@ -259,7 +259,8 @@ Para trocar a marca, exporte o PNG com fundo transparente, gere os tamanhos e su
 O site segue o MVP de leitura aprovado, com a header reorganizada
 (dez/2026) só na disposição dos elementos: navegação Início · Casa ·
 Mente · Bolso · Comece por aqui · Assuntos · Artigos · Sobre no topo,
-centralizada e com divisórias pontilhadas; data por extenso à esquerda,
+agrupada e centralizada com respiro entre os itens, sem divisórias
+verticais; data por extenso à esquerda,
 "pauta." centralizado com o lema discreto abaixo e tema + busca em gaveta
 agrupados à direita; abaixo, segmentado centralizado **Ler · Comece por
 aqui · Salvos** (com contador), ativo conforme a rota. Não há captura de e-mail nem
