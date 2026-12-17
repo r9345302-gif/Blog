@@ -1,13 +1,12 @@
 /**
  * Gancho TEMPORÁRIO de manutenção (2026-12-17), a pedido do dono:
- *  - "diagnosticar": lista posts em revisão + motivo registrado, inventário de capas
- *    Pexels/ilustradas e grava o diagnóstico em post-images/manutencao-resultado.txt
- *    (o bucket recusa application/json; texto puro é aceito).
- *    (sem segredos e sem o corpo dos posts pendentes).
- *  - "executar": troca capas Pexels por ilustrações padrão em lote (até 20/rodada) e
+ *  - "diagnosticar": lista posts em revisão + motivo registrado e inventário de
+ *    capas Pexels/ilustradas no log (o bucket post-images só aceita imagem;
+ *    não tentar gravar JSON/texto nele).
+ *  - "executar": troca capas Pexels por ilustrações padrão em lote (até 20/rodada),
  *    publica os slugs liberados em scripts/manutencao.json somente após saneamento
- *    editorial conservador (remover/suavizar afirmação sem fonte) e checagens de
- *    idioma/resíduo. O que foi alterado em cada pendente vai para o resultado.
+ *    editorial conservador e saneia também os slugs já publicados listados em
+ *    "corrigir" (resíduos encontrados na verificação pós-publicação).
  * Remover este arquivo, o JSON e a chamada em generate.ts ao final da manutenção.
  */
 import { readFileSync, existsSync } from "node:fs";
@@ -21,6 +20,7 @@ interface ManutencaoConfig {
   acao?: string;
   lote?: number;
   publicar?: string[];
+  corrigir?: string[];
   corrigirTitulo?: Record<string, string>;
 }
 
@@ -42,13 +42,13 @@ function tipoCapa(p: { cover_url?: string | null; cover_credit?: string | null }
   return "outra";
 }
 
-async function gravarResultado(db: DB, dados: unknown) {
-  const body = Buffer.from(JSON.stringify(dados, null, 2), "utf8");
-  const { error } = await db.storage
-    .from("post-images")
-    .upload("manutencao-resultado.txt", body, { contentType: "text/plain; charset=utf-8", upsert: true, cacheControl: "0" });
-  if (error) console.warn(`🧪 MANUTENÇÃO: não foi possível gravar o resultado: ${error.message}`);
-  else console.log("🧪 MANUTENÇÃO resultado gravado em post-images/manutencao-resultado.txt");
+function gravarResultado(_db: DB, dados: unknown) {
+  // O bucket post-images só aceita imagem (recusou application/json e text/plain).
+  // O resultado da manutenção fica só no log da rodada, sem segredos.
+  const resumo = dados as { acao?: string; inventario?: unknown; trocadas?: number };
+  console.log(
+    `🧪 MANUTENÇÃO resultado (log): acao=${resumo.acao ?? "?"} trocadas=${resumo.trocadas ?? "-"} inventario=${JSON.stringify(resumo.inventario ?? {})}`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -141,7 +141,7 @@ const OPERACOES: Record<string, Operacao[]> = {
     (t, c, a) =>
       removerFrases(
         t,
-        /(bloqueio\s+judicial|penhora|d[íi]vida\s+de\s+um\s+(dos\s+dois|do\s+parceiro)[^.!?]*(conta|banco|bloqueio))/i,
+        /(bloqueio\s+judicial|penhora|conta\s+conjunta\s+pode\s+ser\s+bloqueada|bloqueio\s+de\s+valores\s+em\s+contas?\s+conjuntas?|indisponibilidade[^.!?]*(conta|saldo|judicial)|execu[çc][ãa]o\s+de\s+d[íi]vidas|d[íi]vida\s+de\s+um\s+(dos\s+dois|do\s+parceiro)[^.!?]*(conta|banco|bloqueio))/i,
         "regra de conta conjunta/bloqueio judicial sem fonte",
         c,
         a,
@@ -191,6 +191,26 @@ const OPERACOES: Record<string, Operacao[]> = {
       substituir(t, /CDB[^.!?\n]{0,40}?100\s*%\s*(?:do\s+)?CDI/gi, "CDB de liquidez diária", "percentual de CDB/CDI removido", c, a),
     (t, c, a) =>
       substituir(t, /100\s*%\s*(?:do\s+)?CDI/gi, "liquidez diária", "percentual de CDI removido", c, a),
+    (t, c, a) =>
+      substituir(
+        t,
+        /rendem\s+cem\s+por\s+cento\s+do\s+CDI/gi,
+        "oferecem rendimento com liquidez diária",
+        "rendimento de cem por cento do CDI (por extenso) suavizado",
+        c,
+        a,
+      ),
+    (t, c, a) =>
+      substituir(
+        t,
+        /rende\s+cem\s+por\s+cento\s+do\s+CDI/gi,
+        "oferece rendimento com liquidez diária",
+        "rendimento de cem por cento do CDI (por extenso) suavizado",
+        c,
+        a,
+      ),
+    (t, c, a) =>
+      substituir(t, /cem\s+por\s+cento\s+do\s+CDI/gi, "rendimento com liquidez diária", "percentual de CDI por extenso removido", c, a),
     (t, c, a) =>
       removerFrases(t, /juros[^.!?]*\d+[,.]?\d*\s*%/i, "taxa de juros específica sem fonte", c, a),
   ],
@@ -246,7 +266,10 @@ const OPERACOES: Record<string, Operacao[]> = {
 /** Padrões que NÃO podem sobrar no texto para o post poder publicar. */
 const RESIDUOS: Record<string, { padrao: RegExp; descricao: string }[]> = {
   "conta-conjunta-ou-separada-casamento": [
-    { padrao: /bloqueio\s+judicial|penhora/i, descricao: "regra de bloqueio judicial/penhora sem fonte" },
+    {
+      padrao: /bloqueio\s+judicial|penhora|bloqueio\s+de\s+valores\s+em\s+contas?\s+conjuntas?|indisponibilidade[^.!?]*(conta|saldo|judicial)|execu[çc][ãa]o\s+de\s+d[íi]vidas/i,
+      descricao: "regra de bloqueio judicial/penhora sem fonte",
+    },
   ],
   "golpes-no-aluguel-e-contas-morar-sozinho": [
     { padrao: /IPTU|CRECI|taxa\s+de\s+administra[çc][ãa]o/i, descricao: "IPTU/CRECI/taxa de administração sem comprovação" },
@@ -257,7 +280,10 @@ const RESIDUOS: Record<string, { padrao: RegExp; descricao: string }[]> = {
     { padrao: /obrigad[oa]\s+por\s+lei|direito\s+garantido|garante\s+o\s+reajuste/i, descricao: "garantia legal/de reajuste sem fonte" },
   ],
   "guardar-cem-reais-reserva-de-emergencia": [
-    { padrao: /14[,.]25|0[,.]5\s*%|100\s*%\s*(?:do\s+)?CDI/i, descricao: "taxa específica Selic/poupança/CDB sem fonte" },
+    {
+      padrao: /14[,.]25|0[,.]5\s*%|100\s*%\s*(?:do\s+)?CDI|cem\s+por\s+cento\s+do\s+CDI/i,
+      descricao: "taxa específica Selic/poupança/CDB sem fonte",
+    },
     { padrao: /Selic[^.!?]*\d+[,.]?\d*\s*%/i, descricao: "Selic com percentual sem fonte" },
   ],
   "quando-vale-a-pena-trocar-divida-cara": [
@@ -442,7 +468,7 @@ async function diagnosticar(db: DB) {
       .filter((p: any) => tipoCapa(p) === "pexels")
       .map((p: any) => ({ slug: p.slug, title: p.title, status: p.status, cover_credit: p.cover_credit })),
   };
-  await gravarResultado(db, resultado);
+  gravarResultado(db, resultado);
   console.log(
     `🧪 MANUTENÇÃO diagnóstico: ${resultado.totalPosts} posts, inventário ${JSON.stringify(inventario)}, ${pendentes.length} não publicado(s), cloudflare salva: ${resultado.cloudflareSalva ? "sim" : "não"}.`,
   );
@@ -543,6 +569,53 @@ async function executar(db: DB, cfg: ManutencaoConfig) {
   }
   for (const b of barrados) console.log(`🧪 MANUTENÇÃO NÃO publicado: ${b.slug} — ${b.motivo}`);
 
+  // 2b) Correção de resíduos em posts já publicados (verificação pós-publicação).
+  const corrigidos: { slug: string; alteracoes: string[] }[] = [];
+  for (const slug of cfg.corrigir ?? []) {
+    const { data: p } = await db.from("posts").select("*").eq("slug", slug).maybeSingle();
+    if (!p) {
+      console.log(`🧪 MANUTENÇÃO correção ignorada (não encontrado): ${slug}`);
+      continue;
+    }
+    const saneado = sanearPendente(slug, {
+      title: p.title,
+      excerpt: p.excerpt ?? "",
+      meta_description: p.meta_description ?? "",
+      content: p.content ?? "",
+      hero_facts: p.hero_facts,
+    });
+    if (saneado.residuos.length) {
+      console.log(`🧪 MANUTENÇÃO correção NÃO aplicada: ${slug} — resíduo: ${saneado.residuos.join("; ")}`);
+      continue;
+    }
+    const mudou =
+      saneado.campos.content !== (p.content ?? "") ||
+      saneado.campos.excerpt !== (p.excerpt ?? "") ||
+      saneado.campos.meta_description !== (p.meta_description ?? "") ||
+      JSON.stringify(saneado.campos.hero_facts ?? null) !== JSON.stringify(p.hero_facts ?? null);
+    if (!mudou) {
+      console.log(`🧪 MANUTENÇÃO correção sem alteração necessária: ${slug}`);
+      continue;
+    }
+    const palavrasDepois = saneado.campos.content.split(/\s+/).filter(Boolean).length;
+    const { error } = await db
+      .from("posts")
+      .update({
+        excerpt: saneado.campos.excerpt,
+        meta_description: saneado.campos.meta_description,
+        content: saneado.campos.content,
+        ...(saneado.campos.hero_facts !== undefined ? { hero_facts: saneado.campos.hero_facts } : {}),
+        word_count: palavrasDepois,
+      })
+      .eq("id", p.id);
+    if (error) console.log(`🧪 MANUTENÇÃO correção falhou: ${slug} — ${error.message}`);
+    else {
+      corrigidos.push({ slug, alteracoes: saneado.alteracoes });
+      console.log(`🧪 MANUTENÇÃO corrigido já publicado: ${slug}`);
+      for (const alt of saneado.alteracoes) console.log(`🧪 MANUTENÇÃO alteração ${slug}: ${alt}`);
+    }
+  }
+
   // 3) Estado final resumido.
   const { data: posts } = await db.from("posts").select("slug,title,status,cover_url,cover_credit").limit(300);
   const inventario: Record<string, number> = {};
@@ -550,13 +623,14 @@ async function executar(db: DB, cfg: ManutencaoConfig) {
     const k = `${p.status}:${tipoCapa(p)}`;
     inventario[k] = (inventario[k] ?? 0) + 1;
   }
-  await gravarResultado(db, {
+  gravarResultado(db, {
     geradoEm: new Date().toISOString(),
     acao: "executar",
     trocadas,
     publicados,
     publicadosDetalhe,
     barrados,
+    corrigidos,
     inventario,
     restantesPexels: (posts ?? []).filter((p: any) => tipoCapa(p) === "pexels").map((p: any) => p.slug),
     naoPublicados: (posts ?? []).filter((p: any) => p.status !== "published").map((p: any) => ({ slug: p.slug, status: p.status })),

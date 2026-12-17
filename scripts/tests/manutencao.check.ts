@@ -69,3 +69,26 @@ test("saneamento sem afirmação específica registra o motivo e não inventa al
   assert.equal(r.residuos.length, 0);
   assert.match(r.alteracoes.join(" "), /auditoria factual indisponível/);
 });
+
+test("saneamento pega redação real: cem por cento do CDI por extenso", () => {
+  const r = sanearPendente(
+    "guardar-cem-reais-reserva-de-emergencia",
+    base(
+      "Considere o exemplo de uma conta digital gratuita que rende cem por cento do CDI de forma automática. A poupança rende menos do que contas digitais gratuitas que oferecem liquidez diária e rendem cem por cento do CDI.",
+    ),
+  );
+  assert.equal(r.residuos.length, 0);
+  assert.doesNotMatch(r.campos.content, /cem por cento do CDI/i);
+});
+
+test("saneamento pega redação real: bloqueio de valores em conta conjunta", () => {
+  const r = sanearPendente(
+    "conta-conjunta-ou-separada-casamento",
+    base(
+      "### A conta conjunta pode ser bloqueada se um dos dois tiver dívidas?\nSim, a justiça pode determinar o bloqueio de valores em contas conjuntas se um dos titulares sofrer execução de dívidas. O saldo total da conta corre o risco de indisponibilidade até que a origem dos recursos seja comprovada por via judicial. Conversem antes de abrir.",
+    ),
+  );
+  assert.equal(r.residuos.length, 0);
+  assert.doesNotMatch(r.campos.content, /bloqueio de valores|indisponibilidade|execução de dívidas/i);
+  assert.match(r.campos.content, /Conversem antes/);
+});
