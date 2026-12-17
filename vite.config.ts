@@ -7,6 +7,7 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { slugsRevisados, temasDaEdicao } from "./src/lib/edicao";
 import { revisarConteudo } from "./src/lib/revisao-conteudo";
+import { ASSUNTOS } from "./src/data/assuntos";
 
 // STATIC_EXPORT=1 (used by the GitHub Pages workflow) prerenders every reachable page to HTML.
 const isStatic = !!process.env["STATIC_EXPORT"];
@@ -19,6 +20,11 @@ const siteBase = process.env["SITE_BASE"] || "/";
 const url = process.env["VITE_SUPABASE_URL"];
 const key = process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
 const tagPages: string[] = [];
+// Slugs que existem de verdade, para o prerender não derrubar a publicação
+// inteira por um link velho/trocado no corpo de um artigo (ex.: slug de artigo
+// embaixo de /nicho/). Rota conhecida que falhar continua derrubando o build.
+const postSlugs = new Set<string>();
+const nichoSlugs = new Set(ASSUNTOS.map((a) => a.slug));
 if (isStatic && url && key) {
   const response = await fetch(
     `${url}/rest/v1/posts?select=slug,updated_at,post_tags(tags(slug))&status=eq.published`,
@@ -30,6 +36,14 @@ if (isStatic && url && key) {
     updated_at: string | null;
     post_tags: { tags: { slug: string } | null }[];
   }[];
+  for (const row of rows) if (row.slug) postSlugs.add(row.slug);
+  const nichesResponse = await fetch(`${url}/rest/v1/niches?select=slug&active=eq.true`, {
+    headers: { apikey: key },
+  });
+  if (!nichesResponse.ok)
+    throw new Error(`Falha ao listar nichos públicos: ${nichesResponse.status}`);
+  for (const n of (await nichesResponse.json()) as { slug: string }[])
+    if (n.slug) nichoSlugs.add(n.slug);
   for (const slug of new Set(
     rows.flatMap((row) =>
       temasDaEdicao(
@@ -69,8 +83,20 @@ export default defineConfig({
             enabled: true,
             crawlLinks: true,
             failOnError: true,
-            filter: ({ path }: { path: string }) =>
-              !/[?#]|\.(?:xml|txt|png|webp|pdf)\/?$/i.test(path),
+            filter: ({ path }: { path: string }) => {
+              if (/[?#]|\.(?:xml|txt|png|webp|pdf)\/?$/i.test(path)) return false;
+              const rota = /^\/(post|nicho)\/([a-z0-9-]+)\/?$/.exec(path);
+              if (rota) {
+                const conhecidos = rota[1] === "post" ? postSlugs : nichoSlugs;
+                if (conhecidos.size && !conhecidos.has(rota[2]!)) {
+                  console.warn(
+                    `[prerender] rota desconhecida ignorada (link velho/trocado?): ${path}`,
+                  );
+                  return false;
+                }
+              }
+              return true;
+            },
           },
           pages: [
             "/",

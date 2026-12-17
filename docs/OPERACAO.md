@@ -292,3 +292,13 @@ do navegador. O arquivo (`/arquivo`) aceita busca por termos sem acento
 (`?q=`), filtro por assunto, filtro de salvos e ordenação; a gaveta de
 busca da header cai nele já filtrado. Comentários continuam no Supabase
 pela função `add_comment`.
+
+## Links internos e prerender
+
+Link interno trocado no corpo de um artigo (slug de artigo embaixo de
+`/nicho/`, ou assunto embaixo de `/post/`) é corrigido na leitura
+(`src/lib/internal-links.ts`, aplicado em `fetchPost`) e não vira 404 no
+site. Como segunda proteção, o prerender do build estático ignora com aviso
+no log rota `/post/<slug>` ou `/nicho/<slug>` que não exista no banco, em
+vez de derrubar a publicação inteira por um link velho; página conhecida
+que falhar continua derrubando o build.

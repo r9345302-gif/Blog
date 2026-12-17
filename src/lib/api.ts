@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "./supabase";
 import { edicao, nomeTema, normalizarBusca, temasDaEdicao } from "./edicao";
+import { ASSUNTOS } from "@/data/assuntos";
+import { corrigirLinksInternos } from "./internal-links";
 import { withBase } from "./utils";
 import { defaultSettings } from "./sample-defaults";
 import type { Author, Comment, Niche, Post, SiteSettings, Tag } from "./types";
@@ -193,6 +195,12 @@ export async function fetchPost(slug: string): Promise<Post | null> {
     post.word_count = post.content.split(/\s+/).length;
     post.updated_at = edit.data;
   }
+  // Link interno trocado no banco (slug de artigo em /nicho/) não pode virar
+  // 404 no site nem derrubar o prerender: corrige o destino na leitura.
+  post.content = corrigirLinksInternos(
+    post.content,
+    ASSUNTOS.map((a) => a.slug),
+  );
   return post;
 }
 
