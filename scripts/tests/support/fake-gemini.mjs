@@ -225,6 +225,17 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
         obj.excerpt = "Sem recolher, você perde a qualidade de segurado imediatamente.";
       if (b === "mei") blocks.push({ type: "p", text: "O DAS inteiro do MEI custa R$ 81,05." });
       if (b === "sem-prova") blocks.push({ type: "p", text: "O prazo é de 9 dias." });
+      if (b === "estatistica")
+        blocks.push({
+          type: "p",
+          text: "Estudos mostram que 80% dos adultos com TDAH relatam dificuldade com contas.",
+        });
+      if (b === "exemplo-ficticio")
+        blocks.push({
+          type: "p",
+          text: "Exemplo fictício: quem ganha R$ 1.500 entra com 60% das contas e quem ganha R$ 1.200 entra com 40%.",
+        });
+      if (b === "titulo-sem-acento") obj.title = "Dividas e salario: como organizar o orcamento";
       if (b === "ano-antigo") obj.title += " em 2021";
       if (b === "fato-falso") {
         blocks.push({ type: "p", text: "A lista inclui 8 itens." });

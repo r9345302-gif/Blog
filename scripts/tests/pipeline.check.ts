@@ -595,19 +595,8 @@ test("imageTextIssue: recusa texto, ano errado e moeda estrangeira; aprova foto 
   );
 });
 
-test("auditoria: falha, rejeição ou número falso só no SEO impedem publicação", async () => {
-  for (const behavior of [
-    "auditoria429",
-    "reprovar",
-    "meta-errada",
-    "ano-antigo",
-    "fato-falso",
-    "incompleta",
-    "duplicada",
-    "perda-inss",
-    "mei",
-    "sem-prova",
-  ]) {
+test("auditoria: rejeição genérica e ano divergente continuam segurando a publicação", async () => {
+  for (const behavior of ["reprovar", "ano-antigo"]) {
     await inWorld({ gem: { "*": behavior } }, async ({ st, ctx }) => {
       const result = await runNiche(ctx);
       assert.equal(result.status, "pending", behavior);
@@ -617,4 +606,50 @@ test("auditoria: falha, rejeição ou número falso só no SEO impedem publicaç
       if (behavior === "ano-antigo") assert.match(post.title, /2021/);
     });
   }
+});
+
+test("autocorreção: afirmação pontual sem prova é saneada, reaudita e publica", async () => {
+  for (const behavior of ["meta-errada", "fato-falso", "perda-inss", "mei", "sem-prova", "estatistica"]) {
+    await inWorld({ gem: { "*": behavior } }, async ({ st, ctx }) => {
+      const result = await runNiche(ctx);
+      assert.equal(result.status, "published", behavior);
+      const post = st.db.posts[0];
+      assert.deepEqual(post.hero_facts, []);
+      assert.doesNotMatch(post.content, /80\s*%|prazo é de 9 dias|DAS inteiro do MEI custa/);
+      assert.doesNotMatch(post.meta_description, /12\s*%/);
+      assert.doesNotMatch(post.excerpt, /perde a qualidade de segurado imediatamente/);
+    });
+  }
+});
+
+test("auditoria tecnicamente indisponível + determinístico limpo publica com aviso e causa", async () => {
+  for (const behavior of ["auditoria429", "incompleta", "duplicada"]) {
+    await inWorld({ gem: { "*": behavior } }, async ({ st, ctx }) => {
+      const result = await runNiche(ctx);
+      assert.equal(result.status, "published", behavior);
+      assert.ok(
+        st.db.pipeline_runs.some((x: any) =>
+          /publicado sem auditoria do modelo \(indisponível:/.test(x.message),
+        ),
+        `${behavior}: aviso com causa registrada`,
+      );
+    });
+  }
+});
+
+test("exemplo fictício declarado não bloqueia e título sem acento é corrigido", async () => {
+  await inWorld({ gem: { "*": "exemplo-ficticio" } }, async ({ st, ctx }) => {
+    const r = await runNiche(ctx);
+    assert.equal(
+      r.status,
+      "published",
+      `${r.motivo} | ${st.db.pipeline_runs.map((x: any) => x.message).join(" || ")}`,
+    );
+    assert.match(st.db.posts[0].content, /Exemplo fictício/);
+    assert.match(st.db.posts[0].content, /R\$ 1\.500/);
+  });
+  await inWorld({ gem: { "*": "titulo-sem-acento" } }, async ({ st, ctx }) => {
+    assert.equal((await runNiche(ctx)).status, "published");
+    assert.equal(st.db.posts[0].title, "Dívidas e salário: como organizar o orçamento");
+  });
 });

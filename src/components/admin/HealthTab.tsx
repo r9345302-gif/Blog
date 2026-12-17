@@ -24,6 +24,13 @@ interface NicheRow {
   paused_reason: string | null;
   next_run_at: string;
 }
+interface PendingRow {
+  id: string;
+  title: string;
+  slug: string;
+  created_at: string;
+  niche: { name: string } | null;
+}
 interface ErrorRow {
   id: string;
   step: string;
@@ -105,13 +112,37 @@ export function HealthTab() {
   const pending = useQuery({
     queryKey: ["health-pending"],
     refetchInterval: REFRESH,
-    queryFn: async () =>
-      (
-        await db()
-          .from("posts")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "pending")
-      ).count ?? 0,
+    queryFn: async () => {
+      const { data: posts } = await db()
+        .from("posts")
+        .select("id,title,slug,created_at,niche:niches(name)")
+        .eq("status", "pending")
+        .order("created_at", { ascending: true })
+        .limit(100);
+      const rows = (posts ?? []) as unknown as PendingRow[];
+      // Motivo resumido: último log de publicação/reprocessamento de cada slug.
+      const motivos = new Map<string, string>();
+      if (rows.length) {
+        const { data: runs } = await db()
+          .from("pipeline_runs")
+          .select("step,message,created_at")
+          .in("step", ["publish", "reprocess"])
+          .order("created_at", { ascending: false })
+          .limit(300);
+        for (const post of rows) {
+          const run = (runs ?? []).find((r: { message?: string | null }) =>
+            String(r.message ?? "").includes(post.slug),
+          );
+          if (run?.message) {
+            const texto = String(run.message)
+              .replace(/^Aguardando revisão:\s*\S+\s*—\s*/, "")
+              .replace(/^post [^:]+:\s*tentativa \d+ — continua em revisão:\s*\S+\s*—\s*/, "");
+            motivos.set(post.id, texto.split(" | avisos:")[0]!.slice(0, 300));
+          }
+        }
+      }
+      return rows.map((post) => ({ ...post, motivo: motivos.get(post.id) ?? "" }));
+    },
   });
   const errors = useQuery({
     queryKey: ["health-errors"],
@@ -219,11 +250,51 @@ export function HealthTab() {
               <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Posts aguardando revisão
               </dt>
-              <dd>{pending.data ?? 0}</dd>
+              <dd>
+                {pending.data?.length ?? 0}
+                {(pending.data?.length ?? 0) >= 100 ? "+" : ""}
+              </dd>
             </div>
           </dl>
         </Panel>
       </div>
+
+      <Panel title="Posts aguardando revisão">
+        {(pending.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Nenhum post preso em revisão. O robô corrige sozinho o que é pontual e reprocessa o
+            pendente mais antigo a cada rodada.
+          </p>
+        ) : (
+          <ul className="divide-y text-sm">
+            {(pending.data ?? []).map((post) => {
+              const ageHours =
+                (Date.now() - new Date(post.created_at).getTime()) / 3_600_000;
+              const velho = ageHours > 24;
+              return (
+                <li
+                  key={post.id}
+                  className={`py-3 ${velho ? "border-l-4 border-red-600 bg-red-50 px-3" : ""}`}
+                >
+                  <span className="font-semibold">{post.title}</span>{" "}
+                  <span className="text-muted-foreground">
+                    · {post.niche?.name ?? "—"} · aguardando {ago(post.created_at)}
+                    {velho ? " (mais de 24 h — precisa de atenção)" : ""}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">/{post.slug}</span>
+                  {post.motivo ? (
+                    <span className="mt-1 block break-words text-red-700">{post.motivo}</span>
+                  ) : (
+                    <span className="mt-1 block text-muted-foreground">
+                      Motivo não registrado no log; abra Posts → Revisão para conferir.
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
 
       <Panel title="Nichos">
         <div className="overflow-x-auto">

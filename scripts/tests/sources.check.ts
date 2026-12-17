@@ -366,10 +366,11 @@ test("modo fontes: reescreve, cita a fonte, guarda a palavra-chave da foto e nã
   }
 });
 
-test("modo fontes: repetir preço do blog não comprova que seja atual", async () => {
+test("modo fontes: preço repetido do blog é removido pelo saneamento, não publicado como atual", async () => {
   const w = await world({ min_words: 600 }, { "*": "preco-blog" });
   try {
-    assert.equal((await runNiche(w.ctx)).status, "pending");
+    assert.equal((await runNiche(w.ctx)).status, "published");
+    assert.doesNotMatch(w.st.db.posts[0].content, /R\$ 1\.299|desde 2019/);
   } finally {
     w.restore();
   }
@@ -396,10 +397,16 @@ test("modo fontes: texto copiado aguarda revisão mesmo com aprovação automát
   }
 });
 
-test("modo fontes: número ausente na fonte impede publicação automática", async () => {
+test("modo fontes: número ausente na fonte é saneado e não publica inventado", async () => {
   const w = await world({ min_words: 600 }, { "*": "inventa" });
   try {
-    assert.equal((await runNiche(w.ctx)).status, "pending");
+    const r = await runNiche(w.ctx);
+    assert.equal(
+      r.status,
+      "published",
+      `${r.motivo} | ${w.st.db.pipeline_runs.map((x: any) => x.message).join(" || ")}`,
+    );
+    assert.doesNotMatch(w.st.db.posts[0].content, /R\$ 4\.999|desde 2019/);
     assert.ok(
       w.st.db.pipeline_runs.some((x: any) =>
         /números que não estão nas fontes: 4999/.test(x.message),

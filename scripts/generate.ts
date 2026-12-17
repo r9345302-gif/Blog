@@ -22,7 +22,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { appendFileSync } from "node:fs";
 import { makeCovers } from "./covers.ts";
-import { manutencaoCapas } from "./manutencao-capas.ts";
 import { fetchSourcesFor } from "./sources.ts";
 import { addSourceCovers } from "./source-covers.ts";
 import { addInlineImages } from "./inline-images.ts";
@@ -34,6 +33,7 @@ import {
   NothingNewError,
   QuotaError,
   reformatFlatContent,
+  reprocessarPendente,
   runNiche,
   type PipelineNiche,
 } from "../src/lib/pipeline-core.ts";
@@ -213,9 +213,141 @@ async function healFlatPosts(apiKey: string, model: string): Promise<number> {
   return healed;
 }
 
+interface PendingRow {
+  id: string;
+  niche_id: string;
+  title: string;
+  slug: string;
+  excerpt?: string | null;
+  meta_description?: string | null;
+  content: string;
+  hero_facts?: unknown;
+  published_at?: string | null;
+  created_at: string;
+}
+
+const MAX_REPROCESS_ATTEMPTS = 3;
+
+async function pendingQueue(): Promise<PendingRow[]> {
+  const { data, error } = await db
+    .from("posts")
+    .select(
+      "id,niche_id,title,slug,excerpt,meta_description,content,hero_facts,published_at,created_at",
+    )
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .limit(100);
+  if (error) throw error;
+  return (data ?? []) as PendingRow[];
+}
+
+/**
+ * Fila de revisão não pode travar em silêncio (foi o que aconteceu em
+ * 2026-12-17): avisa quando passa de 3 posts ou o mais antigo passa de 48 h.
+ * O aviso é deduplicado por 24 h para a mesma fila (registro em pipeline_runs).
+ */
+async function alertPendingQueue() {
+  try {
+    const fila = await pendingQueue();
+    if (!fila.length) return;
+    const oldest = fila[0]!;
+    const ageHours = (Date.now() - new Date(oldest.created_at).getTime()) / 3_600_000;
+    if (fila.length <= 3 && ageHours <= 48) return;
+    const chave = `fila-revisao:${fila.length}:${oldest.id}`;
+    const since = new Date(Date.now() - 24 * 60 * MIN).toISOString();
+    const { data: recentes } = await db
+      .from("pipeline_runs")
+      .select("message")
+      .eq("step", "alert")
+      .gte("created_at", since)
+      .limit(100);
+    if ((recentes ?? []).some((r: { message?: string }) => String(r.message ?? "").includes(chave)))
+      return;
+    const msg = `Fila de revisão do Pauta: ${fila.length} post(s) aguardando; o mais antigo é "${oldest.title}" (${oldest.slug}), há ${Math.round(ageHours)} h. Veja Admin → Saúde do robô.`;
+    await db.from("pipeline_runs").insert({
+      niche_id: oldest.niche_id,
+      step: "alert",
+      status: "error",
+      message: `${chave} — ${msg}`.slice(0, 2000),
+      source: "robot",
+    });
+    await alert(msg);
+  } catch (e) {
+    console.warn(
+      "Não foi possível conferir a fila de revisão:",
+      e instanceof Error ? e.message : e,
+    );
+  }
+}
+
+/**
+ * Reprocessa o pendente mais antigo elegível (1 por rodada): saneamento +
+ * reauditoria com as regras atuais. Teto de tentativas registrado em
+ * pipeline_runs; nicho com revisão obrigatória/sensível não é reprocessado
+ * para publicar (continua decisão humana) e caractere estrangeiro nunca sai.
+ */
+async function reprocessOldestPending(
+  keysByNiche: Map<string, { apiKey: string; model: string }>,
+  settings: Record<string, unknown>,
+): Promise<{ published: number; pending: number }> {
+  const fila = await pendingQueue();
+  if (!fila.length) return { published: 0, pending: 0 };
+  const { data: niches } = await db.from("niches").select("*");
+  const nicheById = new Map(
+    ((niches ?? []) as PipelineNiche[]).map((n) => [n.id, n]),
+  );
+  const { data: tentativas } = await db
+    .from("pipeline_runs")
+    .select("message")
+    .eq("step", "reprocess")
+    .order("created_at", { ascending: false })
+    .limit(500);
+  const countAttempts = (postId: string) =>
+    (tentativas ?? []).filter((r: { message?: string }) =>
+      String(r.message ?? "").startsWith(`post ${postId}:`),
+    ).length;
+  for (const post of fila) {
+    const niche = nicheById.get(post.niche_id);
+    if (!niche || niche.require_review || niche.sensitive) continue;
+    const gemini = keysByNiche.get(post.niche_id);
+    if (!gemini) continue;
+    const attempts = countAttempts(post.id);
+    if (attempts >= MAX_REPROCESS_ATTEMPTS) continue;
+    const { data: logs } = await db
+      .from("pipeline_runs")
+      .select("message")
+      .in("step", ["publish", "reprocess"])
+      .order("created_at", { ascending: false })
+      .limit(200);
+    const motivoAnterior =
+      (logs ?? []).find((r: { message?: string }) =>
+        String(r.message ?? "").includes(post.slug),
+      )?.message ?? "";
+    console.log(
+      `↻ Reprocessando pendente mais antigo: ${post.slug} (tentativa ${attempts + 1} de ${MAX_REPROCESS_ATTEMPTS})`,
+    );
+    const r = await reprocessarPendente(
+      {
+        db,
+        gemini,
+        niche,
+        settings: settings as never,
+        source: "robot" as const,
+      },
+      post,
+      attempts + 1,
+      String(motivoAnterior),
+    );
+    console.log(`  ↻ ${r.status}: ${r.slug}${r.motivo ? ` — ${r.motivo}` : ""}`);
+    return {
+      published: r.status === "published" ? 1 : 0,
+      pending: r.status === "published" ? 0 : 1,
+    };
+  }
+  return { published: 0, pending: 0 };
+}
+
 async function main() {
-  // Gancho temporário de manutenção (2026-12-17): diagnóstico/troca de capas e revisão.
-  if (await manutencaoCapas(db)) return;
   const { data: locked, error: lockErr } = await db.rpc("acquire_pipeline_lock", { _minutes: 14 });
   if (lockErr) throw lockErr;
   if (!locked) {
@@ -347,6 +479,24 @@ async function main() {
       }
     };
 
+    // Pendente antigo não fica preso: 1 por rodada passa por saneamento +
+    // reauditoria (respeitando o teto de ritmo do dia).
+    try {
+      if ((await publishedLast24h()) < maxPerDay) {
+        const reprocessado = await reprocessOldestPending(keysByNiche, settings ?? {});
+        if (reprocessado.published) {
+          published += reprocessado.published;
+          summary += ` ${reprocessado.published} pendente(s) publicado(s) após reprocessamento.`;
+        }
+      }
+    } catch (e) {
+      console.warn(
+        "Reprocessamento de pendente falhou nesta rodada:",
+        e instanceof Error ? e.message : e,
+      );
+    }
+    await alertPendingQueue();
+
     // Nichos pausados cuja hora de voltar já chegou entram de novo na fila.
     await db
       .from("niches")
@@ -459,7 +609,12 @@ async function main() {
         console.log(`▶ ${niche.name}`);
         const r = await runNiche(ctx);
         if (r.status === "published") published++;
-        else pending++;
+        else {
+          pending++;
+          await alert(
+            `Post caiu em revisão no Pauta: "${r.slug}" (nicho ${niche.name})${r.motivo ? ` — ${r.motivo.slice(0, 300)}` : ""}. Veja Admin → Saúde do robô.`,
+          );
+        }
         await db
           .from("niches")
           .update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) })
@@ -518,6 +673,7 @@ async function main() {
       }
     }
     summary = `${attempted} nicho(s) na fila: ${published} publicado(s), ${pending} em revisão, ${failed} com falha.`;
+    await alertPendingQueue();
     await housekeeping();
   } catch (e) {
     lastError = e instanceof Error ? e.message : String(e);

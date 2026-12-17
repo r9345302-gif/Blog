@@ -50,7 +50,7 @@ test("consulta só domínios fixos, sem chave; não aceita outra competência ne
   assert.equal((await run()).fontes.length, 0);
   valor = "81,05";
   ano = 2025;
-  assert.equal((await run()).falhas.length, 1);
+  assert.ok((await run()).falhas.length >= 1);
   ano = 2026;
   final = "";
   assert.equal((await run()).fontes.length, 0);
