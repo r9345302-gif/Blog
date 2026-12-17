@@ -36,6 +36,8 @@ export interface CoverOptions {
   pexelsKey?: string | null;
   /** Account ID + token da Cloudflare salvos no banco (secret_settings). Vencem os secrets do ambiente. */
   cloudflare?: { accountId?: string | null; token?: string | null } | null;
+  /** Manutenção: troca capas do Pexels já existentes pela ilustração padrão (sem fallback). */
+  replacePexels?: boolean;
 }
 
 interface Img {
@@ -296,14 +298,14 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
   if (budget <= 0) return 0;
 
   const recent = new Date(Date.now() - BACKFILL_DAYS * 24 * 60 * MIN).toISOString();
-  const { data: posts } = await o.db
+  let query = o.db
     .from("posts")
-    .select("id,niche_id,title,slug,excerpt,cover_hint,photo_keyword,niche:niches(name,image_source)")
-    .in("status", ["published", "pending"])
-    .eq("cover_url", "")
-    .gte("created_at", recent)
-    .order("created_at", { ascending: false })
-    .limit(budget + 6);
+    .select("id,niche_id,title,slug,excerpt,cover_hint,photo_keyword,cover_url,cover_credit,niche:niches(name,image_source)")
+    .in("status", ["published", "pending"]);
+  query = o.replacePexels
+    ? query.or("cover_url.eq.,cover_credit.ilike.%Pexels%,cover_url.ilike.%images.pexels.com%")
+    : query.eq("cover_url", "").gte("created_at", recent);
+  const { data: posts } = await query.order("created_at", { ascending: !!o.replacePexels }).limit(budget + 6);
 
   const env = o.env ?? process.env;
   const fetchImpl = o.fetchImpl ?? fetch;
@@ -326,14 +328,19 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
       .eq("status", "error")
       .like("message", `post ${p.id}:%`)
       .gte("created_at", since24h);
-    if ((failed ?? 0) > 0) continue;
+    if ((failed ?? 0) > 0 && !o.replacePexels) continue;
     try {
       let img: { data: Buffer; mime: string };
       let alt: string;
       if (illustrated) {
         // Assunto em inglês (cover_description do pipeline); estilo fixo do Pauta por cima.
         const subject = String(p.cover_hint || p.photo_keyword || p.title || "").trim();
-        img = await generateCloudflare(buildIllustratedCoverPrompt(subject), env, fetchImpl, o.cloudflare);
+        try {
+          img = await generateCloudflare(buildIllustratedCoverPrompt(subject), env, fetchImpl, o.cloudflare);
+        } catch (e1) {
+          if (!o.replacePexels || e1 instanceof QuotaError) throw e1;
+          img = await generateCloudflare(buildIllustratedCoverPrompt(subject), env, fetchImpl, o.cloudflare);
+        }
         alt = `Ilustração sobre ${String(p.title ?? "").trim()}`.slice(0, 200);
       } else {
         const style = o.settings?.cover_style?.trim() || PAUTA_COVER_STYLE;
@@ -378,7 +385,7 @@ Escreva:
       // Fallback obrigatório: ilustração falhou (sem secret, cota, erro ou imagem inválida) ->
       // foto do Pexels, e o artigo segue publicado. Sem chave do Pexels, registra e segue sem capa.
       let fellBack = false;
-      if (illustrated && o.pexelsKey) {
+      if (illustrated && o.pexelsKey && !o.replacePexels) {
         try {
           const photos = await searchPexels(o.pexelsKey, String(p.photo_keyword || p.title || "personal finance"), fetchImpl);
           const photo = photos[0];

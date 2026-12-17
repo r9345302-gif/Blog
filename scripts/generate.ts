@@ -22,6 +22,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { appendFileSync } from "node:fs";
 import { makeCovers } from "./covers.ts";
+import { manutencaoCapas } from "./manutencao-capas.ts";
 import { fetchSourcesFor } from "./sources.ts";
 import { addSourceCovers } from "./source-covers.ts";
 import { addInlineImages } from "./inline-images.ts";
@@ -213,6 +214,8 @@ async function healFlatPosts(apiKey: string, model: string): Promise<number> {
 }
 
 async function main() {
+  // Gancho temporário de manutenção (2026-12-17): diagnóstico/troca de capas e revisão.
+  if (await manutencaoCapas(db)) return;
   const { data: locked, error: lockErr } = await db.rpc("acquire_pipeline_lock", { _minutes: 14 });
   if (lockErr) throw lockErr;
   if (!locked) {
