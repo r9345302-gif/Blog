@@ -337,13 +337,13 @@ export const tagCountsQuery = () =>
   queryOptions({ queryKey: ["tag-counts"], queryFn: fetchTagCounts, staleTime: 5 * 60_000 });
 
 export const settingsQuery = () =>
-  queryOptions({ queryKey: ["settings"], queryFn: fetchSettings, staleTime: 60_000 });
+  queryOptions({ queryKey: ["settings"], queryFn: fetchSettings, staleTime: 5 * 60_000 });
 export const nichesQuery = () =>
-  queryOptions({ queryKey: ["niches"], queryFn: fetchNiches, staleTime: 60_000 });
+  queryOptions({ queryKey: ["niches"], queryFn: fetchNiches, staleTime: 5 * 60_000 });
 export const postsQuery = (f: PostFilter = {}) =>
-  queryOptions({ queryKey: ["posts", f], queryFn: () => fetchPosts(f), staleTime: 30_000 });
+  queryOptions({ queryKey: ["posts", f], queryFn: () => fetchPosts(f), staleTime: 5 * 60_000 });
 export const postQuery = (slug: string) =>
-  queryOptions({ queryKey: ["post", slug], queryFn: () => fetchPost(slug), staleTime: 30_000 });
+  queryOptions({ queryKey: ["post", slug], queryFn: () => fetchPost(slug), staleTime: 5 * 60_000 });
 
 export async function fetchNicheTagStats(nicheId: string) {
   if (!supabase) {

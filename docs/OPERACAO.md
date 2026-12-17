@@ -169,6 +169,7 @@ A chave fica **no banco**, salva pelo painel — do mesmo jeito que as chaves do
 7. Para desligar, apague os dois campos no painel e salve (ou crie a variável `IMAGE_PROVIDER` com outro valor): o robô volta ao comportamento anterior sozinho.
 8. Alternativa opcional, só para quem preferir: os secrets `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_AI_TOKEN` do GitHub continuam aceitos como fallback quando o banco está vazio. Com a chave salva no painel, ela vence o secret.
 
+- **Velocidade da página do artigo:** o HTML pré-renderizado carrega só os candidatos de "Leia também" que o ranking usa (mesmo nicho + mesma tag + recentes), os comentários (código e consulta) só entram quando a seção se aproxima da tela, a fonte do corpo não compete com a capa no carregamento inicial e capas novas sobem em WebP. Não volte a carregar dezenas de posts no loader do artigo nem a pré-carregar a Newsreader: isso inchava a página e atrasava a primeira pintura.
 - **Excluir nicho** apaga também todos os posts dele (com comentários, avaliações e visitas). Não há como desfazer.
 
 ## SEO técnico

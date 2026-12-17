@@ -256,20 +256,20 @@ async function generatePollinations(prompt: string, fetchImpl: typeof fetch = fe
   return { data, mime: valid.mime };
 }
 
-/** Recorta para 16:9 e reduz: capa JPEG 1280x720 e miniatura WebP 480x270. Sem sharp, valida e usa a original. */
+/** Recorta para 16:9 e reduz: capa WebP 1280x720 e miniatura WebP 480x270. Sem sharp, valida e usa a original. */
 async function optimize(src: Buffer, mime: string): Promise<{ full: Img; thumb: Img | null }> {
   const valid = validateGeneratedImage(src, mime);
   try {
     const sharp = (await import("sharp")).default;
     const full = await sharp(src)
       .resize({ width: 1280, height: 720, fit: "cover", position: "centre" })
-      .jpeg({ quality: 82, progressive: true, mozjpeg: true })
+      .webp({ quality: 76 })
       .toBuffer();
     const thumb = await sharp(src)
       .resize({ width: 480, height: 270, fit: "cover", position: "centre" })
       .webp({ quality: 72 })
       .toBuffer();
-    return { full: { data: full, type: "image/jpeg", ext: "jpg" }, thumb: { data: thumb, type: "image/webp", ext: "webp" } };
+    return { full: { data: full, type: "image/webp", ext: "webp" }, thumb: { data: thumb, type: "image/webp", ext: "webp" } };
   } catch (e) {
     console.warn(`  (sharp indisponível; enviando a imagem original: ${e instanceof Error ? e.message : e})`);
     const ext = valid.mime === "image/jpeg" ? "jpg" : valid.mime === "image/webp" ? "webp" : "png";

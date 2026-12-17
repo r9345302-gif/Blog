@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { Bookmark, Check, Link2, Share2 } from "lucide-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   formatDate,
   postQuery,
@@ -21,7 +21,6 @@ import {
 } from "@/components/blog/Reading";
 import { nomeCurto } from "@/lib/taxonomy";
 import { alternarSalvo, useSalvo } from "@/lib/salvos";
-import { Comments } from "@/components/blog/Comments";
 import {
   BarraProgressoLeitura,
   CorpoDoArtigo,
@@ -41,8 +40,14 @@ export const Route = createFileRoute("/post/$slug")({
     const site = await loadSite(queryClient);
     const tagSlug = post.tags?.[0]?.slug;
     const relatedQuery = tagSlug ? postsQuery({ tagSlug, limit: 12 }) : postsQuery({ limit: 12 });
+    // Só os candidatos que o ranking usa (mesmo nicho + mesma tag + recentes):
+    // carregar 60 posts aqui inchava o HTML pré-renderizado com metadados de
+    // artigos que nunca aparecem na página.
+    const nicheQuery = post.niche_id
+      ? postsQuery({ nicheId: post.niche_id, limit: 12 })
+      : postsQuery({ limit: 12 });
     await Promise.all([
-      queryClient.ensureQueryData(postsQuery({ limit: 60 })),
+      queryClient.ensureQueryData(nicheQuery),
       queryClient.ensureQueryData(relatedQuery),
       queryClient.ensureQueryData(postNavigationQuery(post)),
     ]);
@@ -62,7 +67,6 @@ export const Route = createFileRoute("/post/$slug")({
         post.cover_url?.startsWith("/") && site.origin
           ? new URL(post.cover_url, site.origin).href
           : post.cover_url || "",
-      image2: post.cover_thumb_url || "",
       site,
       tags: (post.tags ?? []).map((t) => t.name),
       imageAlt: post.cover_alt?.trim() || post.title,
@@ -142,23 +146,10 @@ export const Route = createFileRoute("/post/$slug")({
           ? [{ property: "article:modified_time", content: d.modified }]
           : []),
       ],
-      links: [
-        ...seo.links,
-        // A capa é o LCP desta página: começar o download antes do resto evita os ~3 s de espera.
-        ...(image
-          ? [
-              {
-                rel: "preload",
-                as: "image",
-                href: image,
-                ...(d.image2
-                  ? { imageSrcSet: `${d.image2} 960w, ${image} 2048w`, imageSizes: "100vw" }
-                  : {}),
-                fetchPriority: "high" as const,
-              },
-            ]
-          : []),
-      ],
+      // Sem preload manual da capa: o React já emite o preload a partir do
+      // <img fetchPriority="high"> do hero, com o mesmo srcset. O preload
+      // manual duplicava a tag (e com descritor de largura diferente).
+      links: [...seo.links],
       scripts: [
         { type: "application/ld+json", children: JSON.stringify(jsonLd) },
         { type: "application/ld+json", children: JSON.stringify(breadcrumbLd) },
@@ -300,11 +291,72 @@ function ShareRow({
   );
 }
 
+/**
+ * Comentários só entram (código + consulta ao Supabase) quando a seção se
+ * aproxima da tela: é conteúdo do fim da página e não pode competir com a
+ * capa, as fontes e o texto no carregamento inicial. O placeholder mantém
+ * título e âncora no HTML pré-renderizado, sem salto de layout.
+ */
+const CommentsLazy = lazy(() =>
+  import("@/components/blog/Comments").then((m) => ({ default: m.Comments })),
+);
+
+function CommentsDeferred({ postId }: { postId: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [perto, setPerto] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setPerto(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setPerto(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "600px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const placeholder = (
+    <section
+      id="comentarios"
+      aria-labelledby="comentarios-titulo"
+      className="mt-16 scroll-mt-24 border-t-2 border-foreground pt-7 shadow-[0_-7px_0_-6px_var(--color-foreground)]"
+    >
+      <h2 id="comentarios-titulo" className="m-0 text-[28px] font-extrabold">
+        Comentários
+      </h2>
+      <p className="m-0 mt-2.5 max-w-[640px] leading-[1.6] text-muted-foreground">
+        Você não precisa de conta para ler. Para comentar, deixe seu nome e a sua experiência —
+        pode ajudar quem está lendo agora.
+      </p>
+    </section>
+  );
+  return (
+    <div ref={ref}>
+      {perto ? (
+        <Suspense fallback={placeholder}>
+          <CommentsLazy postId={postId} />
+        </Suspense>
+      ) : (
+        placeholder
+      )}
+    </div>
+  );
+}
+
 function PostPage() {
   const { authorProfile, site } = Route.useLoaderData();
   const { slug } = Route.useParams();
   const { data: post } = useSuspenseQuery(postQuery(slug));
-  const { data: nicheCandidates } = useSuspenseQuery(postsQuery({ limit: 60 }));
+  const { data: nicheCandidates } = useSuspenseQuery(
+    post?.niche_id ? postsQuery({ nicheId: post.niche_id, limit: 12 }) : postsQuery({ limit: 12 }),
+  );
   const tagSlug = post?.tags?.[0]?.slug;
   const { data: taggedCandidates } = useSuspenseQuery(
     tagSlug ? postsQuery({ tagSlug, limit: 12 }) : postsQuery({ limit: 12 }),
@@ -537,7 +589,7 @@ function PostPage() {
         )}
 
         <div className="mx-auto max-w-[820px]">
-          <Comments postId={post.id} />
+          <CommentsDeferred postId={post.id} />
         </div>
       </div>
     </>
