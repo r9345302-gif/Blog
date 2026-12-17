@@ -318,7 +318,7 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
     // "none"); o Pexels vira só fallback. Sem Cloudflare, vale a regra antiga por nicho.
     const nm = Array.isArray(p.niche) ? p.niche[0] : p.niche;
     const src = nm?.image_source || "auto";
-    if (src === "none") continue;
+    if (src === "none" && !o.replacePexels) continue; // manutenção: dono pediu trocar todas as capas Pexels
     if (!illustrated && (src === "stock" || (src === "auto" && !o.settings?.cover_images))) continue;
     // Falhou nas últimas 24 h? Não insiste (evita gastar cota e dinheiro em loop).
     const { count: failed } = await o.db

@@ -1,10 +1,13 @@
 /**
  * Gancho TEMPORÁRIO de manutenção (2026-12-17), a pedido do dono:
  *  - "diagnosticar": lista posts em revisão + motivo registrado, inventário de capas
- *    Pexels/ilustradas e grava o diagnóstico em post-images/manutencao-resultado.json
+ *    Pexels/ilustradas e grava o diagnóstico em post-images/manutencao-resultado.txt
+ *    (o bucket recusa application/json; texto puro é aceito).
  *    (sem segredos e sem o corpo dos posts pendentes).
- *  - "executar": troca capas Pexels por ilustrações padrão em lote e publica os slugs
- *    liberados em scripts/manutencao.json, só se passarem nas checagens de idioma.
+ *  - "executar": troca capas Pexels por ilustrações padrão em lote (até 20/rodada) e
+ *    publica os slugs liberados em scripts/manutencao.json somente após saneamento
+ *    editorial conservador (remover/suavizar afirmação sem fonte) e checagens de
+ *    idioma/resíduo. O que foi alterado em cada pendente vai para o resultado.
  * Remover este arquivo, o JSON e a chamada em generate.ts ao final da manutenção.
  */
 import { readFileSync, existsSync } from "node:fs";
@@ -43,9 +46,323 @@ async function gravarResultado(db: DB, dados: unknown) {
   const body = Buffer.from(JSON.stringify(dados, null, 2), "utf8");
   const { error } = await db.storage
     .from("post-images")
-    .upload("manutencao-resultado.json", body, { contentType: "application/json", upsert: true, cacheControl: "0" });
+    .upload("manutencao-resultado.txt", body, { contentType: "text/plain; charset=utf-8", upsert: true, cacheControl: "0" });
   if (error) console.warn(`🧪 MANUTENÇÃO: não foi possível gravar o resultado: ${error.message}`);
+  else console.log("🧪 MANUTENÇÃO resultado gravado em post-images/manutencao-resultado.txt");
 }
+
+// ---------------------------------------------------------------------------
+// Saneamento editorial conservador dos pendentes (2026-12-17).
+// Motivo da revisão (diagnóstico): auditoria factual indisponível/incompleta e
+// valores sem confirmação oficial. A regra aqui NÃO inventa dado novo: remove a
+// frase com a afirmação sem fonte ou troca o número específico por linguagem
+// genérica/exemplo fictício declarado. Se sobrar resíduo da afirmação, o post
+// NÃO publica e o motivo exato vai para o resultado.
+// ---------------------------------------------------------------------------
+
+export interface CamposPendente {
+  title: string;
+  excerpt: string;
+  meta_description: string;
+  content: string;
+  hero_facts?: unknown;
+}
+
+export interface Saneamento {
+  campos: CamposPendente;
+  alteracoes: string[];
+  residuos: string[];
+}
+
+function trecho(texto: string): string {
+  return texto.replace(/\s+/g, " ").trim().slice(0, 160);
+}
+
+/** Remove frases (ou linhas de lista/título) que casam com o padrão. */
+function removerFrases(texto: string, teste: RegExp, descricao: string, campo: string, alteracoes: string[]): string {
+  if (!texto) return texto;
+  const linhas = texto.split("\n").map((linha) => {
+    const limpa = linha.trim();
+    if (!limpa) return linha;
+    // Título, item de lista, citação ou linha com link: remove a linha inteira.
+    if (/^(#{1,6}\s|[-*+]\s|>\s|\|)/.test(limpa) || /https?:\/\//.test(linha)) {
+      if (teste.test(linha)) {
+        alteracoes.push(`${campo}: removida linha (${descricao}): "${trecho(linha)}"`);
+        return "";
+      }
+      return linha;
+    }
+    // Protege separador de milhar (R$ 1.500) da divisão em frases.
+    const protegido = linha.replace(/(\d)\.(\d{3}\b)/g, "$1\u0001$2");
+    const frases = protegido.match(/[^.!?]+(?:[.!?]+["”')\]]*)?\s*/g) ?? [protegido];
+    const mantidas = frases.filter((frase) => {
+      const original = frase.replace(/\u0001/g, ".");
+      if (teste.test(original)) {
+        alteracoes.push(`${campo}: removida frase (${descricao}): "${trecho(original)}"`);
+        return false;
+      }
+      return true;
+    });
+    return mantidas.join("").replace(/\u0001/g, ".").replace(/\s{2,}/g, " ").trimEnd();
+  });
+  return linhas
+    .join("\n")
+    .replace(/^\s*[-*+]\s*$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function substituir(
+  texto: string,
+  padrao: RegExp,
+  reposicao: string,
+  descricao: string,
+  campo: string,
+  alteracoes: string[],
+): string {
+  if (!texto || !padrao.test(texto)) return texto;
+  padrao.lastIndex = 0;
+  const novo = texto.replace(padrao, reposicao);
+  if (novo !== texto) alteracoes.push(`${campo}: ${descricao}`);
+  return novo;
+}
+
+type Operacao = (texto: string, campo: string, alteracoes: string[]) => string;
+
+const GENERICAS: Operacao[] = [
+  (t, c, a) =>
+    removerFrases(t, /estudos?\s+(mostra|mostram|aponta|apontam|indica|indicam)[^.!?]*\d+\s*%/i, "estatística atribuída a estudo sem fonte", c, a),
+  (t, c, a) =>
+    removerFrases(t, /(obrigad[oa]\s+por\s+lei|direito\s+garantido|garantia\s+legal\s+de)/i, "garantia legal sem fonte", c, a),
+];
+
+const OPERACOES: Record<string, Operacao[]> = {
+  "conta-conjunta-ou-separada-casamento": [
+    (t, c, a) =>
+      removerFrases(
+        t,
+        /(bloqueio\s+judicial|penhora|d[íi]vida\s+de\s+um\s+(dos\s+dois|do\s+parceiro)[^.!?]*(conta|banco|bloqueio))/i,
+        "regra de conta conjunta/bloqueio judicial sem fonte",
+        c,
+        a,
+      ),
+  ],
+  "golpes-no-aluguel-e-contas-morar-sozinho": [
+    (t, c, a) =>
+      removerFrases(
+        t,
+        /(IPTU|CRECI|taxa\s+de\s+administra[çc][ãa]o|contrato\s+verbal[^.!?]*(garantia|v[áa]lid|lei|direito))/i,
+        "garantia verbal/IPTU/CRECI sem comprovação",
+        c,
+        a,
+      ),
+  ],
+  "como-organizar-as-contas-tdah": [
+    (t, c, a) =>
+      substituir(
+        t,
+        /\b80\s*%\s+(?:dos|das|de)\s+(?:adultos|pessoas|indiv[íi]duos)(?:\s+com\s+TDAH)?/gi,
+        "muitas pessoas adultas com TDAH",
+        "estatística de 80% sem fonte trocada por linguagem genérica",
+        c,
+        a,
+      ),
+    (t, c, a) => removerFrases(t, /80\s*%/, "percentual de 80% sem fonte", c, a),
+  ],
+  "formalizar-reajuste-salarial-email-rh": [
+    (t, c, a) =>
+      removerFrases(t, /(garante\s+o\s+reajuste|reajuste\s+garantido|empresa\s+[ée]\s+obrigada)/i, "garantia de reajuste sem fonte", c, a),
+  ],
+  "guardar-cem-reais-reserva-de-emergencia": [
+    (t, c, a) =>
+      substituir(t, /Selic[^.!?\n]{0,40}?14[,.]25\s*%/gi, "taxa básica de juros", "taxa Selic específica removida", c, a),
+    (t, c, a) =>
+      substituir(t, /14[,.]25\s*%(?:\s+ao\s+ano)?/g, "uma taxa que muda ao longo do tempo", "percentual específico removido", c, a),
+    (t, c, a) =>
+      substituir(
+        t,
+        /(?:poupan[çc]a[^.!?\n]{0,40}?)?0[,.]5\s*%\s*(?:ao\s+m[êe]s|a\.m\.)/gi,
+        "um rendimento baixo",
+        "rendimento específico da poupança removido",
+        c,
+        a,
+      ),
+    (t, c, a) =>
+      substituir(t, /CDB[^.!?\n]{0,40}?100\s*%\s*(?:do\s+)?CDI/gi, "CDB de liquidez diária", "percentual de CDB/CDI removido", c, a),
+    (t, c, a) =>
+      substituir(t, /100\s*%\s*(?:do\s+)?CDI/gi, "liquidez diária", "percentual de CDI removido", c, a),
+    (t, c, a) =>
+      removerFrases(t, /juros[^.!?]*\d+[,.]?\d*\s*%/i, "taxa de juros específica sem fonte", c, a),
+  ],
+  "quando-vale-a-pena-trocar-divida-cara": [
+    (t, c, a) =>
+      substituir(
+        t,
+        /(?:passa|passam|chega|chegam|ultrapassa\w*|acima\s+de|mais\s+de)\s+400\s*%(?:\s+ao\s+ano)?/gi,
+        "são muito altos",
+        "juros de 400% sem fonte trocados por linguagem genérica",
+        c,
+        a,
+      ),
+    (t, c, a) =>
+      substituir(t, /400\s*%(?:\s+ao\s+ano)?/g, "taxas muito altas", "percentual de 400% removido", c, a),
+    (t, c, a) =>
+      removerFrases(
+        t,
+        /(consignado|empr[ée]stimo\s+pessoal)[^.!?]*\d+[,.]?\d*\s*%|\d+[,.]?\d*\s*%[^.!?]*(consignado|empr[ée]stimo\s+pessoal)/i,
+        "taxa de consignado/pessoal sem fonte",
+        c,
+        a,
+      ),
+    (t, c, a) =>
+      removerFrases(t, /juros[^.!?]*\d+[,.]?\d*\s*%/i, "taxa de juros específica sem fonte", c, a),
+  ],
+  "dinheiro-que-sobra-alta-faturamento-pj": [
+    (t, c, a) =>
+      substituir(
+        t,
+        /sal[áa]rio\s+m[íi]nimo[^.!?\n]{0,30}?R\$\s*1\.621(?:[,.]\d{2})?/gi,
+        "salário mínimo vigente",
+        "valor de salário mínimo sem fonte removido",
+        c,
+        a,
+      ),
+    (t, c, a) => substituir(t, /R\$\s*1\.621(?:[,.]\d{2})?/g, "o salário mínimo vigente", "valor sem fonte removido", c, a),
+    (t, c, a) =>
+      removerFrases(t, /(DAS|MEI)[^.!?]*R\$\s*\d|R\$\s*(?:86[,.]05|90[,.]05)/i, "valor de DAS MEI sem fonte", c, a),
+  ],
+  "conversas-dificeis-dinheiro-saude-casal": [
+    (t, c, a) =>
+      removerFrases(
+        t,
+        /(press[ãa]o\s+arterial|press[ãa]o[^.!?]*(sobe|eleva|aumenta|dispara)|hipertens[ãa]o)/i,
+        "afirmação de saúde sem comprovação",
+        c,
+        a,
+      ),
+  ],
+};
+
+/** Padrões que NÃO podem sobrar no texto para o post poder publicar. */
+const RESIDUOS: Record<string, { padrao: RegExp; descricao: string }[]> = {
+  "conta-conjunta-ou-separada-casamento": [
+    { padrao: /bloqueio\s+judicial|penhora/i, descricao: "regra de bloqueio judicial/penhora sem fonte" },
+  ],
+  "golpes-no-aluguel-e-contas-morar-sozinho": [
+    { padrao: /IPTU|CRECI|taxa\s+de\s+administra[çc][ãa]o/i, descricao: "IPTU/CRECI/taxa de administração sem comprovação" },
+    { padrao: /contrato\s+verbal[^.!?]*garantia/i, descricao: "garantia em contrato verbal sem fonte" },
+  ],
+  "como-organizar-as-contas-tdah": [{ padrao: /80\s*%/, descricao: "estatística de 80% sem fonte" }],
+  "formalizar-reajuste-salarial-email-rh": [
+    { padrao: /obrigad[oa]\s+por\s+lei|direito\s+garantido|garante\s+o\s+reajuste/i, descricao: "garantia legal/de reajuste sem fonte" },
+  ],
+  "guardar-cem-reais-reserva-de-emergencia": [
+    { padrao: /14[,.]25|0[,.]5\s*%|100\s*%\s*(?:do\s+)?CDI/i, descricao: "taxa específica Selic/poupança/CDB sem fonte" },
+    { padrao: /Selic[^.!?]*\d+[,.]?\d*\s*%/i, descricao: "Selic com percentual sem fonte" },
+  ],
+  "quando-vale-a-pena-trocar-divida-cara": [
+    { padrao: /400\s*%/, descricao: "juros de 400% sem fonte" },
+    {
+      padrao: /(consignado|empr[ée]stimo\s+pessoal)[^.!?]*\d+[,.]?\d*\s*%/i,
+      descricao: "taxa de consignado/pessoal sem fonte",
+    },
+  ],
+  "dinheiro-que-sobra-alta-faturamento-pj": [
+    { padrao: /86[,.]05|90[,.]05|1\.621/, descricao: "valor DAS/salário mínimo sem fonte" },
+    { padrao: /(DAS|sal[áa]rio\s+m[íi]nimo)[^.!?]*R\$\s*\d/i, descricao: "valor oficial específico sem fonte" },
+  ],
+  "conversas-dificeis-dinheiro-saude-casal": [
+    { padrao: /press[ãa]o\s+arterial|hipertens[ãa]o/i, descricao: "afirmação de saúde sem comprovação" },
+  ],
+};
+
+const NOTAS: Record<string, { quando: RegExp; nota: string; descricao: string }> = {
+  "conta-conjunta-ou-separada-casamento": {
+    quando: /R\$\s*1[.,]500|R\$\s*1[.,]200|60\s*%|40\s*%/,
+    nota: "> **Exemplo fictício:** os valores e percentuais citados neste artigo são apenas uma ilustração para mostrar a conta. Adapte aos números reais da sua casa antes de decidir.",
+    descricao: "exemplo do casal marcado como fictício",
+  },
+  "dinheiro-que-sobra-alta-faturamento-pj": {
+    quando: /DAS|MEI|sal[áa]rio\s+m[íi]nimo/i,
+    nota: "> **Confira antes de pagar:** valores de DAS e de salário mínimo mudam com o tempo. Consulte a tabela oficial vigente no mês do pagamento em vez de usar um valor citado em artigo.",
+    descricao: "aviso para conferir tabela oficial vigente",
+  },
+  "guardar-cem-reais-reserva-de-emergencia": {
+    quando: /Selic|poupan[çc]a|CDB|CDI/i,
+    nota: "> **Taxas mudam:** rendimentos de poupança, CDB e da taxa básica de juros variam ao longo do tempo. Confira as condições vigentes antes de decidir onde guardar a reserva.",
+    descricao: "aviso de que taxas mudam",
+  },
+  "quando-vale-a-pena-trocar-divida-cara": {
+    quando: /juros|consignado|cart[ãa]o/i,
+    nota: "> **Compare o custo total:** taxas de juros variam por banco, perfil e momento. Antes de trocar uma dívida, compare o custo efetivo total das propostas reais que você recebeu.",
+    descricao: "aviso para comparar custo efetivo total",
+  },
+};
+
+function sanearHeroFacts(valor: unknown, ops: Operacao[], alteracoes: string[], residuos: { padrao: RegExp }[]): unknown {
+  if (typeof valor === "string") {
+    let texto = valor;
+    for (const op of ops) texto = op(texto, "hero_facts", alteracoes);
+    return texto;
+  }
+  if (Array.isArray(valor)) {
+    const itens = valor
+      .map((item) => sanearHeroFacts(item, ops, alteracoes, residuos))
+      .filter((item) => {
+        const json = JSON.stringify(item ?? "");
+        const ruim = residuos.some((r) => r.padrao.test(json));
+        if (ruim) alteracoes.push(`hero_facts: destaque removido por conter afirmação sem fonte: "${trecho(json)}"`);
+        return !ruim;
+      });
+    return itens;
+  }
+  if (valor && typeof valor === "object") {
+    const saida: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(valor as Record<string, unknown>))
+      saida[k] = sanearHeroFacts(v, ops, alteracoes, residuos);
+    return saida;
+  }
+  return valor;
+}
+
+export function sanearPendente(slug: string, entrada: CamposPendente): Saneamento {
+  const alteracoes: string[] = [];
+  const ops = [...GENERICAS, ...(OPERACOES[slug] ?? [])];
+  const campos: CamposPendente = {
+    title: entrada.title ?? "",
+    excerpt: entrada.excerpt ?? "",
+    meta_description: entrada.meta_description ?? "",
+    content: entrada.content ?? "",
+    hero_facts: entrada.hero_facts,
+  };
+  for (const campo of ["title", "excerpt", "meta_description", "content"] as const) {
+    let texto = campos[campo];
+    for (const op of ops) texto = op(texto, campo, alteracoes);
+    campos[campo] = texto;
+  }
+  const residuosDef = RESIDUOS[slug] ?? [];
+  if (campos.hero_facts !== undefined)
+    campos.hero_facts = sanearHeroFacts(campos.hero_facts, ops, alteracoes, residuosDef);
+
+  const nota = NOTAS[slug];
+  if (nota && nota.quando.test([campos.excerpt, campos.content].join("\n")) && !campos.content.includes(nota.nota.slice(0, 40))) {
+    campos.content = `${nota.nota}\n\n${campos.content.trim()}`;
+    alteracoes.push(`content: ${nota.descricao}`);
+  }
+  if (!alteracoes.length)
+    alteracoes.push("nenhuma afirmação específica localizada para remover; motivo registrado era auditoria factual indisponível/incompleta");
+
+  const textoFinal = [
+    campos.title,
+    campos.excerpt,
+    campos.meta_description,
+    campos.content,
+    JSON.stringify(campos.hero_facts ?? ""),
+  ].join("\n");
+  const residuos = residuosDef.filter((r) => r.padrao.test(textoFinal)).map((r) => r.descricao);
+  return { campos, alteracoes, residuos };
+}
+
 
 async function diagnosticar(db: DB) {
   const { data: posts, error } = await db
@@ -156,47 +473,72 @@ async function executar(db: DB, cfg: ManutencaoConfig) {
   });
   console.log(`🧪 MANUTENÇÃO capas trocadas nesta rodada: ${trocadas}`);
 
-  // 2) Publicação dos slugs liberados, com checagem de idioma antes.
+  // 2) Publicação dos slugs liberados, somente após saneamento conservador.
   const publicados: string[] = [];
-  const barrados: { slug: string; motivo: string }[] = [];
+  const publicadosDetalhe: { slug: string; alteracoes: string[] }[] = [];
+  const barrados: { slug: string; motivo: string; alteracoesTentadas?: string[] }[] = [];
   for (const slug of cfg.publicar ?? []) {
-    const { data: p } = await db
-      .from("posts")
-      .select("id,title,slug,excerpt,meta_description,content,status,published_at,cover_url,cover_credit")
-      .eq("slug", slug)
-      .maybeSingle();
+    const { data: p } = await db.from("posts").select("*").eq("slug", slug).maybeSingle();
     if (!p) {
       barrados.push({ slug, motivo: "post não encontrado" });
       continue;
     }
     if (p.status === "published") {
       publicados.push(slug);
+      publicadosDetalhe.push({ slug, alteracoes: ["já estava publicado; nenhuma alteração nesta rodada"] });
       continue;
     }
     const novoTitulo = cfg.corrigirTitulo?.[slug]?.trim();
-    const titulo = novoTitulo || p.title;
-    const texto = [titulo, p.excerpt, p.meta_description, p.content].join("\n");
-    const estrangeiros = foreignChars(texto);
-    if (estrangeiros.length) {
-      barrados.push({ slug, motivo: `caracteres estrangeiros: ${estrangeiros.join(" ")}` });
+    const saneado = sanearPendente(slug, {
+      title: novoTitulo || p.title,
+      excerpt: p.excerpt ?? "",
+      meta_description: p.meta_description ?? "",
+      content: p.content ?? "",
+      hero_facts: p.hero_facts,
+    });
+    if (saneado.residuos.length) {
+      barrados.push({
+        slug,
+        motivo: `saneamento não removeu com segurança: ${saneado.residuos.join("; ")}`,
+        alteracoesTentadas: saneado.alteracoes,
+      });
       continue;
     }
-    if (!String(p.content ?? "").trim() || !titulo.trim()) {
-      barrados.push({ slug, motivo: "título ou corpo vazio" });
+    const texto = [saneado.campos.title, saneado.campos.excerpt, saneado.campos.meta_description, saneado.campos.content].join("\n");
+    const estrangeiros = foreignChars(texto);
+    if (estrangeiros.length) {
+      barrados.push({ slug, motivo: `caracteres estrangeiros: ${estrangeiros.join(" ")}`, alteracoesTentadas: saneado.alteracoes });
+      continue;
+    }
+    const palavrasAntes = String(p.content ?? "").split(/\s+/).filter(Boolean).length;
+    const palavrasDepois = saneado.campos.content.split(/\s+/).filter(Boolean).length;
+    if (!saneado.campos.content.trim() || !saneado.campos.title.trim() || palavrasDepois < palavrasAntes * 0.65) {
+      barrados.push({
+        slug,
+        motivo: `saneamento removeria texto demais (${palavrasAntes} -> ${palavrasDepois} palavras); precisa de revisão humana`,
+        alteracoesTentadas: saneado.alteracoes,
+      });
       continue;
     }
     const { error } = await db
       .from("posts")
       .update({
+        title: saneado.campos.title,
+        excerpt: saneado.campos.excerpt,
+        meta_description: saneado.campos.meta_description,
+        content: saneado.campos.content,
+        ...(saneado.campos.hero_facts !== undefined ? { hero_facts: saneado.campos.hero_facts } : {}),
+        word_count: palavrasDepois,
         status: "published",
         published_at: p.published_at ?? new Date().toISOString(),
-        ...(novoTitulo ? { title: novoTitulo } : {}),
       })
       .eq("id", p.id);
-    if (error) barrados.push({ slug, motivo: error.message });
+    if (error) barrados.push({ slug, motivo: error.message, alteracoesTentadas: saneado.alteracoes });
     else {
       publicados.push(slug);
-      console.log(`🧪 MANUTENÇÃO publicado: ${slug}`);
+      publicadosDetalhe.push({ slug, alteracoes: saneado.alteracoes });
+      console.log(`🧪 MANUTENÇÃO publicado após saneamento: ${slug}`);
+      for (const alt of saneado.alteracoes) console.log(`🧪 MANUTENÇÃO alteração ${slug}: ${alt}`);
     }
   }
   for (const b of barrados) console.log(`🧪 MANUTENÇÃO NÃO publicado: ${b.slug} — ${b.motivo}`);
@@ -213,6 +555,7 @@ async function executar(db: DB, cfg: ManutencaoConfig) {
     acao: "executar",
     trocadas,
     publicados,
+    publicadosDetalhe,
     barrados,
     inventario,
     restantesPexels: (posts ?? []).filter((p: any) => tipoCapa(p) === "pexels").map((p: any) => p.slug),
