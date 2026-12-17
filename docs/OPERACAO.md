@@ -28,7 +28,7 @@ Para montar o sistema do zero, veja o [DEPLOY.md](../DEPLOY.md). Aqui está o di
 
 ## Onde olhar primeiro
 
-**Admin → Saúde do robô.** Mostra a última execução do robô, o último post publicado, o último erro, se há mudanças esperando para ir ao ar, a lista de posts aguardando revisão (título, idade e motivo resumido, com destaque para quem passa de 24 h), a situação de cada nicho e os erros recentes. Verde = tudo bem. Vermelho = o robô não executa há mais de 1 hora.
+**Admin → Saúde do robô.** Mostra a última execução do robô, o último post publicado, o último erro, se há mudanças esperando para ir ao ar, a cadência do dia (publicados hoje, próxima janela e próximo nicho da fila), a lista de posts aguardando revisão (título, idade e motivo resumido, com destaque para quem passa de 24 h), a situação de cada nicho e os erros recentes. Verde = tudo bem. Vermelho = o robô não executa há mais de 1 hora.
 
 ## Rotina sugerida (5 minutos por semana)
 
@@ -126,7 +126,16 @@ Desde 2026-12-17 o robô não prende um artigo inteiro por causa de uma afirmaç
 - **Fontes oficiais de taxas:** Selic meta e juros médios de cartão rotativo/parcelado e consignado vêm das séries oficiais do BCB (SGS), com data e valor lidos na hora; a regra da poupança vem da página do BCB; o total do DAS só é aceito como soma da parcela do INSS da tabela vigente com o acréscimo de ICMS/ISS. Percentual de produto (ex.: "100% do CDI") não é taxa oficial: sem evidência, o texto descreve sem número. Falha de download de uma fonte vira aviso com a causa; só segura o post se o artigo afirmar algo daquele tema sem prova.
 - **Exemplo fictício declarado** é isento da checagem de valor sem confirmação (os números são ilustração). Acento inequívoco no título é corrigido antes do SEO; dúvida vira aviso no painel, não trava a fila.
 - **Visibilidade:** Saúde do robô lista os pendentes com título, idade e motivo (destaque acima de 24 h). Com `ALERT_WEBHOOK_URL` configurado, o robô avisa quando um post cai em revisão e quando a fila passa de 3 posts ou o mais antigo passa de 48 h (aviso deduplicado por 24 h para a mesma fila). Sem webhook, o aviso fica no log da rodada e em `pipeline_runs`.
-- **Reprocessamento automático:** a cada rodada, o pendente mais antigo elegível passa por saneamento + reauditoria (1 por rodada, teto de 3 tentativas registradas no passo `reprocess`, respeitando o teto diário de publicação). Nicho com revisão obrigatória/sensível não é publicado pelo reprocessamento.
+- **Reprocessamento automático:** dentro de uma janela livre da cadência, o pendente mais antigo elegível passa por saneamento + reauditoria (1 por rodada, teto de 3 tentativas registradas no passo `reprocess`). Se publicar, ele é o artigo daquela janela. Nicho com revisão obrigatória/sensível não é publicado pelo reprocessamento.
+
+## Cadência de publicação (2 por dia, 9h e 15h)
+
+Desde 2026-12-17 o robô publica **no máximo 2 artigos por dia, um às 9h e um às 15h** no fuso configurado em Configurações gerais (sem fuso válido, vale America/Sao_Paulo). A trava fica em `src/lib/cadencia.ts` e é conferida em `scripts/generate.ts` **antes** de gerar ou reprocessar qualquer artigo:
+
+- Fora da janela, com a janela já usada ou com o teto do dia atingido, a rodada só faz manutenção leve e encerra — sem gastar cota do Gemini/Cloudflare e sem empurrar a fila, para o nicho mais atrasado continuar sendo o próximo. O auto-encadeamento do workflow não fura a cadência: rodada encadeada fora da janela também para na trava.
+- Publicação manual pelo admin não é bloqueada, mas conta no total do dia e ocupa a janela em que caiu.
+- Janela perdida não vira compensação: dia com 2 publicados (ou mais, como numa manutenção) não recebe artigo novo; o próximo sai às 9h do dia seguinte.
+- A elegibilidade de cada nicho continua sendo a agenda dele ("publicar a cada X dias" + horário); a cadência só decide **quando** o primeiro da fila pode sair. Saúde do robô mostra publicados hoje, próxima janela e próximo nicho, e marca pendente que só espera a janela como "aguardando janela de publicação", separado de revisão.
 
 ## Fontes de referência (reescrever artigos de outros blogs)
 - No nicho, ligue **"Usar fontes de referência"** e cole as fontes, uma por linha (feed RSS ou endereço do blog/página). Desligando, o nicho volta ao modo normal (ideias em 6 etapas).

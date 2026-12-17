@@ -2,7 +2,8 @@
  * Robô executado pelo GitHub Actions a cada 15 minutos.
  * Rodar: node --experimental-strip-types scripts/generate.ts
  * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
- *      MAX_POSTS_PER_RUN (nichos por rodada, padrão 2), MAX_POSTS_PER_DAY (teto de artigos em 24 h, padrão 3),
+ *      MAX_POSTS_PER_RUN (nichos tentados por rodada, padrão 2),
+ *      MAX_POSTS_PER_DAY (teto diário; a cadência fixa no máximo 2/dia, às 9h e às 15h no fuso do site),
  *      RUN_BUDGET_MINUTES (padrão 10),
  *      ALERT_WEBHOOK_URL (opcional: aviso no Discord/Slack/Telegram quando um nicho é pausado)
  *
@@ -27,6 +28,7 @@ import { addSourceCovers } from "./source-covers.ts";
 import { addInlineImages } from "./inline-images.ts";
 import { addStockPhotos } from "./stock-photos.ts";
 import { makePhotoChecker } from "./image-check.ts";
+import { describeCadence, evaluateCadence, startOfLocalDay } from "../src/lib/cadencia.ts";
 import {
   isFlatMarkdown,
   nextRun,
@@ -46,9 +48,10 @@ if (!url || !key) {
 }
 const db = createClient(url, key, { auth: { persistSession: false } });
 const maxNiches = Number(process.env.MAX_POSTS_PER_RUN) || 2;
-// Ritmo de publicação: um site novo é indexado aos poucos. Publicar demais em pouco tempo
-// (dezenas de artigos em 48 h) faz o Google tratar o site como conteúdo em massa e não indexar.
-const maxPerDay = Number(process.env.MAX_POSTS_PER_DAY) || 6;
+// Cadência escolhida pelo Robert: 2 artigos por dia, um às 9h e um às 15h
+// (fuso configurado do site). MAX_POSTS_PER_DAY só pode baixar esse teto,
+// nunca subir: o workflow antigo trazia 3 e isso não pode furar a cadência.
+const maxPerDay = Math.min(Number(process.env.MAX_POSTS_PER_DAY) || 2, 2);
 // Nenhum nicho publica duas vezes no mesmo dia: 8 nichos publicando 2x/dia foi o que
 // colocou 16 artigos no ar em 12/12.
 const maxPerNicheDay = Number(process.env.MAX_POSTS_PER_NICHE_DAY) || 1;
@@ -66,22 +69,23 @@ const HEAL_PER_RUN = 2; // artigos antigos sem quebras de linha reestruturados p
 
 const inMinutes = (m: number) => new Date(Date.now() + m * MIN).toISOString();
 
-/** Quantos artigos foram publicados nas últimas 24 h (teto de ritmo). */
-async function publishedLast24h(): Promise<number> {
-  const since = new Date(Date.now() - 24 * 60 * MIN).toISOString();
-  const { count, error } = await db
+/** Instantes de publicação de hoje (dia no fuso do site), incluindo publicação manual. */
+async function publishedTodayAts(timezone?: string | null): Promise<string[]> {
+  const since = startOfLocalDay(new Date(), timezone).toISOString();
+  const { data, error } = await db
     .from("posts")
-    .select("id", { count: "exact", head: true })
+    .select("published_at")
     .eq("status", "published")
-    .gte("published_at", since);
+    .gte("published_at", since)
+    .order("published_at", { ascending: true })
+    .limit(100);
   if (error) throw error;
-  return count ?? 0;
+  return (data ?? []).map((p: { published_at: string }) => p.published_at).filter(Boolean);
 }
 
-/** Quantos artigos ESTE nicho publicou hoje (UTC) — um por dia, no máximo. */
-async function publishedByNicheToday(nicheId: string): Promise<number> {
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
+/** Quantos artigos ESTE nicho publicou hoje (dia no fuso do site) — um por dia, no máximo. */
+async function publishedByNicheToday(nicheId: string, timezone?: string | null): Promise<number> {
+  const start = startOfLocalDay(new Date(), timezone);
   const { count, error } = await db
     .from("posts")
     .select("id", { count: "exact", head: true })
@@ -293,9 +297,7 @@ async function reprocessOldestPending(
   const fila = await pendingQueue();
   if (!fila.length) return { published: 0, pending: 0 };
   const { data: niches } = await db.from("niches").select("*");
-  const nicheById = new Map(
-    ((niches ?? []) as PipelineNiche[]).map((n) => [n.id, n]),
-  );
+  const nicheById = new Map(((niches ?? []) as PipelineNiche[]).map((n) => [n.id, n]));
   const { data: tentativas } = await db
     .from("pipeline_runs")
     .select("message")
@@ -320,9 +322,8 @@ async function reprocessOldestPending(
       .order("created_at", { ascending: false })
       .limit(200);
     const motivoAnterior =
-      (logs ?? []).find((r: { message?: string }) =>
-        String(r.message ?? "").includes(post.slug),
-      )?.message ?? "";
+      (logs ?? []).find((r: { message?: string }) => String(r.message ?? "").includes(post.slug))
+        ?.message ?? "";
     console.log(
       `↻ Reprocessando pendente mais antigo: ${post.slug} (tentativa ${attempts + 1} de ${MAX_REPROCESS_ATTEMPTS})`,
     );
@@ -364,6 +365,29 @@ async function main() {
     await beat({ last_run_at: new Date().toISOString() });
     const { data: secret } = await db.from("secret_settings").select("*").eq("id", 1).single();
     const { data: settings } = await db.from("site_settings").select("*").eq("id", 1).single();
+    // Cadência (2/dia, 9h e 15h no fuso do site): a trava vem ANTES de gerar
+    // ou reprocessar qualquer coisa. Fora da janela, janela já usada ou teto
+    // do dia atingido (publicação manual conta), a rodada só faz manutenção
+    // leve — sem gastar cota do Gemini/Cloudflare e sem empurrar a fila, para
+    // o nicho mais atrasado continuar sendo o próximo quando a janela abrir.
+    // É esta trava que impede o auto-encadeamento do workflow de furar o ritmo.
+    const cadence = evaluateCadence(
+      new Date(),
+      await publishedTodayAts(settings?.timezone),
+      settings?.timezone,
+    );
+    console.log(`Cadência: ${describeCadence(cadence)} (fuso ${cadence.timezone}).`);
+    if (!cadence.canPublish || cadence.publishedToday >= maxPerDay) {
+      await db
+        .from("niches")
+        .update({ paused_reason: null })
+        .not("paused_reason", "is", null)
+        .lte("next_run_at", new Date().toISOString());
+      await alertPendingQueue();
+      summary = `Cadência: ${describeCadence(cadence)}. Nada novo nesta rodada.`;
+      console.log(summary);
+      return;
+    }
     // Cada nicho usa a própria chave do Gemini: a cota é contada por chave, então um assunto
     // não consome o limite do outro. Sem chave cadastrada no nicho, ele espera (não usa a de outro).
     const { data: keyRows, error: keyErr } = await db
@@ -421,7 +445,10 @@ async function main() {
       );
       const cloudflareReady =
         cloudflareFromDb ||
-        Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && (process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_AI_TOKEN));
+        Boolean(
+          process.env.CLOUDFLARE_ACCOUNT_ID &&
+          (process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_AI_TOKEN),
+        );
       if (cloudflareReady)
         console.log(
           `  🎨 capas ilustradas via Cloudflare Workers AI (chave ${cloudflareFromDb ? "do banco" : "do secret do GitHub"}; fallback: Pexels).`,
@@ -479,15 +506,16 @@ async function main() {
       }
     };
 
-    // Pendente antigo não fica preso: 1 por rodada passa por saneamento +
-    // reauditoria (respeitando o teto de ritmo do dia).
+    // Pendente antigo não fica preso: dentro de uma janela livre, 1 por rodada
+    // passa por saneamento + reauditoria. Se publicar, ele É o artigo da
+    // janela — nenhum nicho gera outro na mesma janela.
+    let windowUsed = false;
     try {
-      if ((await publishedLast24h()) < maxPerDay) {
-        const reprocessado = await reprocessOldestPending(keysByNiche, settings ?? {});
-        if (reprocessado.published) {
-          published += reprocessado.published;
-          summary += ` ${reprocessado.published} pendente(s) publicado(s) após reprocessamento.`;
-        }
+      const reprocessado = await reprocessOldestPending(keysByNiche, settings ?? {});
+      if (reprocessado.published) {
+        published += reprocessado.published;
+        windowUsed = true;
+        summary += ` ${reprocessado.published} pendente(s) publicado(s) após reprocessamento.`;
       }
     } catch (e) {
       console.warn(
@@ -496,6 +524,11 @@ async function main() {
       );
     }
     await alertPendingQueue();
+    if (windowUsed) {
+      summary = summary.trim() || "Janela usada pelo reprocessamento de pendente.";
+      await housekeeping();
+      return;
+    }
 
     // Nichos pausados cuja hora de voltar já chegou entram de novo na fila.
     await db
@@ -503,24 +536,6 @@ async function main() {
       .update({ paused_reason: null })
       .not("paused_reason", "is", null)
       .lte("next_run_at", new Date().toISOString());
-
-    // Teto de ritmo: com o suficiente publicado nas últimas 24 h, a rodada só faz manutenção.
-    // A fila é empurrada em 1 h para o agendador não chamar de 5 em 5 minutos à toa.
-    const published24h = await publishedLast24h();
-    if (published24h >= maxPerDay) {
-      await db
-        .from("niches")
-        .update({ next_run_at: inMinutes(60) })
-        .eq("active", true)
-        .is("paused_reason", null)
-        .lte("next_run_at", new Date().toISOString());
-      console.log(
-        `Teto de ritmo atingido: ${published24h}/${maxPerDay} artigos nas últimas 24 h. Nada novo nesta rodada.`,
-      );
-      summary = `Teto de ritmo: ${published24h}/${maxPerDay} em 24 h.`;
-      await housekeeping();
-      return;
-    }
 
     // Resumo no log: o que cada nicho está esperando (deixa claro por que um nicho não entrou na fila).
     const { data: overview } = await db
@@ -566,7 +581,7 @@ async function main() {
         break;
       }
       // Um artigo por nicho por dia: se este nicho já publicou hoje, ele espera a janela de amanhã.
-      const mineToday = await publishedByNicheToday(niche.id);
+      const mineToday = await publishedByNicheToday(niche.id, settings?.timezone);
       if (mineToday >= maxPerNicheDay) {
         await db
           .from("niches")
@@ -620,12 +635,12 @@ async function main() {
           .update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) })
           .eq("id", niche.id);
         console.log(`  ✓ ${r.status}: ${r.slug}`);
-        if (published >= maxPerDay - published24h) {
-          console.log(
-            "Teto de ritmo atingido nesta rodada; os outros nichos ficam para a próxima.",
-          );
-          break;
-        }
+        // Um artigo por janela: gerou (publicado ou em revisão), a janela
+        // fecha. Os outros nichos esperam a próxima janela, na ordem da fila.
+        console.log(
+          `Janela das ${cadence.currentWindow}h usada; os outros nichos ficam para a próxima janela.`,
+        );
+        break;
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (e instanceof NothingNewError) {

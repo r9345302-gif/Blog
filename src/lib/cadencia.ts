@@ -1,0 +1,183 @@
+/**
+ * Cadência de publicação do robô: 2 artigos por dia, um em cada janela
+ * (9h e 15h no fuso configurado do site). Módulo puro, sem imports, para
+ * ser compartilhado por scripts/generate.ts e pela Saúde do robô no admin:
+ * os dois precisam enxergar exatamente a mesma regra.
+ *
+ * Regras:
+ * - no máximo 1 artigo por janela e 2 por dia (dia no fuso do site);
+ * - publicação manual pelo admin conta no total do dia e ocupa a janela em
+ *   que caiu, mas nunca é bloqueada por esta trava (ela só vale para o robô);
+ * - janela perdida não vira compensação: se o dia já tem 2, o próximo só
+ *   sai na janela das 9h do dia seguinte, mesmo que uma janela tenha ficado
+ *   vazia.
+ */
+
+export const CADENCE_HOURS = [9, 15] as const;
+export const CADENCE_MAX_PER_DAY = 2;
+
+export type CadenceBlock = "fora-da-janela" | "janela-usada" | "teto-do-dia";
+
+export interface CadenceState {
+  timezone: string;
+  /** Artigos publicados hoje (dia no fuso do site), incluindo manuais. */
+  publishedToday: number;
+  /** Janela atual (9 ou 15) ou null antes das 9h. */
+  currentWindow: number | null;
+  /** true quando o robô pode publicar agora. */
+  canPublish: boolean;
+  /** Motivo do bloqueio, quando canPublish é false. */
+  block: CadenceBlock | null;
+  /** Início da janela atual/aberta, quando há uma. */
+  windowStartedAt: string | null;
+  /** Próxima janela em que o robô poderá publicar (ISO). */
+  nextWindowAt: string;
+  /** Hora local da próxima janela (9 ou 15). */
+  nextWindowHour: number;
+}
+
+/** Fuso válido (nome IANA); qualquer coisa inválida ou vazia vira America/Sao_Paulo. */
+export function cadenceTimeZone(tz?: string | null): string {
+  const t = (tz ?? "").trim();
+  if (!t) return "America/Sao_Paulo";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: t });
+    return t;
+  } catch {
+    return "America/Sao_Paulo";
+  }
+}
+
+interface LocalParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+}
+
+function localParts(date: Date, timeZone: string): LocalParts {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(date);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return {
+    year: get("year"),
+    month: get("month"),
+    day: get("day"),
+    hour: get("hour") % 24,
+    minute: get("minute"),
+    second: get("second"),
+  };
+}
+
+/** Diferença (ms) entre a hora local do fuso e o UTC em um instante. */
+function tzOffsetMs(date: Date, timeZone: string): number {
+  const p = localParts(date, timeZone);
+  return (
+    Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) -
+    Math.floor(date.getTime() / 1000) * 1000
+  );
+}
+
+/** Instante UTC correspondente a uma hora de parede (dia local + hora) no fuso. */
+function wallToUtc(year: number, month: number, day: number, hour: number, timeZone: string): Date {
+  const wall = Date.UTC(year, month - 1, day, hour, 0, 0);
+  let ts = wall - tzOffsetMs(new Date(wall), timeZone);
+  ts = wall - tzOffsetMs(new Date(ts), timeZone); // 2ª passada: horário de verão
+  return new Date(ts);
+}
+
+/** Início do dia local (00h no fuso) como instante UTC. */
+export function startOfLocalDay(now: Date, timeZone?: string | null): Date {
+  const tz = cadenceTimeZone(timeZone);
+  const p = localParts(now, tz);
+  return wallToUtc(p.year, p.month, p.day, 0, tz);
+}
+
+function sameLocalDay(a: LocalParts, b: LocalParts): boolean {
+  return a.year === b.year && a.month === b.month && a.day === b.day;
+}
+
+/**
+ * Avalia a cadência em `now` a partir dos instantes de publicação de hoje
+ * (published_at de todos os posts publicados, incluindo manuais).
+ */
+export function evaluateCadence(
+  now: Date,
+  publishedAts: readonly (string | Date | null | undefined)[],
+  timeZone?: string | null,
+): CadenceState {
+  const tz = cadenceTimeZone(timeZone);
+  const today = localParts(now, tz);
+  const todays = publishedAts
+    .map((v) => (v ? new Date(v) : null))
+    .filter((d): d is Date => !!d && !Number.isNaN(d.getTime()))
+    .map((d) => localParts(d, tz))
+    .filter((p) => sameLocalDay(p, today));
+  const publishedToday = todays.length;
+
+  const [first, second] = CADENCE_HOURS;
+  const currentWindow = today.hour >= second ? second : today.hour >= first ? first : null;
+  const windowUsed =
+    currentWindow != null &&
+    todays.some((p) =>
+      currentWindow === first ? p.hour >= first && p.hour < second : p.hour >= second,
+    );
+
+  const atHour = (dayOffset: number, hour: number) =>
+    wallToUtc(today.year, today.month, today.day + dayOffset, hour, tz);
+
+  let block: CadenceBlock | null = null;
+  if (publishedToday >= CADENCE_MAX_PER_DAY) block = "teto-do-dia";
+  else if (currentWindow == null) block = "fora-da-janela";
+  else if (windowUsed) block = "janela-usada";
+
+  const canPublish = block == null;
+  let nextWindowAt: Date;
+  let nextWindowHour: number;
+  if (canPublish) {
+    nextWindowAt = atHour(0, currentWindow!);
+    nextWindowHour = currentWindow!;
+  } else if (block === "fora-da-janela") {
+    nextWindowAt = atHour(0, first);
+    nextWindowHour = first;
+  } else if (block === "janela-usada" && currentWindow === first) {
+    nextWindowAt = atHour(0, second);
+    nextWindowHour = second;
+  } else {
+    nextWindowAt = atHour(1, first);
+    nextWindowHour = first;
+  }
+
+  return {
+    timezone: tz,
+    publishedToday,
+    currentWindow,
+    canPublish,
+    block,
+    windowStartedAt: currentWindow != null ? atHour(0, currentWindow).toISOString() : null,
+    nextWindowAt: nextWindowAt.toISOString(),
+    nextWindowHour,
+  };
+}
+
+/** Texto curto do estado, para log e Saúde do robô. */
+export function describeCadence(state: CadenceState): string {
+  const hora = `${state.nextWindowHour}h`;
+  if (state.canPublish)
+    return `janela das ${state.currentWindow}h livre (${state.publishedToday}/${CADENCE_MAX_PER_DAY} hoje)`;
+  if (state.block === "teto-do-dia")
+    return `teto do dia atingido (${state.publishedToday}/${CADENCE_MAX_PER_DAY} hoje); próxima janela amanhã às ${hora}`;
+  if (state.block === "janela-usada")
+    return `janela das ${state.currentWindow}h já usada (${state.publishedToday}/${CADENCE_MAX_PER_DAY} hoje); próxima janela às ${hora}`;
+  return `fora da janela (${state.publishedToday}/${CADENCE_MAX_PER_DAY} hoje); próxima janela às ${hora}`;
+}

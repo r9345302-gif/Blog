@@ -33,7 +33,7 @@ export function freshDb(settings: Record<string, unknown> = {}, withoutNewTables
     niches: [], ideas: [], subtopics: [], posts: [], tags: [], post_tags: [], pipeline_runs: [], comments: [], ratings: [],
     niche_api_keys: [],
     secret_settings: [{ id: 1, gemini_api_key: "k", gemini_model: null }],
-    site_settings: [{ id: 1, language: "pt-BR", region: "BR", post_structure: "1. Introdução", site_name: "Pauta", site_url: "", ...settings }],
+    site_settings: [{ id: 1, language: "pt-BR", region: "BR", timezone: "UTC", post_structure: "1. Introdução", site_name: "Pauta", site_url: "", ...settings }],
     robot_status: [{ id: 1, last_run_at: null, last_result: "", last_publish_at: null, last_error: "", last_error_at: null }],
     site_state: [{ id: 1, content_changed_at: iso(D(0, 8)), deploy_requested_at: iso(D(0, 8)) }],
   };

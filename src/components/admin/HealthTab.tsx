@@ -1,6 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { Panel } from "./AdminApp";
+import {
+  CADENCE_MAX_PER_DAY,
+  describeCadence,
+  evaluateCadence,
+  startOfLocalDay,
+} from "@/lib/cadencia";
 
 const db = () => supabase!;
 const STALE_MIN = 60; // o robô tenta a cada ~5 min; 1 h sem nada já merece atenção
@@ -29,7 +35,7 @@ interface PendingRow {
   title: string;
   slug: string;
   created_at: string;
-  niche: { name: string } | null;
+  niche: { name: string; require_review: boolean; sensitive: boolean } | null;
 }
 interface ErrorRow {
   id: string;
@@ -109,13 +115,37 @@ export function HealthTab() {
       return map;
     },
   });
+  const cadence = useQuery({
+    queryKey: ["health-cadence"],
+    refetchInterval: REFRESH,
+    queryFn: async () => {
+      const { data: settings } = await db()
+        .from("site_settings")
+        .select("timezone")
+        .eq("id", 1)
+        .maybeSingle();
+      const timezone = (settings as { timezone?: string } | null)?.timezone;
+      const { data: posts } = await db()
+        .from("posts")
+        .select("published_at")
+        .eq("status", "published")
+        .gte("published_at", startOfLocalDay(new Date(), timezone).toISOString())
+        .order("published_at", { ascending: true })
+        .limit(100);
+      return evaluateCadence(
+        new Date(),
+        ((posts ?? []) as { published_at: string }[]).map((p) => p.published_at),
+        timezone,
+      );
+    },
+  });
   const pending = useQuery({
     queryKey: ["health-pending"],
     refetchInterval: REFRESH,
     queryFn: async () => {
       const { data: posts } = await db()
         .from("posts")
-        .select("id,title,slug,created_at,niche:niches(name)")
+        .select("id,title,slug,created_at,niche:niches(name,require_review,sensitive)")
         .eq("status", "pending")
         .order("created_at", { ascending: true })
         .limit(100);
@@ -175,6 +205,10 @@ export function HealthTab() {
           ? `O robô parece parado: última execução ${ago(row?.last_run_at)} (o esperado é de 5 em 5 minutos).`
           : `Robô ativo — última execução ${ago(row?.last_run_at)}.`;
 
+  const cad = cadence.data ?? null;
+  const nextNiche = [...(niches.data ?? [])]
+    .filter((n) => n.active && !n.paused_reason)
+    .sort((a, b) => new Date(a.next_run_at).getTime() - new Date(b.next_run_at).getTime())[0];
   const changedAt = site.data ? new Date(site.data.content_changed_at).getTime() : 0;
   const requestedAt = site.data ? new Date(site.data.deploy_requested_at).getTime() : 0;
   const waitingDeploy = !!site.data && changedAt > requestedAt;
@@ -248,6 +282,24 @@ export function HealthTab() {
             </div>
             <div>
               <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Cadência de publicação (2 por dia, 9h e 15h)
+              </dt>
+              <dd>
+                {!cad
+                  ? "Carregando…"
+                  : `${cad.publishedToday}/${CADENCE_MAX_PER_DAY} publicado(s) hoje · ${describeCadence(cad)}`}
+                {cad ? (
+                  <span className="block text-muted-foreground">
+                    {cad.canPublish
+                      ? `Janela das ${cad.currentWindow}h aberta agora (${cad.timezone}).`
+                      : `Próxima janela: ${when(cad.nextWindowAt)} (${cad.timezone}).`}
+                    {nextNiche ? ` Próximo nicho da fila: ${nextNiche.name}.` : ""}
+                  </span>
+                ) : null}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Posts aguardando revisão
               </dt>
               <dd>
@@ -268,8 +320,7 @@ export function HealthTab() {
         ) : (
           <ul className="divide-y text-sm">
             {(pending.data ?? []).map((post) => {
-              const ageHours =
-                (Date.now() - new Date(post.created_at).getTime()) / 3_600_000;
+              const ageHours = (Date.now() - new Date(post.created_at).getTime()) / 3_600_000;
               const velho = ageHours > 24;
               return (
                 <li
@@ -282,6 +333,15 @@ export function HealthTab() {
                     {velho ? " (mais de 24 h — precisa de atenção)" : ""}
                   </span>
                   <span className="block text-xs text-muted-foreground">/{post.slug}</span>
+                  {cad &&
+                  !cad.canPublish &&
+                  !post.niche?.require_review &&
+                  !post.niche?.sensitive ? (
+                    <span className="mt-1 block text-amber-800">
+                      Aguardando janela de publicação — o robô reprocessa na próxima janela livre (
+                      {when(cad.nextWindowAt)}), sem furar a cadência de 2 por dia.
+                    </span>
+                  ) : null}
                   {post.motivo ? (
                     <span className="mt-1 block break-words text-red-700">{post.motivo}</span>
                   ) : (
@@ -332,10 +392,12 @@ export function HealthTab() {
           </table>
         </div>
         <p className="mt-4 text-xs text-muted-foreground">
-          A hora marcada é quando o assunto entra na fila — ele é publicado na rodada seguinte, um
-          assunto por vez. O GitHub dispara as rodadas com alguns minutos de atraso e, quando está
-          sobrecarregado, pula horários; por isso a rodada que encontra fila já pede a próxima na
-          hora. Um assunto que ficou "na fila" por muito tempo aparece no bloco acima.
+          A hora marcada é quando o assunto entra na fila. A publicação segue a cadência de 2 por
+          dia, um artigo às 9h e um às 15h no fuso do site: mesmo com vários nichos vencidos, sai um
+          por janela, o mais atrasado primeiro, e os demais esperam a janela seguinte. O GitHub
+          dispara as rodadas com alguns minutos de atraso e, quando está sobrecarregado, pula
+          horários; a janela continua aberta até a próxima, então o artigo do horário sai na
+          primeira rodada que conseguir rodar.
         </p>
       </Panel>
 

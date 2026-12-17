@@ -21,13 +21,14 @@ test("os nichos postam um depois do outro, todo dia, e o nicho novo não toma o 
   const sim = new Sim(base());
   try {
     sim.events.push(appearAt("Tecnologia", D(0, 14)));
-    sim.run({ until: D(2, 12) });
+    sim.run({ until: D(2, 16) });
     const st = sim.state;
     assert.ok(postsOf(st, "Financas").length >= 3, "o nicho antigo continua postando");
     assert.ok(postsOf(st, "Tecnologia").length >= 3, "o nicho novo também posta");
     const dia1 = st.db.posts.filter((p: any) => p.created_at.startsWith("2026-10-17"));
-    assert.equal(dia1.length, 2, "no dia seguinte os dois saem");
-    assert.deepEqual(dia1.map((p: any) => p.niche_id), ["n-Financas", "n-Tecnologia"], "na mesma rodada, um depois do outro");
+    assert.equal(dia1.length, 2, "no dia seguinte os dois saem, um por janela da cadência");
+    assert.deepEqual(dia1.map((p: any) => p.niche_id), ["n-Financas", "n-Tecnologia"], "o mais atrasado primeiro");
+    assert.deepEqual(dia1.map((p: any) => new Date(p.published_at).getUTCHours()), [9, 15], "cadência: um às 9h, outro às 15h, nunca em bolo");
   } finally {
     sim.close();
   }
@@ -60,7 +61,7 @@ test("limite de uso do Gemini: ninguém é pausado e tudo volta quando a cota vo
   const sim = new Sim(base());
   try {
     sim.events.push(appearAt("Tecnologia", D(0, 9)));
-    sim.run({ until: D(1, 12), gem: (t) => (t < D(0, 13) ? { "*": "quota" } : {}) });
+    sim.run({ until: D(1, 16), gem: (t) => (t < D(0, 13) ? { "*": "quota" } : {}) });
     const st = sim.state;
     assert.equal(st.db.niches.filter((n: any) => n.paused_reason).length, 0);
     assert.ok(postsOf(st, "Financas").length >= 2 && postsOf(st, "Tecnologia").length >= 2);
