@@ -29,6 +29,7 @@ import { addInlineImages } from "./inline-images.ts";
 import { addStockPhotos } from "./stock-photos.ts";
 import { makePhotoChecker } from "./image-check.ts";
 import { describeCadence, evaluateCadence, startOfLocalDay } from "../src/lib/cadencia.ts";
+import { publicarPauta13SeJanela, registrarPauta13NaFila } from "./pauta-13.ts";
 import {
   isFlatMarkdown,
   nextRun,
@@ -377,6 +378,16 @@ async function main() {
       settings?.timezone,
     );
     console.log(`Cadência: ${describeCadence(cadence)} (fuso ${cadence.timezone}).`);
+    // Gancho temporário 18/12/2026: registra o artigo do 13º na fila do
+    // nicho Primeiros passos mesmo fora da janela (sem publicar nada).
+    try {
+      await registrarPauta13NaFila(db, new Date(), settings?.timezone);
+    } catch (e) {
+      console.warn(
+        "🧪 PAUTA 13º: não foi possível registrar na fila nesta rodada:",
+        e instanceof Error ? e.message : e,
+      );
+    }
     if (!cadence.canPublish || cadence.publishedToday >= maxPerDay) {
       await db
         .from("niches")
@@ -510,8 +521,24 @@ async function main() {
     // passa por saneamento + reauditoria. Se publicar, ele É o artigo da
     // janela — nenhum nicho gera outro na mesma janela.
     let windowUsed = false;
+    // Gancho temporário 18/12/2026: o artigo preparado do 13º tem prioridade
+    // na janela livre de hoje e, se publicar, É o artigo da janela.
     try {
-      const reprocessado = await reprocessOldestPending(keysByNiche, settings ?? {});
+      if (await publicarPauta13SeJanela(db, cadence)) {
+        published += 1;
+        windowUsed = true;
+        summary += " Artigo do 13º publicado na janela.";
+      }
+    } catch (e) {
+      console.warn(
+        "🧪 PAUTA 13º: publicação do texto preparado falhou; o fluxo normal segue (nicho mais atrasado + subtema mais antigo):",
+        e instanceof Error ? e.message : e,
+      );
+    }
+    try {
+      const reprocessado = windowUsed
+        ? { published: 0, pending: 0 }
+        : await reprocessOldestPending(keysByNiche, settings ?? {});
       if (reprocessado.published) {
         published += reprocessado.published;
         windowUsed = true;
