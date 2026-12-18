@@ -123,11 +123,19 @@ async function acharNicho(db: DB): Promise<PipelineNiche | null> {
   const { data, error } = await db.from("niches").select("*").eq("active", true);
   if (error) throw error;
   const niches = (data ?? []) as PipelineNiche[];
-  return (
-    niches.find((n) => n.slug === "primeiros-passos") ??
-    niches.find((n) => String(n.name ?? "").toLowerCase().startsWith("primeiros passos")) ??
-    null
-  );
+  // Slug/nome reais podem variar ("primeiros-passos-com-dinheiro",
+  // "Dinheiro: primeiros passos"): compara normalizado, sem acento/caixa.
+  const bate = (n: PipelineNiche) =>
+    slugifyTag(String(n.slug ?? "")).includes("primeiros-passos") ||
+    slugifyTag(String(n.name ?? "")).includes("primeiros-passos");
+  const achado = niches.find(bate) ?? null;
+  if (!achado)
+    console.warn(
+      `🧪 PAUTA 13º: nicho Primeiros passos não encontrado entre os ativos (${niches
+        .map((n) => `${n.name} [${n.slug}]`)
+        .join("; ") || "nenhum"}); nada registrado nesta rodada.`,
+    );
+  return achado;
 }
 
 async function postExistente(db: DB): Promise<{ id: string; status: string } | null> {
@@ -149,10 +157,17 @@ export async function registrarPauta13NaFila(
   db: DB,
   now = new Date(),
   timeZone?: string | null,
+  cadence?: CadenceState,
 ): Promise<"na-fila" | "ja-existe" | "sem-nicho" | "expirada"> {
   const niche = await acharNicho(db);
   if (!niche) return "sem-nicho";
-  if (await postExistente(db)) return "ja-existe";
+  const existente = await postExistente(db);
+  if (existente) {
+    console.log(
+      `🧪 PAUTA 13º: post ${PAUTA_13.slug} já existe (status ${existente.status}); nada a registrar na fila.`,
+    );
+    return "ja-existe";
+  }
 
   const { data: subs, error: subErr } = await db
     .from("subtopics")
@@ -162,11 +177,19 @@ export async function registrarPauta13NaFila(
     .limit(1);
   if (subErr) throw subErr;
   let sub = subs?.[0];
+  let jaEstava = false;
 
-  if (dataLocalPauta13(now, timeZone) > PAUTA_13.dataLocal) {
+  const hoje = dataLocalPauta13(now, timeZone ?? cadence?.timezone);
+  const janelasOcupadas =
+    hoje === PAUTA_13.dataLocal && (cadence?.publishedToday ?? 0) >= 2;
+  if (hoje > PAUTA_13.dataLocal || janelasOcupadas) {
     if (sub && sub.status === "new")
       await db.from("subtopics").update({ status: "discarded" }).eq("id", sub.id);
-    console.log("🧪 PAUTA 13º: janela de 18/12 passou sem publicar; tema descartado da fila.");
+    console.log(
+      janelasOcupadas
+        ? "🧪 PAUTA 13º expirada: as duas janelas de 18/12 já foram usadas; tema descartado em vez de publicar atrasado."
+        : "🧪 PAUTA 13º: janela de 18/12 passou sem publicar; tema descartado da fila.",
+    );
     return "expirada";
   }
 
@@ -201,8 +224,17 @@ export async function registrarPauta13NaFila(
     sub = novo;
   } else if (sub.status === "new") {
     await db.from("subtopics").update({ created_at: FILA_DESDE }).eq("id", sub.id);
+    jaEstava = true;
   } else {
-    return "ja-existe";
+    // Subtema usado/descartado sem post correspondente não pode travar em
+    // silêncio (foi o sintoma da rodada #1186): volta para a fila.
+    await db
+      .from("subtopics")
+      .update({ status: "new", created_at: FILA_DESDE })
+      .eq("id", sub.id);
+    console.log(
+      `🧪 PAUTA 13º: subtema estava "${sub.status}" sem post; devolvido à fila como "new".`,
+    );
   }
 
   // Nicho mais atrasado da fila: nenhum outro nicho fura a frente na janela.
@@ -211,7 +243,7 @@ export async function registrarPauta13NaFila(
     .update({ next_run_at: FILA_DESDE, paused_reason: null })
     .eq("id", niche.id);
   console.log(
-    `🧪 PAUTA 13º na fila: "${PAUTA_13.title}" é o próximo do nicho ${niche.name}, para a janela das 9h de 18/12 (cadência 2/dia respeitada).`,
+    `🧪 PAUTA 13º na fila${jaEstava ? " (já registrada em rodada anterior)" : ""}: "${PAUTA_13.title}" é o próximo do nicho ${niche.name}, para a janela das 9h de 18/12 (cadência 2/dia respeitada).`,
   );
   return "na-fila";
 }
@@ -226,6 +258,9 @@ export async function publicarPauta13SeJanela(
   now = new Date(),
 ): Promise<boolean> {
   if (decisaoPauta13(now, cadence) !== "publicar") return false;
+  // Garante registro + publicação na mesma rodada, mesmo se o registro
+  // antecipado tiver falhado fora da janela.
+  await registrarPauta13NaFila(db, now, cadence.timezone, cadence);
   const niche = await acharNicho(db);
   if (!niche) return false;
   if (await postExistente(db)) return false;

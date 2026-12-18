@@ -90,3 +90,100 @@ test("janela das 9h: publica o texto preparado como artigo da janela", () => {
     sim.close();
   }
 });
+
+test("rodada seguinte fora da janela loga que já estava na fila, sem duplicar", () => {
+  const sim = new Sim(base(), utc(11, 50));
+  try {
+    sim.tick(utc(11, 55));
+    const r = sim.tick(utc(11, 58));
+    const subs = sim.state.db.subtopics.filter((s: any) => s.title === PAUTA_13.title);
+    assert.equal(subs.length, 1);
+    assert.equal(subs[0].status, "new");
+    assert.match(r.stdout, /PAUTA 13º na fila \(já registrada/);
+    assert.equal(sim.state.db.posts.length, 0);
+  } finally {
+    sim.close();
+  }
+});
+
+test("subtema descartado sem post volta para a fila com log (não silencia)", () => {
+  const db = base();
+  const primeiros = db.niches.find((n: any) => n.slug === "primeiros-passos");
+  db.subtopics.push({
+    id: "sub-velho",
+    idea_id: "idea-velha",
+    niche_id: primeiros.id,
+    title: PAUTA_13.title,
+    angle: "",
+    status: "discarded",
+    created_at: iso(utc(10, 0, 17)),
+  });
+  const sim = new Sim(db, utc(11, 50));
+  try {
+    const r = sim.tick(utc(11, 55));
+    const sub = sim.state.db.subtopics.find((s: any) => s.title === PAUTA_13.title);
+    assert.equal(sub.status, "new");
+    assert.match(r.stdout, /devolvido à fila/);
+    assert.match(r.stdout, /PAUTA 13º na fila/);
+  } finally {
+    sim.close();
+  }
+});
+
+test("nicho com slug/nome variantes de Primeiros passos é encontrado", () => {
+  const db = base();
+  const primeiros = db.niches.find((n: any) => n.slug === "primeiros-passos");
+  primeiros.slug = "primeiros-passos-com-dinheiro";
+  primeiros.name = "Dinheiro: primeiros passos";
+  const sim = new Sim(db, utc(11, 50));
+  try {
+    const r = sim.tick(utc(11, 55));
+    assert.match(r.stdout, /PAUTA 13º na fila/);
+    assert.equal(
+      sim.state.db.subtopics.find((s: any) => s.title === PAUTA_13.title)?.status,
+      "new",
+    );
+  } finally {
+    sim.close();
+  }
+});
+
+test("duas janelas de 18/12 ocupadas: expira e descarta, sem publicar atrasado", () => {
+  const db = base();
+  const outro = db.niches.find((n: any) => n.slug === "outro");
+  for (const [slug, h] of [["cedo", 12], ["tarde", 18]] as const)
+    db.posts.push({
+      id: `post-${slug}`,
+      niche_id: outro.id,
+      title: slug,
+      slug,
+      status: "published",
+      published_at: iso(utc(h, 5)),
+      created_at: iso(utc(h, 5)),
+      content: "x",
+      word_count: 1,
+    });
+  const primeiros = db.niches.find((n: any) => n.slug === "primeiros-passos");
+  db.subtopics.push({
+    id: "sub-13",
+    idea_id: "idea-13",
+    niche_id: primeiros.id,
+    title: PAUTA_13.title,
+    angle: "",
+    status: "new",
+    created_at: iso(utc(11, 55)),
+  });
+  const sim = new Sim(db, utc(18, 0));
+  try {
+    const r = sim.tick(utc(18, 10)); // 15h10 local, teto do dia atingido
+    const st = sim.state;
+    assert.ok(!st.db.posts.some((p: any) => p.slug === PAUTA_13.slug));
+    assert.equal(
+      st.db.subtopics.find((s: any) => s.title === PAUTA_13.title)?.status,
+      "discarded",
+    );
+    assert.match(r.stdout, /PAUTA 13º expirada/);
+  } finally {
+    sim.close();
+  }
+});

@@ -381,7 +381,7 @@ async function main() {
     // Gancho temporário 18/12/2026: registra o artigo do 13º na fila do
     // nicho Primeiros passos mesmo fora da janela (sem publicar nada).
     try {
-      await registrarPauta13NaFila(db, new Date(), settings?.timezone);
+      await registrarPauta13NaFila(db, new Date(), settings?.timezone, cadence);
     } catch (e) {
       console.warn(
         "🧪 PAUTA 13º: não foi possível registrar na fila nesta rodada:",
