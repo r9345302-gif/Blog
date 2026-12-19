@@ -397,9 +397,15 @@ export function normalizeFacts(raw: unknown, content: string): HeroFact[] {
       .replace(/\s+/g, " ")
       .trim();
     if (!value || !label || value.length > 22) continue;
-    // Ano sozinho ("2026") não é dado do tema: é o destaque fraco que o
-    // Augusto apontou na captura. Dado bom tem unidade ou contexto.
+    // Dado real, não preenchimento (Augusto, 2026-12-19): ano sozinho
+    // ("2026"), número por extenso sem unidade ("trinta") e label genérico
+    // não contam para os 3. Valor precisa ter algarismo e o label precisa
+    // dizer o que o número significa naquele artigo.
     if (/^(?:19|20)\d{2}$/.test(value)) continue;
+    if (!/\d/.test(value)) continue;
+    if (label.length < 20) continue;
+    if (/ano de refer[êe]ncia|planejamento financeiro e taxas|guia pr[áa]tico pauta/i.test(label))
+      continue;
     const nums = valoresLiterais(value);
     if (!nums.length || !nums.every((n) => numbers.has(n))) continue;
     const source = String(item["source"] ?? "")
@@ -467,7 +473,7 @@ export async function completarHeroFacts(
     try {
       const out = await callGemini<{ facts: unknown }>(
         gemini,
-        `Extraia EXATAMENTE 3 dados para o bloco "O tema em números" do artigo "${titulo}".\nRegras: cada dado tem "value" (número curto com unidade: %, R$, dias, meses, vezes etc.) e "label" (o que o número significa, até 90 caracteres, em português). Os números precisam aparecer LITERALMENTE no texto abaixo — não invente, não calcule número novo, não use ano sozinho (ex.: "2026") como dado. Prefira os números mais úteis para a decisão do leitor; se o número for de exemplo fictício do texto, diga isso no label. Se já houver dados aproveitados, mantenha-os e complete só o que falta.\nDados já aproveitados: ${JSON.stringify(fatos)}\nTEXTO:\n${content.slice(0, 14000)}`,
+        `Extraia EXATAMENTE 3 dados para o bloco "O tema em números" do artigo "${titulo}".\nRegras: cada dado tem "value" (número curto com unidade: %, R$, dias, meses, vezes etc.) e "label" (o que o número significa, até 90 caracteres, em português). Os números precisam aparecer LITERALMENTE no texto abaixo — não invente, não calcule número novo, não use ano sozinho (ex.: "2026") como dado. Prefira os números mais úteis para a decisão do leitor; se o número for de exemplo fictício do texto, diga isso no label. Dado genérico ou vazio não conta: cada label precisa ser específico deste artigo (o que o número mede, em que situação), nunca "ano de referência" ou frase de preenchimento. Se já houver dados aproveitados, mantenha-os e complete só o que falta.\nDados já aproveitados: ${JSON.stringify(fatos)}\nTEXTO:\n${content.slice(0, 14000)}`,
         {
           type: "object",
           properties: { facts: factsSchema },

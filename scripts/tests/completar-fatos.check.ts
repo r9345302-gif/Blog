@@ -16,10 +16,13 @@ test("normalizeFacts: ano sozinho não é dado; número fora do texto não passa
     [
       { value: "2026", label: "Ano de referência para planejamento" },
       { value: "99%", label: "número inventado" },
-      { value: "30%", label: "da renda no exemplo" },
-      { value: "R$ 500", label: "por mês no exemplo" },
-      { value: "6 meses", label: "de reserva" },
+      { value: "30%", label: "da renda separada no exemplo fictício" },
+      { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+      { value: "6 meses", label: "de contas essenciais na reserva inicial" },
       { value: "30%", label: "duplicado" },
+      { value: "trinta", label: "Minutos de reunião evitados com o roteiro" },
+      { value: "2026", label: "Ano de referência para planejamento financeiro e taxas" },
+      { value: "4", label: "passos" },
     ],
     TEXTO,
   );

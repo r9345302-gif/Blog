@@ -9,7 +9,7 @@
  * Remoção: quando o log disser que não resta nenhum, apagar este arquivo,
  * a chamada em scripts/generate.ts e scripts/tests/completar-fatos.check.ts.
  */
-import { completarHeroFacts, type HeroFact } from "../src/lib/pipeline-core.ts";
+import { completarHeroFacts, normalizeFacts, type HeroFact } from "../src/lib/pipeline-core.ts";
 
 const LOTE = 6;
 
@@ -22,7 +22,6 @@ interface PostFatos {
   hero_facts?: unknown;
 }
 
-const qtd = (v: unknown) => (Array.isArray(v) ? v.length : 0);
 
 export async function completarFatosAntigos(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -35,7 +34,11 @@ export async function completarFatosAntigos(
     .order("published_at", { ascending: true })
     .limit(200);
   if (error) throw error;
-  const pendentes = ((posts ?? []) as PostFatos[]).filter((p) => qtd(p.hero_facts) < 3);
+  // Inclui quem tem 3 mas com dado fraco/genérico (ano solto, número por
+  // extenso, label vazio): normalizeFacts reprova e o completador refaz.
+  const pendentes = ((posts ?? []) as PostFatos[]).filter(
+    (p) => normalizeFacts(p.hero_facts, p.content ?? "").length < 3,
+  );
   if (!pendentes.length) {
     console.log("📌 FATOS: nenhum artigo publicado com menos de 3 dados; gancho pode ser removido.");
     return { atualizados: 0, restantes: 0, semSustento: [] };

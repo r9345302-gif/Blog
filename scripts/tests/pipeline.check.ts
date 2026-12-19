@@ -173,7 +173,7 @@ test("normalizeFacts: só passa número que aparece no texto e fonte que o texto
   );
   assert.deepEqual(normalizeFacts("nada", md), []);
   assert.deepEqual(normalizeFacts([{ value: "", label: "x" }, null], md), []);
-  const muitos = Array.from({ length: 6 }, (_, i) => ({ value: `${30 + i}%`, label: `dado ${i}` }));
+  const muitos = Array.from({ length: 6 }, (_, i) => ({ value: `${30 + i}%`, label: `dado específico número ${i} do texto` }));
   assert.equal(normalizeFacts(muitos, "30% 31% 32% 33% 34% 35%").length, 3, "no máximo três dados");
 });
 
