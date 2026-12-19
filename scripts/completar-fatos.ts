@@ -53,7 +53,10 @@ export async function completarFatosAntigos(
   const qualquerChave = [...keys.values()][0];
   let atualizados = 0;
   const semSustento: string[] = [];
-  for (const post of pendentes.slice(0, LOTE)) {
+  let tentativas = 0;
+  for (const post of pendentes) {
+    if (atualizados >= LOTE || tentativas >= LOTE * 2) break;
+    tentativas++;
     const gemini = keys.get(post.niche_id) ?? qualquerChave;
     if (!gemini) {
       console.log("📌 FATOS: sem chave do Gemini cadastrada; nada feito nesta rodada.");
