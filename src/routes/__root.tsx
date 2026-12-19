@@ -23,6 +23,7 @@ import { nichesQuery, settingsQuery } from "@/lib/api";
 import { aplicarTemaSalvo } from "@/lib/tema";
 import { withBase } from "@/lib/utils";
 import { loadSite } from "@/lib/seo";
+import { prefetchArtigosVisiveis, registrarServiceWorker } from "@/lib/prefetch";
 
 function NotFoundComponent() {
   return (
@@ -120,6 +121,24 @@ const rootLinks = [
 // className), por isso o tema salvo é reaplicado em RootComponent depois da hidratação.
 const themeScript = `try{var t=localStorage.getItem('tema');document.documentElement.classList.toggle('dark',t==='escuro'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))}catch(e){}`;
 
+// Speculation Rules: o Chrome pré-renderiza a página interna quando o leitor
+// demonstra intenção (hover/toque), então a navegação de documento abre na
+// hora. Admin e URLs com query ficam fora.
+const speculationRules = JSON.stringify({
+  prerender: [
+    {
+      where: {
+        and: [
+          { href_matches: "/*" },
+          { not: { href_matches: "/admin/*" } },
+          { not: { href_matches: "/*\\?*" } },
+        ],
+      },
+      eagerness: "moderate",
+    },
+  ],
+});
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context: { queryClient } }) => {
     await Promise.all([
@@ -144,7 +163,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { name: "theme-color", content: "#d9480f" },
       ],
       links: rootLinks,
-      scripts: [{ children: themeScript }],
+      scripts: [
+        { children: themeScript },
+        { type: "speculationrules", children: speculationRules },
+      ],
     };
   },
   shellComponent: RootShell,
@@ -171,7 +193,16 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const isAdmin = useRouterState({ select: (s) => s.location.pathname.startsWith("/admin") });
+  const router = useRouter();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isAdmin = pathname.startsWith("/admin");
+
+  // Tempo ocioso pré-carrega os artigos visíveis + registra o service worker:
+  // o próximo clique abre da memória, não da rede.
+  useEffect(() => {
+    registrarServiceWorker();
+    return prefetchArtigosVisiveis(router);
+  }, [router, pathname]);
 
   // Reaplica o tema salvo depois da hidratação: sem isso, o React remove a classe
   // .dark que o script inline colocou no <html> e o tema escuro voltava ao claro

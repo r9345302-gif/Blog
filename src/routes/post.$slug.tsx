@@ -39,13 +39,13 @@ export const Route = createFileRoute("/post/$slug")({
     if (!post) throw notFound();
     const site = await loadSite(queryClient);
     const tagSlug = post.tags?.[0]?.slug;
-    const relatedQuery = tagSlug ? postsQuery({ tagSlug, limit: 12 }) : postsQuery({ limit: 12 });
+    const relatedQuery = tagSlug ? postsQuery({ tagSlug, limit: 8 }) : postsQuery({ limit: 8 });
     // Só os candidatos que o ranking usa (mesmo nicho + mesma tag + recentes):
     // carregar 60 posts aqui inchava o HTML pré-renderizado com metadados de
     // artigos que nunca aparecem na página.
     const nicheQuery = post.niche_id
-      ? postsQuery({ nicheId: post.niche_id, limit: 12 })
-      : postsQuery({ limit: 12 });
+      ? postsQuery({ nicheId: post.niche_id, limit: 8 })
+      : postsQuery({ limit: 8 });
     await Promise.all([
       queryClient.ensureQueryData(nicheQuery),
       queryClient.ensureQueryData(relatedQuery),
@@ -354,11 +354,11 @@ function PostPage() {
   const { slug } = Route.useParams();
   const { data: post } = useSuspenseQuery(postQuery(slug));
   const { data: nicheCandidates } = useSuspenseQuery(
-    post?.niche_id ? postsQuery({ nicheId: post.niche_id, limit: 12 }) : postsQuery({ limit: 12 }),
+    post?.niche_id ? postsQuery({ nicheId: post.niche_id, limit: 8 }) : postsQuery({ limit: 8 }),
   );
   const tagSlug = post?.tags?.[0]?.slug;
   const { data: taggedCandidates } = useSuspenseQuery(
-    tagSlug ? postsQuery({ tagSlug, limit: 12 }) : postsQuery({ limit: 12 }),
+    tagSlug ? postsQuery({ tagSlug, limit: 8 }) : postsQuery({ limit: 8 }),
   );
   const { data: navigation } = useSuspenseQuery(
     postNavigationQuery({

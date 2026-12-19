@@ -34,7 +34,7 @@ export function PostHero({ post, children }: { post: Post; children?: ReactNode 
                 ? `${post.cover_thumb_url} 960w, ${post.cover_url} 1600w`
                 : undefined
             }
-            sizes="100vw"
+            sizes="(max-width: 640px) 480px, 100vw"
             alt={post.cover_alt?.trim() || post.title}
             loading="eager"
             fetchPriority="high"

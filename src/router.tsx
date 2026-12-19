@@ -20,7 +20,10 @@ export const getRouter = () => {
         return url;
       },
     },
-    defaultPreloadStaleTime: 0,
+    // Pré-carrega chunk + dados ao passar o mouse/tocar no link: o clique
+    // encontra a rota pronta em vez de esperar rede + Supabase (era o "2s").
+    defaultPreload: "intent",
+    defaultPreloadStaleTime: 30_000,
     ...(basepath ? { basepath } : {}),
   });
 
