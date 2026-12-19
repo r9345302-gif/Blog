@@ -28,7 +28,13 @@ import { addSourceCovers } from "./source-covers.ts";
 import { addInlineImages } from "./inline-images.ts";
 import { addStockPhotos } from "./stock-photos.ts";
 import { makePhotoChecker } from "./image-check.ts";
-import { describeCadence, evaluateCadence, startOfLocalDay } from "../src/lib/cadencia.ts";
+import {
+  describeCadence,
+  evaluateCadence,
+  heartbeatSleepSeconds,
+  startOfLocalDay,
+  type CadenceState,
+} from "../src/lib/cadencia.ts";
 import { prepararClusterDividas } from "./cluster-dividas.ts";
 import {
   isFlatMarkdown,
@@ -363,6 +369,7 @@ async function main() {
   let attempted = 0;
   let lastError = "";
   let summary = "";
+  let cadenceState: CadenceState | null = null;
   try {
     await beat({ last_run_at: new Date().toISOString() });
     const { data: secret } = await db.from("secret_settings").select("*").eq("id", 1).single();
@@ -383,10 +390,11 @@ async function main() {
       await publishedTodayAts(settings?.timezone),
       settings?.timezone,
     );
+    cadenceState = cadence;
     console.log(`Cadência: ${describeCadence(cadence)} (fuso ${cadence.timezone}).`);
-    // O workflow usa isto para não encadear rodadas à toa fora da janela:
-    // nicho vencido continua vencido até a janela abrir, então encadear só
-    // queima as 6 rodadas seguidas sem publicar nada (visto em 19/12/2026).
+    // O workflow usa isto no heartbeat auto-perpétuo: cada rodada dorme
+    // heartbeat_sleep_seconds e despacha a próxima, sem depender do
+    // schedule do GitHub (best-effort, descarta a maioria dos horários).
     output(
       "cadence_open",
       cadence.canPublish && cadence.publishedToday < maxPerDay ? "true" : "false",
@@ -767,6 +775,11 @@ async function main() {
     await db.rpc("release_pipeline_lock");
     output("published", published > 0 ? "true" : "false");
     output("deploy", deploy ? "true" : "false");
+    if (cadenceState) {
+      const sleep = heartbeatSleepSeconds(cadenceState, new Date(), published > 0);
+      output("heartbeat_sleep_seconds", String(sleep));
+      console.log(`Heartbeat: próxima rodada em ~${sleep}s (corrente dentro do GitHub).`);
+    }
   }
 }
 

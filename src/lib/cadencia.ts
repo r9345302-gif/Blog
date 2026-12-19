@@ -170,6 +170,39 @@ export function evaluateCadence(
   };
 }
 
+/**
+ * Segundos que a rodada do workflow deve dormir antes de despachar a
+ * próxima (heartbeat auto-perpétuo dentro do GitHub, sem depender do
+ * `schedule`, que é best-effort e descarta a maioria dos horários).
+ *
+ * - Janela livre e nada publicado nesta rodada: tenta de novo em 5 min
+ *   (falha/quota/pendente não espera a próxima janela).
+ * - Fora da janela, janela usada, teto do dia ou acabou de publicar:
+ *   dorme até a próxima janela, com teto de 10 min por rodada — a
+ *   corrente acorda, confere e dorme de novo, sem estourar o timeout
+ *   do job nem segurar o runner por horas.
+ */
+export const HEARTBEAT_MAX_SLEEP_SECONDS = 600;
+export const HEARTBEAT_RETRY_SECONDS = 300;
+
+export function heartbeatSleepSeconds(
+  state: CadenceState,
+  now: Date,
+  publishedThisRun: boolean,
+): number {
+  if (state.canPublish && !publishedThisRun) return HEARTBEAT_RETRY_SECONDS;
+  // Publicou na janela das 9h: próxima é 15h (+6h do início desta);
+  // na das 15h: amanhã 9h (+18h). Fora da janela, nextWindowAt já é a
+  // próxima abertura. O teto de 10 min torna qualquer aproximação
+  // irrelevante longe da janela; perto dela, o valor é exato.
+  const target = publishedThisRun
+    ? new Date(state.nextWindowAt).getTime() +
+      (state.currentWindow === CADENCE_HOURS[0] ? 6 : 18) * 3_600_000
+    : new Date(state.nextWindowAt).getTime();
+  const seconds = Math.ceil((target - now.getTime()) / 1000) + 2; // acorda logo depois da abertura
+  return Math.min(HEARTBEAT_MAX_SLEEP_SECONDS, Math.max(30, seconds));
+}
+
 /** Texto curto do estado, para log e Saúde do robô. */
 export function describeCadence(state: CadenceState): string {
   const hora = `${state.nextWindowHour}h`;

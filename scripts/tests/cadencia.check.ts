@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { evaluateCadence } from "../../src/lib/cadencia.ts";
+import { evaluateCadence, heartbeatSleepSeconds } from "../../src/lib/cadencia.ts";
 import { D, Sim, freshDb, iso, niche } from "./support/sim.ts";
 
 const SP = "America/Sao_Paulo"; // UTC-3: 9h local = 12h UTC, 15h local = 18h UTC
@@ -57,6 +57,37 @@ test("fuso configurado manda; vazio ou inválido cai para America/Sao_Paulo", ()
   const utc = evaluateCadence(at(9, 2), [], "UTC");
   assert.equal(utc.canPublish, true);
   assert.equal(utc.currentWindow, 9);
+});
+
+test("heartbeat: fora da janela dorme até a abertura, com teto de 10 min", () => {
+  // 8h55 local: faltam 5 min para as 9h → acorda logo depois da abertura.
+  const perto = evaluateCadence(at(11, 55), [], SP);
+  assert.equal(heartbeatSleepSeconds(perto, at(11, 55), false), 302);
+  // 3h local: faltam 6h → teto de 600s, a corrente acorda e confere de novo.
+  const longe = evaluateCadence(at(6), [], SP);
+  assert.equal(heartbeatSleepSeconds(longe, at(6), false), 600);
+});
+
+test("heartbeat: janela livre sem publicar tenta de novo em 5 min", () => {
+  const livre = evaluateCadence(at(12, 2), [], SP); // 9h02 local
+  assert.equal(heartbeatSleepSeconds(livre, at(12, 2), false), 300);
+});
+
+test("heartbeat: publicou, dorme até a próxima janela (teto de 10 min)", () => {
+  const manha = evaluateCadence(at(12, 5), [], SP); // publicou às 9h05 local
+  assert.equal(heartbeatSleepSeconds(manha, at(12, 5), true), 600);
+  // Publicou às 14h56 local na janela das 9h: acorda logo depois das 15h.
+  const quase = evaluateCadence(at(17, 56), [], SP);
+  assert.equal(heartbeatSleepSeconds(quase, at(17, 56), true), 242);
+  const tarde = evaluateCadence(at(18, 5), [at(12, 5).toISOString()], SP);
+  assert.equal(heartbeatSleepSeconds(tarde, at(18, 5), true), 600);
+});
+
+test("heartbeat: janela usada e teto do dia dormem até a próxima janela", () => {
+  const usada = evaluateCadence(at(17, 58), [at(12, 5).toISOString()], SP); // 14h58 local
+  assert.equal(heartbeatSleepSeconds(usada, at(17, 58), false), 122);
+  const teto = evaluateCadence(at(18, 30), [at(12, 5).toISOString(), at(18, 5).toISOString()], SP);
+  assert.equal(heartbeatSleepSeconds(teto, at(18, 30), false), 600);
 });
 
 const base = (settings: Record<string, unknown> = { timezone: "UTC" }) => {
