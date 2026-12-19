@@ -384,6 +384,13 @@ async function main() {
       settings?.timezone,
     );
     console.log(`Cadência: ${describeCadence(cadence)} (fuso ${cadence.timezone}).`);
+    // O workflow usa isto para não encadear rodadas à toa fora da janela:
+    // nicho vencido continua vencido até a janela abrir, então encadear só
+    // queima as 6 rodadas seguidas sem publicar nada (visto em 19/12/2026).
+    output(
+      "cadence_open",
+      cadence.canPublish && cadence.publishedToday < maxPerDay ? "true" : "false",
+    );
     if (!cadence.canPublish || cadence.publishedToday >= maxPerDay) {
       await db
         .from("niches")
