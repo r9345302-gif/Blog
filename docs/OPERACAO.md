@@ -136,6 +136,7 @@ Desde 2026-12-17 o robô publica **no máximo 2 artigos por dia, um às 9h e um 
 - Publicação manual pelo admin não é bloqueada, mas conta no total do dia e ocupa a janela em que caiu.
 - Janela perdida não vira compensação: dia com 2 publicados (ou mais, como numa manutenção) não recebe artigo novo; o próximo sai às 9h do dia seguinte.
 - A elegibilidade de cada nicho continua sendo a agenda dele ("publicar a cada X dias" + horário); a cadência só decide **quando** o primeiro da fila pode sair. Saúde do robô mostra publicados hoje, próxima janela e próximo nicho, e marca pendente que só espera a janela como "aguardando janela de publicação", separado de revisão.
+- **Cluster de dívidas (temporário, aprovado em 2026-12-19):** 8 artigos em ordem fixa entre nichos (`scripts/cluster-dividas.ts`), um por janela, registrados um por vez como subtema mais antigo do nicho da vez. Enquanto o cluster está ativo, a janela é reservada ao item da vez (reprocessamento de pendente de outro tema espera) e "Sair das dívidas" pode publicar duas vezes no mesmo dia (itens 3 e 4) — o teto de 2/dia não muda. Log de cada passo começa com `📌 CLUSTER DÍVIDAS:`. Quando os 8 publicarem, o log avisa e o gancho deve ser removido (arquivo, chamada em `scripts/generate.ts` e teste).
 
 ## Fontes de referência (reescrever artigos de outros blogs)
 - No nicho, ligue **"Usar fontes de referência"** e cole as fontes, uma por linha (feed RSS ou endereço do blog/página). Desligando, o nicho volta ao modo normal (ideias em 6 etapas).

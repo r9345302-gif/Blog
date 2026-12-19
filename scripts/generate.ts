@@ -29,6 +29,7 @@ import { addInlineImages } from "./inline-images.ts";
 import { addStockPhotos } from "./stock-photos.ts";
 import { makePhotoChecker } from "./image-check.ts";
 import { describeCadence, evaluateCadence, startOfLocalDay } from "../src/lib/cadencia.ts";
+import { prepararClusterDividas } from "./cluster-dividas.ts";
 import {
   isFlatMarkdown,
   nextRun,
@@ -293,8 +294,9 @@ async function alertPendingQueue() {
 async function reprocessOldestPending(
   keysByNiche: Map<string, { apiKey: string; model: string }>,
   settings: Record<string, unknown>,
+  onlyPostId?: string,
 ): Promise<{ published: number; pending: number }> {
-  const fila = await pendingQueue();
+  const fila = (await pendingQueue()).filter((p) => !onlyPostId || p.id === onlyPostId);
   if (!fila.length) return { published: 0, pending: 0 };
   const { data: niches } = await db.from("niches").select("*");
   const nicheById = new Map(((niches ?? []) as PipelineNiche[]).map((n) => [n.id, n]));
@@ -365,6 +367,11 @@ async function main() {
     await beat({ last_run_at: new Date().toISOString() });
     const { data: secret } = await db.from("secret_settings").select("*").eq("id", 1).single();
     const { data: settings } = await db.from("site_settings").select("*").eq("id", 1).single();
+    // Cluster de dívidas aprovado pelo Augusto (gancho temporário, ver
+    // scripts/cluster-dividas.ts): registra o item da vez na fila também fora
+    // da janela, sem gerar/publicar nada. Erro aqui interrompe a rodada para
+    // nenhum outro nicho furar a sequência aprovada em silêncio.
+    const cluster = await prepararClusterDividas(db);
     // Cadência (2/dia, 9h e 15h no fuso do site): a trava vem ANTES de gerar
     // ou reprocessar qualquer coisa. Fora da janela, janela já usada ou teto
     // do dia atingido (publicação manual conta), a rodada só faz manutenção
@@ -511,9 +518,12 @@ async function main() {
     // janela — nenhum nicho gera outro na mesma janela.
     let windowUsed = false;
     try {
-      const reprocessado = windowUsed
-        ? { published: 0, pending: 0 }
-        : await reprocessOldestPending(keysByNiche, settings ?? {});
+      // Com o cluster ativo, só o pendente do item da vez reprocessa: um
+      // pendente antigo de outro tema não pode tomar a janela e furar a ordem.
+      const reprocessado =
+        cluster.ativo && !cluster.pendentePostId
+          ? { published: 0, pending: 0 }
+          : await reprocessOldestPending(keysByNiche, settings ?? {}, cluster.pendentePostId);
       if (reprocessado.published) {
         published += reprocessado.published;
         windowUsed = true;
@@ -528,6 +538,14 @@ async function main() {
     await alertPendingQueue();
     if (windowUsed) {
       summary = summary.trim() || "Janela usada pelo reprocessamento de pendente.";
+      await housekeeping();
+      return;
+    }
+    if (cluster.ativo && cluster.pendentePostId) {
+      // Item da vez já gerado e ainda em revisão: a sequência espera ele.
+      // Nenhum outro artigo toma a janela no lugar.
+      summary = `Cluster de dívidas: item ${cluster.item?.ordem}/8 aguardando revisão (${cluster.pendenteSlug}); sequência pausada nesta janela.`;
+      console.log(summary);
       await housekeeping();
       return;
     }
@@ -557,17 +575,25 @@ async function main() {
       console.log(`  • ${n.name}: ${state}`);
     }
 
-    // Fila: nichos vencidos, do mais atrasado para o mais novo.
-    const { data: niches, error } = await db
-      .from("niches")
-      .select("*")
-      .eq("active", true)
-      .is("paused_reason", null)
-      .lte("next_run_at", new Date().toISOString())
-      .order("next_run_at")
-      .order("created_at")
-      .limit(maxNiches);
+    // Fila: nichos vencidos, do mais atrasado para o mais novo. Com o cluster
+    // de dívidas ativo, a fila é só o nicho do item da vez, na ordem aprovada.
+    const filaQuery = cluster.ativo
+      ? db.from("niches").select("*").eq("id", cluster.nicheId)
+      : db
+          .from("niches")
+          .select("*")
+          .eq("active", true)
+          .is("paused_reason", null)
+          .lte("next_run_at", new Date().toISOString())
+          .order("next_run_at")
+          .order("created_at")
+          .limit(maxNiches);
+    const { data: niches, error } = await filaQuery;
     if (error) throw error;
+    if (cluster.ativo)
+      console.log(
+        `📌 CLUSTER DÍVIDAS: janela reservada ao item ${cluster.item?.ordem}/8 "${cluster.item?.titulo}".`,
+      );
     if (!niches?.length) {
       console.log("Nenhum nicho com publicação pendente.");
       summary = "Nenhum nicho vencido.";
@@ -583,8 +609,10 @@ async function main() {
         break;
       }
       // Um artigo por nicho por dia: se este nicho já publicou hoje, ele espera a janela de amanhã.
+      // Exceção única: o cluster aprovado repete "Sair das dívidas" no mesmo
+      // dia (itens 3 e 4); a cadência de 2/dia continua intacta.
       const mineToday = await publishedByNicheToday(niche.id, settings?.timezone);
-      if (mineToday >= maxPerNicheDay) {
+      if (mineToday >= maxPerNicheDay && !(cluster.ativo && niche.id === cluster.nicheId)) {
         await db
           .from("niches")
           .update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) })
