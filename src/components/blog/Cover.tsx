@@ -37,11 +37,14 @@ export function Cover({
   size = "md",
   full,
   box,
+  priority,
 }: {
   post: Post;
   className?: string;
   size?: "sm" | "md" | "lg";
   full?: boolean;
+  /** Imagem acima da dobra (guia em destaque da home): carrega já, com prioridade. */
+  priority?: boolean;
   /** Largura real do cartão na tela: sem isso o navegador baixa 960 px para um quadrado de 80 px. */
   box?: string;
 }) {
@@ -69,9 +72,9 @@ export function Cover({
           alt={post.cover_alt?.trim() || post.title}
           width={full ? 2048 : 960}
           height={full ? 878 : 540}
-          loading={full ? "eager" : "lazy"}
-          fetchPriority={full ? "high" : "auto"}
-          decoding={full ? "sync" : "async"}
+          loading={full || priority ? "eager" : "lazy"}
+          fetchPriority={full || priority ? "high" : "auto"}
+          decoding={full || priority ? "sync" : "async"}
           className="absolute inset-0 h-full w-full object-cover"
         />
       </div>

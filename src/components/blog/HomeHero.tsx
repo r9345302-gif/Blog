@@ -76,6 +76,7 @@ export function HomeHero({
               <Cover
                 post={guia}
                 size="lg"
+                priority
                 className="h-full w-full"
                 box="(max-width: 900px) 100vw, 520px"
               />

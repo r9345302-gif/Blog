@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { supabase } from "./supabase";
+import { getSupabase } from "./supabase-lazy";
 import { edicao, nomeTema, normalizarBusca, temasDaEdicao } from "./edicao";
 import { ASSUNTOS } from "@/data/assuntos";
 import { corrigirLinksInternos } from "./internal-links";
@@ -25,6 +25,12 @@ const loadSample = () => (sampleLoad ??= import("./sample-data"));
 
 const POST_COLS =
   "id,niche_id,title,slug,excerpt,meta_description,author_name,author_id,author:authors(slug,name,kind,role_label,avatar_url),status,featured,word_count,published_at,created_at,updated_at,cover_url,cover_thumb_url,cover_alt,cover_credit,hero_facts,niche:niches(id,name,slug,color),post_tags(tags(id,name,slug))";
+
+// Colunas do cartão (listas/home/relacionados): sem meta, autor, hero_facts nem
+// crédito — nada disso aparece no cartão, mas tudo era serializado no HTML de
+// cada página que lista artigos. A página do artigo usa POST_COLS completa.
+const CARD_COLS =
+  "id,niche_id,title,slug,excerpt,word_count,published_at,updated_at,cover_url,cover_thumb_url,cover_alt,niche:niches(id,name,slug,color),post_tags(tags(id,name,slug))";
 
 type RawPost = Omit<Post, "tags"> & { post_tags?: { tags: Tag | null }[]; content?: string };
 declare const __PALAVRAS_EDICAO__: Record<string, number>;
@@ -62,6 +68,11 @@ function normalize(p: RawPost): Post {
         }
       : {}),
     content: p.content ?? "",
+    meta_description: p.meta_description ?? "",
+    author_name: p.author_name ?? "",
+    status: p.status ?? "published",
+    featured: p.featured ?? false,
+    created_at: p.created_at ?? p.published_at ?? "",
     tags,
   } as Post;
   // Acentuação inequívoca na leitura pública: 16 dos 44 títulos ao vivo em
@@ -95,6 +106,7 @@ function onReadError<T>(what: string, message: string, fallback: T): T {
 const NICHE_PUBLIC_COLS = "id,name,slug,description,color,sort_order,active";
 
 export async function fetchSettings(): Promise<SiteSettings> {
+  const supabase = await getSupabase();
   if (!supabase) return defaultSettings;
   const { data, error } = await supabase
     .from("site_settings")
@@ -121,6 +133,7 @@ export async function fetchSettings(): Promise<SiteSettings> {
 }
 
 export async function fetchNiches(): Promise<Niche[]> {
+  const supabase = await getSupabase();
   if (!supabase) return (await loadSample()).sampleNiches;
   const { data, error } = await supabase
     .from("niches")
@@ -139,6 +152,8 @@ interface PostFilter {
   tagSlug?: string;
   authorId?: string;
   search?: string;
+  /** Artigos específicos por slug (guia em destaque e indicações do quiz). */
+  slugs?: string[];
 }
 
 async function samplePostsFiltered(f: PostFilter, limit: number, offset: number): Promise<Post[]> {
@@ -147,6 +162,7 @@ async function samplePostsFiltered(f: PostFilter, limit: number, offset: number)
   if (f.authorId) list = list.filter((p) => p.author_id === f.authorId);
   if (f.nicheId) list = list.filter((p) => p.niche_id === f.nicheId);
   if (f.tagSlug) list = list.filter((p) => p.tags?.some((t) => t.slug === f.tagSlug));
+  if (f.slugs?.length) list = list.filter((p) => f.slugs!.includes(p.slug));
   if (f.search) list = buscar(list, f.search);
   return list.slice(offset, offset + limit);
 }
@@ -163,6 +179,7 @@ export function buscar(posts: Post[], search: string) {
 }
 
 export async function fetchPosts(f: PostFilter = {}): Promise<Post[]> {
+  const supabase = await getSupabase();
   const limit = f.limit ?? 12;
   const offset = f.offset ?? 0;
   if (!supabase) return samplePostsFiltered(f, limit, offset);
@@ -179,12 +196,13 @@ export async function fetchPosts(f: PostFilter = {}): Promise<Post[]> {
   }
   let q = supabase
     .from("posts")
-    .select(POST_COLS)
+    .select(CARD_COLS)
     .eq("status", "published")
     .order("published_at", { ascending: false })
     .order("id")
     .range(offset, offset + limit - 1);
   if (f.authorId) q = q.eq("author_id", f.authorId);
+  if (f.slugs?.length) q = q.in("slug", f.slugs);
   if (f.nicheId) q = q.eq("niche_id", f.nicheId);
   const { data, error } = await q;
   if (error) return onReadError<Post[]>("posts", error.message, []);
@@ -192,6 +210,7 @@ export async function fetchPosts(f: PostFilter = {}): Promise<Post[]> {
 }
 
 export async function fetchPost(slug: string): Promise<Post | null> {
+  const supabase = await getSupabase();
   if (!supabase) return (await loadSample()).samplePosts.find((p) => p.slug === slug) ?? null;
   const { data, error } = await supabase
     .from("posts")
@@ -219,6 +238,7 @@ export async function fetchPost(slug: string): Promise<Post | null> {
 }
 
 export async function fetchTag(slug: string): Promise<Tag | null> {
+  const supabase = await getSupabase();
   if (!supabase) {
     const { samplePosts } = await loadSample();
     for (const p of samplePosts) {
@@ -233,6 +253,7 @@ export async function fetchTag(slug: string): Promise<Tag | null> {
 }
 
 export async function fetchComments(postId: string): Promise<Comment[]> {
+  const supabase = await getSupabase();
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("comments")
@@ -250,6 +271,7 @@ export async function fetchComments(postId: string): Promise<Comment[]> {
  * Uma consulta paginada só de IDs substitui uma requisição por assunto.
  */
 export async function fetchNicheCounts(niches: { id: string }[]): Promise<Record<string, number>> {
+  const supabase = await getSupabase();
   const out: Record<string, number> = {};
   if (!supabase) {
     const { samplePosts } = await loadSample();
@@ -294,6 +316,7 @@ export interface TagCount {
  * Uma passada paginada; o resultado é cacheado por 5 minutos.
  */
 export async function fetchTagCounts(): Promise<TagCount[]> {
+  const supabase = await getSupabase();
   const acc = new Map<string, TagCount>();
   const add = (slug: string, name: string, assunto: string) => {
     const row = acc.get(slug) ?? { slug, name, total: 0, assuntos: [] };
@@ -360,6 +383,7 @@ export const postQuery = (slug: string) =>
   queryOptions({ queryKey: ["post", slug], queryFn: () => fetchPost(slug), staleTime: 5 * 60_000 });
 
 export async function fetchNicheTagStats(nicheId: string) {
+  const supabase = await getSupabase();
   if (!supabase) {
     const { samplePosts } = await loadSample();
     return topNicheTags(samplePosts.filter((post) => post.niche_id === nicheId));
@@ -410,6 +434,7 @@ export const nicheTagStatsQuery = (nicheId: string) =>
   });
 
 export async function fetchAdjacentPosts(current: NavigationKey): Promise<PostNavigation> {
+  const supabase = await getSupabase();
   if (!current.niche_id || !current.published_at) return { previous: null, next: null };
   if (!supabase) return adjacentPosts(current, (await loadSample()).samplePosts);
 
@@ -468,6 +493,7 @@ export const tagQuery = (slug: string) =>
 
 /** Total exato de artigos publicados com a tag (o contador da página não pode parar em 12). */
 export async function fetchTagTotal(slug: string): Promise<number> {
+  const supabase = await getSupabase();
   if (!supabase) {
     const { samplePosts } = await loadSample();
     return samplePosts.filter((p) => p.tags?.some((t) => t.slug === slug)).length;
@@ -507,6 +533,7 @@ export function formatDate(iso: string | null, lang = "pt-BR") {
 export const AUTHOR_PUBLIC_COLS =
   "id,slug,name,kind,role_label,bio,avatar_url,links,disclosure,active,sort_order";
 export async function fetchAuthors(): Promise<Author[]> {
+  const supabase = await getSupabase();
   if (!supabase) return [];
   const rows: Author[] = [];
   for (let offset = 0; ; offset += 500) {
@@ -523,6 +550,7 @@ export async function fetchAuthors(): Promise<Author[]> {
   }
 }
 export async function fetchAuthor(slug: string): Promise<Author | null> {
+  const supabase = await getSupabase();
   if (!supabase) return null;
   const { data, error } = await supabase
     .from("authors")

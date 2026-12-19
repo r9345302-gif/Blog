@@ -6,6 +6,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Carregamento em partes: seções abaixo da dobra só são renderizadas pelo
+ * navegador quando se aproximam da tela (content-visibility). O HTML continua
+ * completo para o Google e para leitores de tela; o que sai é o custo de
+ * layout/pintura de tudo de uma vez na abertura. O tamanho intrínseco
+ * estimado evita salto de rolagem, e "auto" faz o navegador lembrar a
+ * altura real depois da primeira passagem.
+ */
+.secao-abaixo {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+
 footer .text-primary {
   color: var(--primary-bright);
 }

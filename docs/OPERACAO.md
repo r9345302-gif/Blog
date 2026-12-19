@@ -173,6 +173,14 @@ A chave fica **no banco**, salva pelo painel — do mesmo jeito que as chaves do
 - **Velocidade da página do artigo:** o HTML pré-renderizado carrega só os candidatos de "Leia também" que o ranking usa (mesmo nicho + mesma tag + recentes), os comentários (código e consulta) só entram quando a seção se aproxima da tela, a fonte do corpo não compete com a capa no carregamento inicial e capas novas sobem em WebP. Não volte a carregar dezenas de posts no loader do artigo nem a pré-carregar a Newsreader: isso inchava a página e atrasava a primeira pintura.
 - **Excluir nicho** apaga também todos os posts dele (com comentários, avaliações e visitas). Não há como desfazer.
 
+## Performance (carregamento em partes)
+
+- A página abre pelo cabeçalho e pelo hero: só a capa acima da dobra (guia em destaque na home, capa do artigo) carrega com prioridade; as demais capas são `loading="lazy"` com tamanhos responsivos.
+- Seções abaixo da dobra da home e o rodapé usam `content-visibility: auto` (`.secao-abaixo` em `src/styles.css`): o navegador só renderiza cada parte quando ela se aproxima da tela. O HTML continua completo para o Google.
+- O cliente Supabase não entra no carregamento inicial das páginas públicas (dados já vêm pré-renderizados): ele é baixado sob demanda na primeira consulta real — navegação, busca, comentários ou envio da visita (`src/lib/supabase-lazy.ts`). Não importe `@/lib/supabase` estaticamente em código público novo.
+- Listas usam colunas leves de cartão (`CARD_COLS` em `src/lib/api.ts`), sem meta/autor/hero_facts serializados; a home carrega 30 artigos recentes + guia/indicações por slug, não 60.
+- Medido em 19/12/2026 (gzip): home HTML 34,0 → 26,1 KB e JS+CSS inicial 247 → 191 KB; artigo JS+CSS 300 → 243 KB.
+
 ## SEO técnico
 
 **Automático (o site faz sozinho):**

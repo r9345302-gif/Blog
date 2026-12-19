@@ -424,7 +424,7 @@ export function SiteFooter() {
   const linkRodape =
     "inline-flex min-h-[44px] items-center px-0.5 py-[9px] text-base font-semibold text-dark-card-ink no-underline hover:text-[#ffa26b]";
   return (
-    <footer className="mt-24 bg-dark-card text-dark-card-ink">
+    <footer className="secao-abaixo mt-24 bg-dark-card text-dark-card-ink">
       <div className="site-gutter mx-auto max-w-7xl pb-11 pt-[60px]">
         <div className="grid gap-11 md:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr]">
           <div>

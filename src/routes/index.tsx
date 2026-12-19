@@ -8,10 +8,18 @@ import {
   CartaoAssunto,
   ColunaDireto,
   FaixaSalvos,
+  GUIA_DESTAQUE_SLUG,
+  INDICACOES,
   PerguntasRapidas,
   QuizPrimeiroGuia,
   guiaDestaque,
 } from "@/components/blog/Reading";
+
+// A home mostra no máximo ~19 artigos (guia + 3 + 3 + até 12 das colunas).
+// Carregar 60 serializava ~120 KB de metadados no HTML; 30 recentes bastam,
+// e o guia/indicações do quiz vêm por slug para nunca caírem fora da lista
+// conforme o blog cresce.
+const SLUGS_FIXOS = [GUIA_DESTAQUE_SLUG, ...INDICACOES.map((i) => i.slug)];
 import type { Post } from "@/lib/types";
 import { loadSite, seoHead } from "@/lib/seo";
 
@@ -20,7 +28,8 @@ export const Route = createFileRoute("/")({
     const [site, niches] = await Promise.all([
       loadSite(queryClient),
       queryClient.ensureQueryData(nichesQuery()),
-      queryClient.ensureQueryData(postsQuery({ limit: 60 })),
+      queryClient.ensureQueryData(postsQuery({ limit: 30 })),
+      queryClient.ensureQueryData(postsQuery({ slugs: SLUGS_FIXOS, limit: SLUGS_FIXOS.length })),
     ]);
     await queryClient.ensureQueryData(nicheCountsQuery(niches));
     return { site };
@@ -70,7 +79,11 @@ export const Route = createFileRoute("/")({
 function Home() {
   const { data: niches } = useSuspenseQuery(nichesQuery());
   const { data: totais } = useSuspenseQuery(nicheCountsQuery(niches));
-  const { data: posts } = useSuspenseQuery(postsQuery({ limit: 60 }));
+  const { data: recentes } = useSuspenseQuery(postsQuery({ limit: 30 }));
+  const { data: fixos } = useSuspenseQuery(
+    postsQuery({ slugs: SLUGS_FIXOS, limit: SLUGS_FIXOS.length }),
+  );
+  const posts = [...recentes, ...fixos.filter((f) => !recentes.some((r) => r.id === f.id))];
   const grupos = gruposDeAssuntos(niches, totais);
   const totalGuias = Object.values(totais).reduce((soma, n) => soma + n, 0) || posts.length;
 
@@ -101,7 +114,10 @@ function Home() {
 
       <div className="site-gutter mx-auto max-w-7xl">
         {destaque.length > 0 && (
-          <section aria-labelledby="destaque-titulo" className="mt-[76px] max-md:mt-14">
+          <section
+            aria-labelledby="destaque-titulo"
+            className="secao-abaixo mt-[76px] max-md:mt-14"
+          >
             <SectionTitle nota="Os guias para ler primeiro">
               <span id="destaque-titulo">Em destaque</span>
             </SectionTitle>
@@ -120,13 +136,13 @@ function Home() {
         <section
           id="quiz"
           aria-label="Não sabe por onde começar?"
-          className="mt-[76px] scroll-mt-8 max-md:mt-14"
+          className="secao-abaixo mt-[76px] scroll-mt-8 max-md:mt-14"
         >
           <QuizPrimeiroGuia posts={posts} />
         </section>
 
         {ultimas.length > 0 && (
-          <section aria-labelledby="ultimas-titulo" className="mt-[76px] max-md:mt-14">
+          <section aria-labelledby="ultimas-titulo" className="secao-abaixo mt-[76px] max-md:mt-14">
             <SectionTitle
               link={
                 <Link
@@ -147,7 +163,7 @@ function Home() {
           </section>
         )}
 
-        <section aria-labelledby="direto-titulo" className="mt-[76px] max-md:mt-14">
+        <section aria-labelledby="direto-titulo" className="secao-abaixo mt-[76px] max-md:mt-14">
           <SectionTitle nota="Cada assunto no seu lugar">
             <span id="direto-titulo">Direto da Casa, da Mente e do Bolso</span>
           </SectionTitle>
@@ -165,7 +181,7 @@ function Home() {
           </div>
         </section>
 
-        <section aria-labelledby="assuntos-titulo" className="mt-[76px] max-md:mt-14">
+        <section aria-labelledby="assuntos-titulo" className="secao-abaixo mt-[76px] max-md:mt-14">
           <SectionTitle
             link={
               <Link
@@ -194,7 +210,7 @@ function Home() {
           </div>
         </section>
 
-        <section aria-labelledby="faq-titulo" className="mt-[76px] max-md:mt-14">
+        <section aria-labelledby="faq-titulo" className="secao-abaixo mt-[76px] max-md:mt-14">
           <SectionTitle nota="Antes de começar a ler">
             <span id="faq-titulo">Perguntas rápidas</span>
           </SectionTitle>

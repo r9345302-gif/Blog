@@ -45,10 +45,12 @@ export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
       params={{ slug: post.slug }}
       className="group relative block h-full min-h-[260px] overflow-hidden rounded-[18px] border border-border text-white transition hover:-translate-y-1 hover:border-primary hover:shadow-[0_18px_40px_rgba(60,35,10,0.14)]"
     >
+      {/* Sem full/prioridade: "Em destaque" fica abaixo da dobra. Antes o
+          cartão grande carregava eager com fetchPriority alto e o navegador
+          pré-carregava essa capa em vez da do guia em destaque do hero. */}
       <Cover
         post={post}
         size={large ? "lg" : "md"}
-        full={!!large}
         className="absolute inset-0"
         box={large ? "(max-width: 900px) 100vw, 760px" : "(max-width: 900px) 100vw, 480px"}
       />
