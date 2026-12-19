@@ -29,7 +29,6 @@ import { addInlineImages } from "./inline-images.ts";
 import { addStockPhotos } from "./stock-photos.ts";
 import { makePhotoChecker } from "./image-check.ts";
 import { describeCadence, evaluateCadence, startOfLocalDay } from "../src/lib/cadencia.ts";
-import { atualizarTituloInss } from "./titulo-inss.ts";
 import {
   isFlatMarkdown,
   nextRun,
@@ -366,10 +365,6 @@ async function main() {
     await beat({ last_run_at: new Date().toISOString() });
     const { data: secret } = await db.from("secret_settings").select("*").eq("id", 1).single();
     const { data: settings } = await db.from("site_settings").select("*").eq("id", 1).single();
-    // Gancho temporário (2026-12-19): título/meta do artigo de INSS casando
-    // com a consulta "pj paga inss". Manutenção idempotente, roda também
-    // fora da janela e não publica nada. Remover após confirmação ao vivo.
-    console.log(await atualizarTituloInss(db as never));
     // Cadência (2/dia, 9h e 15h no fuso do site): a trava vem ANTES de gerar
     // ou reprocessar qualquer coisa. Fora da janela, janela já usada ou teto
     // do dia atingido (publicação manual conta), a rodada só faz manutenção
