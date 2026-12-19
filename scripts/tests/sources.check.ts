@@ -298,6 +298,7 @@ test("gerador de capas: Cloudflare (grátis) quando há chave; IMAGE_PROVIDER fo
 // ---------------------------------------------------------------- ciclo completo com fonte falsa
 const SOURCE_TEXT =
   "O aparelho custa R$ 1.299 desde 2019 e traz bateria reforçada para quem viaja muito. " +
+  "Numa simulação da loja, separar 30% do valor, guardar R$ 500 por mês e esperar 6 meses aparece como caminho de compra planejada. " +
   "Mais detalhes técnicos sobre o produto analisado aqui. ".repeat(30);
 
 async function world(nicheExtra: Record<string, unknown>, gem: Record<string, string>, items = 1) {

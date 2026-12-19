@@ -36,6 +36,7 @@ import {
   type CadenceState,
 } from "../src/lib/cadencia.ts";
 import { prepararClusterDividas } from "./cluster-dividas.ts";
+import { completarFatosAntigos } from "./completar-fatos.ts";
 import {
   isFlatMarkdown,
   nextRun,
@@ -370,6 +371,7 @@ async function main() {
   let lastError = "";
   let summary = "";
   let cadenceState: CadenceState | null = null;
+  let fatosAtualizados = 0;
   try {
     await beat({ last_run_at: new Date().toISOString() });
     const { data: secret } = await db.from("secret_settings").select("*").eq("id", 1).single();
@@ -379,6 +381,14 @@ async function main() {
     // da janela, sem gerar/publicar nada. Erro aqui interrompe a rodada para
     // nenhum outro nicho furar a sequência aprovada em silêncio.
     const cluster = await prepararClusterDividas(db);
+    // Gancho temporário (2026-12-19): completar "O tema em números" dos
+    // artigos antigos com menos de 3 dados, em lotes, sem publicar nada
+    // novo. Falha aqui não pode derrubar a rodada nem a cadência.
+    try {
+      fatosAtualizados = (await completarFatosAntigos(db)).atualizados;
+    } catch (e) {
+      console.warn(`📌 FATOS: manutenção falhou nesta rodada: ${e instanceof Error ? e.message : e}`);
+    }
     // Cadência (2/dia, 9h e 15h no fuso do site): a trava vem ANTES de gerar
     // ou reprocessar qualquer coisa. Fora da janela, janela já usada ou teto
     // do dia atingido (publicação manual conta), a rodada só faz manutenção
@@ -741,7 +751,7 @@ async function main() {
     throw e;
   } finally {
     // O conteúdo público mudou desde o último pedido de recriação? (post aprovado, configuração editada, etc.)
-    let deploy = published > 0;
+    let deploy = published > 0 || fatosAtualizados > 0;
     try {
       const { data: st, error: stErr } = await db
         .from("site_state")

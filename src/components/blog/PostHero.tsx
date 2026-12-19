@@ -146,7 +146,9 @@ export function PostFacts({ facts }: { facts?: Post["hero_facts"] }) {
       <h2 className="m-0 mb-4 text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text">
         O tema em números
       </h2>
-      <dl className="m-0 grid gap-5 sm:grid-cols-3">
+      <dl
+        className={`m-0 grid gap-5 ${lista.length === 3 ? "sm:grid-cols-3" : lista.length === 2 ? "sm:grid-cols-2" : ""}`}
+      >
         {lista.map((f) => (
           <div key={`${f.value}-${f.label}`}>
             <dt className="text-[34px] font-black leading-none tracking-[-0.02em]">{f.value}</dt>

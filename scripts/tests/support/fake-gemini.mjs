@@ -117,7 +117,9 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
                 ? "heal"
                 : prompt.includes("Escreva um artigo de blog completo")
                   ? "write"
-                  : "seo";
+                  : prompt.startsWith("Extraia EXATAMENTE 3 dados")
+                    ? "facts"
+                    : "seo";
     const niche =
       (/Nicho: (.*)/.exec(prompt) || [])[1] ?? (/TÍTULO ATUAL: (.*?) ::/.exec(prompt) || [])[1];
     const b = behaviors[niche] ?? behaviors["*"] ?? "ok";
@@ -136,6 +138,21 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
       if (n % 2 === 1) return reply(503, '{"error":"The model is overloaded"}');
     }
     let obj;
+    if (step === "facts") {
+      obj = {
+        facts: [
+          { value: "30%", label: "da renda no exemplo fictício do texto" },
+          { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+          { value: "6 meses", label: "de reserva no exemplo fictício" },
+        ],
+      };
+      return reply(
+        200,
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] }, finishReason: "STOP" }],
+        }),
+      );
+    }
     const goodSlug = (st.db.posts.find((x) => x.status === "published") || {}).slug;
     if (step === "audit") {
       if (b === "auditoria429") return reply(429, '{"error":"quota"}');
@@ -173,6 +190,10 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
               ? "O preço é R$ 1.299 desde 2019."
               : "Como comparar as opções antes da compra.",
       });
+      blocks.push({
+        type: "p",
+        text: "Exemplo fictício: separar 30% da renda, guardar R$ 500 por mês e montar 6 meses de reserva, com calma e constância, revisando o plano todo mês.",
+      });
       obj = {
         used_sources: [1],
         title: `${niche} :: reescrito`,
@@ -181,6 +202,11 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
         photo_keyword: "laptop",
         cover_description: "a desk with a laptop",
         related_topics: ["tema"],
+        facts: [
+          { value: "30%", label: "da renda no exemplo fictício do texto" },
+          { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+          { value: "6 meses", label: "de reserva no exemplo fictício" },
+        ],
       };
     } else if (step === "brainstorm") {
       const base = st.db.ideas.filter((i) => i.niche_id === "n-" + niche).length;
@@ -197,7 +223,7 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
       };
     } else if (step === "write") {
       const topic = /Tópico: "(.*)"/.exec(prompt)[1];
-      const target = b === "curto" ? 900 : 1300;
+      const target = b === "curto" ? 700 : 1300;
       const blocks = [{ type: "h2", text: "Seção um" }];
       for (let i = 0; i * 100 < target; i++)
         blocks.push({ type: "p", text: "palavra ".repeat(100).trim() });
@@ -216,10 +242,19 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
             text: "Por que o salário parece sumir em menos de set십 horas?",
           };
       }
+      blocks.push({
+        type: "p",
+        text: "Exemplo fictício: separar 30% da renda, guardar R$ 500 por mês e montar 6 meses de reserva, com calma e constância, revisando o plano todo mês.",
+      });
       obj = {
         title: `${niche} :: ${topic}`.replace(/\b\d+/g, (n) => "item" + n),
         excerpt: "resumo",
         blocks,
+        facts: [
+          { value: "30%", label: "da renda no exemplo fictício do texto" },
+          { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+          { value: "6 meses", label: "de reserva no exemplo fictício" },
+        ],
       };
       if (b === "perda-inss")
         obj.excerpt = "Sem recolher, você perde a qualidade de segurado imediatamente.";

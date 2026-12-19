@@ -221,7 +221,7 @@ A estrutura padrão fica em **Configurações gerais → Estrutura padrão de to
 
 Regras que acompanham a estrutura: parágrafos de 2 a 4 frases, subtítulo a cada 200-300 palavras e números apenas quando estiverem nas fontes. A conta fecha em **6 a 8 seções `h2`** no total; o modelo antigo somava 9 e misturava títulos vagos com os novos.
 
-**Dados na head.** O robô não publica mais destaques numéricos automáticos: `hero_facts` é gravado vazio, o painel limpa destaques antigos ao salvar e a faixa de abertura usa o trio simples de leitura. Se o modelo devolver `facts`, eles são descartados e viram motivo de revisão; `normalizeFacts` permanece só como validação auxiliar nos testes. O bloco "O essencial em 30 segundos" saiu da estrutura.
+**Dados na head ("O tema em números").** Padrão do Augusto (2026-12-19): sempre 3 dados. O prompt exige exatamente 3 números literais do próprio texto (com unidade e label; ano sozinho não é dado), os destaques entram na auditoria factual (campo 5) e `completarHeroFacts` completa o que faltar extraindo do texto (modelo validado por `normalizeFacts` + extração determinística), sem inventar número. Sem 3 sustentáveis, o artigo vai para revisão em vez de publicar com 1–2. Artigos antigos com menos de 3 são completados em lotes pelo gancho temporário `scripts/completar-fatos.ts` (remover quando o log disser que não resta nenhum).
 
 **Checagens automáticas de estrutura (viram aviso no log, não bloqueiam quando a revisão está desligada):**
 - no mínimo **4 seções `h2`**, com subtítulo em forma de pergunta ou afirmação que alguém pesquisaria ("Em qual episódio…", "Quem é mais forte…"); títulos genéricos como "Introdução", "Conclusão" e "Saiba mais" são proibidos e a estrutura pede de 6 a 8;

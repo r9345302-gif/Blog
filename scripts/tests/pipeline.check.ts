@@ -445,10 +445,11 @@ test("idioma: se o modelo insistir no caractere estrangeiro, o artigo espera rev
 
 test("portão de qualidade: texto curto publica com aviso quando a revisão está desligada", async () => {
   await inWorld({ gem: { "*": "curto" } }, async ({ st, ctx }) => {
-    assert.equal((await runNiche(ctx)).status, "published");
+    const r = await runNiche(ctx);
+    assert.equal(r.status, "published", r.motivo);
     assert.equal(st.db.posts[0].status, "published");
     assert.ok(
-      st.db.pipeline_runs.some((x: any) => /avisos: texto curto/.test(x.message)),
+      st.db.pipeline_runs.some((x: any) => /texto curto \(\d+ de/.test(x.message)),
       "o aviso fica registrado",
     );
   });
@@ -602,24 +603,32 @@ test("auditoria: rejeição genérica e ano divergente continuam segurando a pub
       assert.equal(result.status, "pending", behavior);
       const post = st.db.posts[0];
       assert.equal(post.published_at, null);
-      assert.deepEqual(post.hero_facts, []);
+      assert.equal(post.hero_facts.length, 3);
       if (behavior === "ano-antigo") assert.match(post.title, /2021/);
     });
   }
 });
 
 test("autocorreção: afirmação pontual sem prova é saneada, reaudita e publica", async () => {
-  for (const behavior of ["meta-errada", "fato-falso", "perda-inss", "mei", "sem-prova", "estatistica"]) {
+  for (const behavior of ["meta-errada", "perda-inss", "mei", "sem-prova", "estatistica"]) {
     await inWorld({ gem: { "*": behavior } }, async ({ st, ctx }) => {
       const result = await runNiche(ctx);
       assert.equal(result.status, "published", behavior);
       const post = st.db.posts[0];
-      assert.deepEqual(post.hero_facts, []);
-      assert.doesNotMatch(post.content, /80\s*%|prazo é de 9 dias|DAS inteiro do MEI custa/);
+      assert.equal(post.hero_facts.length, 3, behavior);
+      assert.doesNotMatch(post.content, /80\s*%|prazo é de 9 dias|DAS inteiro do MEI custa/, behavior);
       assert.doesNotMatch(post.meta_description, /12\s*%/);
       assert.doesNotMatch(post.excerpt, /perde a qualidade de segurado imediatamente/);
     });
   }
+});
+
+test("destaque falso no bloco de números é auditado e segura a publicação", async () => {
+  await inWorld({ gem: { "*": "fato-falso" } }, async ({ st, ctx }) => {
+    const result = await runNiche(ctx);
+    assert.equal(result.status, "pending");
+    assert.equal(st.db.posts[0].hero_facts.length, 3);
+  });
 });
 
 test("auditoria tecnicamente indisponível + determinístico limpo publica com aviso e causa", async () => {
