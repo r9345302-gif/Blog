@@ -135,18 +135,18 @@ test("sucesso: Cloudflare gera, sobe pro Storage e grava crédito Ilustração: 
   const fetchImpl = async (url: any, init: any) => {
     seenUrl = String(url);
     seenBody = JSON.parse(init.body);
-    assert.equal(init.headers.Authorization, "Bearer tok-test");
+    assert.equal(init.headers.Authorization, "Bearer tok");
     return new Response(JSON.stringify({ success: true, result: { image: jpeg.toString("base64") } }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
   };
   const made = await makeCovers(baseOpts(db, {
-    env: { CLOUDFLARE_ACCOUNT_ID: "acc-test", CLOUDFLARE_API_TOKEN: "tok-test" },
+    env: { CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" },
     fetchImpl,
   }) as any);
   assert.equal(made, 1);
-  assert.ok(seenUrl.includes("/accounts/acc-test/ai/run/@cf/black-forest-labs/flux-1-schnell"));
+  assert.ok(seenUrl.includes("/accounts/acc/ai/run/@cf/black-forest-labs/flux-1-schnell"));
   assert.ok(seenBody.prompt.includes("burnt orange"));
   assert.equal(seenBody.width, undefined); // FLUX schnell não aceita width/height
   assert.ok(db.uploads.some((u) => u.startsWith("covers/reserva-de-emergencia.")));
