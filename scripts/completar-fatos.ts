@@ -55,7 +55,7 @@ export async function completarFatosAntigos(
   const semSustento: string[] = [];
   let tentativas = 0;
   for (const post of pendentes) {
-    if (atualizados >= LOTE || tentativas >= LOTE * 2) break;
+    if (atualizados >= LOTE || tentativas >= pendentes.length) break;
     tentativas++;
     const gemini = keys.get(post.niche_id) ?? qualquerChave;
     if (!gemini) {

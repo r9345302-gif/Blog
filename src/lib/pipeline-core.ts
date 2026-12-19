@@ -432,7 +432,10 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
   const limpo = content
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/[*_`#>]/g, "")
-    .replace(/^\|.*\|$/gm, " ");
+    // Tabelas guardam dados reais (faixas de custo etc.): manter o texto da
+    // linha, só tirar os separadores e a linha de traços.
+    .replace(/^\|[\s:|-]+\|$/gm, " ")
+    .replace(/\|/g, " ");
   const frases = limpo.split(/(?<=[.!?])\s+|\n+/).map((f) => f.replace(/\s+/g, " ").trim());
   const padrao = /(R\$\s?[\d.]+(?:,\d+)?|\d+(?:[.,]\d+)?\s?%|\d+\s?(?:dias|meses|anos|semanas|horas)\b)/g;
   const candidatos: { value: string; label: string; peso: number }[] = [];
