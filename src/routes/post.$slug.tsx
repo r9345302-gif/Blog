@@ -140,7 +140,6 @@ export const Route = createFileRoute("/post/$slug")({
       meta: [
         ...seo.meta,
         { name: "author", content: d.author },
-        { property: "og:type", content: "article" },
         { property: "article:published_time", content: d.published ?? "" },
         ...(updated && d.modified
           ? [{ property: "article:modified_time", content: d.modified }]

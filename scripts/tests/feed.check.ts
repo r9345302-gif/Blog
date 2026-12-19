@@ -29,7 +29,7 @@ test("RSS: só publicado, do mais novo para o mais antigo, com link, guid e pubD
   assert.ok(xml.includes("<language>pt-BR</language>"));
   assert.ok(xml.includes("<lastBuildDate>Tue, 08 Dec 2026 10:00:00 GMT</lastBuildDate>"));
   assert.ok(xml.indexOf("Artigo novo") < xml.indexOf("Artigo antigo"), "mais novo primeiro");
-  assert.ok(xml.includes("<guid isPermaLink=\"true\">https://exemplo.com/Blog/post/novo</guid>"));
+  assert.ok(xml.includes("<guid isPermaLink=\"true\">https://exemplo.com/Blog/post/novo/</guid>"));
   assert.ok(xml.includes("<pubDate>Wed, 04 Mar 2026 12:00:00 GMT</pubDate>"));
   assert.equal((xml.match(/<item>/g) ?? []).length, 2);
 });
@@ -48,8 +48,8 @@ test("feeds: no máximo 50 itens, do mais recente para trás", () => {
   }));
   const xml = rssXml(site, muitos);
   assert.equal((xml.match(/<item>/g) ?? []).length, 50);
-  assert.ok(xml.includes("/post/p59<"), "o mais novo (p59) está no feed");
-  assert.ok(!xml.includes("/post/p9</link>"), "o mais antigo ficou de fora");
+  assert.ok(xml.includes("/post/p59/<"), "o mais novo (p59) está no feed");
+  assert.ok(!xml.includes("/post/p9/</link>"), "o mais antigo ficou de fora");
 });
 
 test("feeds vazios continuam XML válido (sem itens)", () => {
@@ -68,7 +68,7 @@ test("Atom: id, self, updated e summary por artigo; updated é o mais recente", 
   assert.ok(xml.includes("<id>https://exemplo.com/Blog/</id>"));
   assert.ok(xml.includes("<updated>2026-03-05T12:00:00.000Z</updated>"), "usa updated_at do artigo mais novo");
   assert.ok(xml.includes("<summary>Resumo novo</summary>"));
-  assert.ok(xml.includes("<id>https://exemplo.com/Blog/post/novo</id>"));
+  assert.ok(xml.includes("<id>https://exemplo.com/Blog/post/novo/</id>"));
   assert.equal((xml.match(/<entry>/g) ?? []).length, 2);
 });
 

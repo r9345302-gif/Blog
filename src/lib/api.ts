@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 import { edicao, nomeTema, normalizarBusca, temasDaEdicao } from "./edicao";
 import { ASSUNTOS } from "@/data/assuntos";
 import { corrigirLinksInternos } from "./internal-links";
+import { corrigirAcentos, corrigirAcentosConteudo } from "./seo-rules";
 import { withBase } from "./utils";
 import { defaultSettings } from "./sample-defaults";
 import type { Author, Comment, Niche, Post, SiteSettings, Tag } from "./types";
@@ -42,7 +43,7 @@ function normalize(p: RawPost): Post {
     const t = original.find((t) => t.slug === slug);
     return { slug, id: t?.id ?? slug, name: nomeTema(slug, t?.name ?? slug.replaceAll("-", " ")) };
   });
-  return {
+  const base = {
     ...rest,
     ...(edit
       ? {
@@ -63,6 +64,19 @@ function normalize(p: RawPost): Post {
     content: p.content ?? "",
     tags,
   } as Post;
+  // Acentuação inequívoca na leitura pública: 16 dos 44 títulos ao vivo em
+  // 19/12/2026 estavam sem acento ("oscilacao", "divida", "emergencia") e é
+  // esse título que o Google mostra. Corrige a exibição (título, resumo,
+  // meta, alt e âncoras do corpo) sem reescrever o banco; o robô já grava
+  // corrigido nos artigos novos.
+  return {
+    ...base,
+    title: corrigirAcentos(base.title ?? ""),
+    excerpt: corrigirAcentos(base.excerpt ?? ""),
+    meta_description: corrigirAcentos(base.meta_description ?? ""),
+    cover_alt: corrigirAcentos(base.cover_alt ?? ""),
+    content: corrigirAcentosConteudo(base.content ?? ""),
+  };
 }
 
 /**

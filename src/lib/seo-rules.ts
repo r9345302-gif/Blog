@@ -76,3 +76,170 @@ export function latestByNiche(
   }
   return out;
 }
+
+/**
+ * Acentuação determinística de palavras inequívocas. O robô corrige o que sabe
+ * com certeza antes do SEO; o que continua duvidoso vira aviso, não trava a fila.
+ * "aluguel" não entra: já está correto sem acento.
+ */
+const ACENTOS_INEQUIVOCOS: Record<string, string> = {
+  aliquota: "alíquota",
+  analise: "análise",
+  aposentadoria: "aposentadoria",
+  assistencia: "assistência",
+  automatica: "automática",
+  automatico: "automático",
+  automacao: "automação",
+  basico: "básico",
+  beneficio: "benefício",
+  beneficios: "benefícios",
+  calculo: "cálculo",
+  cartao: "cartão",
+  consequencia: "consequência",
+  consciencia: "consciência",
+  contribuicao: "contribuição",
+  credito: "crédito",
+  declaracao: "declaração",
+  dividas: "dívidas",
+  educacao: "educação",
+  emergencia: "emergência",
+  existencia: "existência",
+  experiencia: "experiência",
+  familia: "família",
+  familias: "famílias",
+  financas: "finanças",
+  frequencia: "frequência",
+  historia: "história",
+  independencia: "independência",
+  inicio: "início",
+  instituicao: "instituição",
+  isencao: "isenção",
+  legislacao: "legislação",
+  liquidez: "liquidez",
+  logica: "lógica",
+  memoria: "memória",
+  mudanca: "mudança",
+  negociacao: "negociação",
+  negocio: "negócio",
+  numero: "número",
+  operacao: "operação",
+  orcamento: "orçamento",
+  organizacao: "organização",
+  paciencia: "paciência",
+  pratico: "prático",
+  pratica: "prática",
+  preferencia: "preferência",
+  previdencia: "previdência",
+  previdenciaria: "previdenciária",
+  previdenciario: "previdenciário",
+  "pro-labore": "pró-labore",
+  proporcao: "proporção",
+  protecao: "proteção",
+  proximo: "próximo",
+  publico: "público",
+  referencia: "referência",
+  relacao: "relação",
+  renegociacao: "renegociação",
+  residencia: "residência",
+  salario: "salário",
+  salarios: "salários",
+  saude: "saúde",
+  sequencia: "sequência",
+  servico: "serviço",
+  simulacao: "simulação",
+  situacao: "situação",
+  transacao: "transação",
+  tributacao: "tributação",
+  ultimo: "último",
+  unico: "único",
+  urgencia: "urgência",
+  variavel: "variável",
+  automaticas: "automáticas",
+  automaticos: "automáticos",
+  cartoes: "cartões",
+  cerebro: "cérebro",
+  dificil: "difícil",
+  divida: "dívida",
+  facil: "fácil",
+  imovel: "imóvel",
+  imoveis: "imóveis",
+  instavel: "instável",
+  irmao: "irmão",
+  irmaos: "irmãos",
+  mae: "mãe",
+  maes: "mães",
+  mao: "mão",
+  maos: "mãos",
+  mes: "mês",
+  minima: "mínima",
+  minimas: "mínimas",
+  minimo: "mínimo",
+  minimos: "mínimos",
+  nao: "não",
+  nivel: "nível",
+  possivel: "possível",
+  responsavel: "responsável",
+  saudavel: "saudável",
+  tambem: "também",
+  util: "útil",
+  voce: "você",
+  voces: "vocês",
+};
+
+/**
+ * Terminações que em português sempre levam acento: -ção/-ções (oscilação,
+ * ação, proteção), -são/-sões (decisão, pensão), -ência(s) (emergência,
+ * agência) e -ância(s) (importância, distância). Sem isso, cada palavra nova
+ * do modelo precisava entrar no dicionário uma a uma — foi assim que
+ * "oscilacao" foi ao ar no título de 18/12/2026.
+ */
+const TERMINACOES_ACENTUADAS: [RegExp, string][] = [
+  [/coes$/, "ções"],
+  [/cao$/, "ção"],
+  [/soes$/, "sões"],
+  [/sao$/, "são"],
+  [/encias$/, "ências"],
+  [/encia$/, "ência"],
+  [/ancias$/, "âncias"],
+  [/ancia$/, "ância"],
+];
+
+function corrigirPalavra(palavra: string): string {
+  const minuscula = palavra.toLowerCase();
+  let corrigida = ACENTOS_INEQUIVOCOS[minuscula];
+  if (!corrigida && /^[a-z]+$/.test(minuscula)) {
+    for (const [padrao, fim] of TERMINACOES_ACENTUADAS) {
+      const casamento = minuscula.match(padrao);
+      if (casamento && minuscula.length > casamento[0].length) {
+        corrigida = minuscula.replace(padrao, fim);
+        break;
+      }
+    }
+  }
+  if (!corrigida || corrigida === minuscula) return palavra;
+  if (palavra === palavra.toUpperCase()) return corrigida.toUpperCase();
+  if (palavra[0] === palavra[0]?.toUpperCase())
+    return corrigida[0]!.toUpperCase() + corrigida.slice(1);
+  return corrigida;
+}
+
+export function corrigirAcentos(texto: string): string {
+  return String(texto ?? "").replace(
+    /[A-Za-zÀ-ÖØ-öø-ÿ]+(?:-[A-Za-zÀ-ÖØ-öø-ÿ]+)*/g,
+    corrigirPalavra,
+  );
+}
+
+/**
+ * Mesma correção no corpo do artigo (título, meta e âncoras internas saíam
+ * sem acento: "plano de acao", "reserva de emergencia"), sem tocar em URL de
+ * link/imagem, endereço solto nem código — acentuar um slug quebraria o link.
+ */
+export function corrigirAcentosConteudo(markdown: string): string {
+  const protegido =
+    /(```[\s\S]*?```|`[^`\n]+`|\]\([^)]*\)|https?:\/\/\S+|<[^>\n]+>)/g;
+  return String(markdown ?? "")
+    .split(protegido)
+    .map((parte, i) => (i % 2 === 1 ? parte : corrigirAcentos(parte)))
+    .join("");
+}

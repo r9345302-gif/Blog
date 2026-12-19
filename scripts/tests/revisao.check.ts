@@ -9,6 +9,7 @@ import { test } from "node:test";
 import {
   auditarFatosDetalhado,
   corrigirAcentos,
+  corrigirAcentosConteudo,
   pesquisarFontes,
   sanearConteudo,
   sanearPendente,
@@ -150,6 +151,35 @@ test("acento inequívoco é corrigido; aluguel não é mexido", () => {
   );
   assert.equal(corrigirAcentos("Aluguel sem fiador"), "Aluguel sem fiador");
   assert.equal(corrigirAcentos("DIVIDAS"), "DÍVIDAS");
+});
+
+test("terminações -ção/-são/-ência/-ância e palavras do título de 18/12 são corrigidas", () => {
+  assert.equal(
+    corrigirAcentos(
+      "Como organizar as contas com oscilacao de energia: divida, emergencia, acao, decisao e importancia",
+    ),
+    "Como organizar as contas com oscilação de energia: dívida, emergência, ação, decisão e importância",
+  );
+  assert.equal(
+    corrigirAcentos("Negociar beneficios se a resposta for nao: sistemas automaticos e cerebro"),
+    "Negociar benefícios se a resposta for não: sistemas automáticos e cérebro",
+  );
+  assert.equal(corrigirAcentos("Oscilacao e Protecao"), "Oscilação e Proteção");
+  // Sem radical antes da terminação, não inventa acento.
+  assert.equal(corrigirAcentos("sao"), "sao");
+});
+
+test("correção no corpo não toca em URL, slug nem código", () => {
+  const md =
+    "Veja [plano de acao](/post/vergonha-do-nome-negativado-plano-de-acao/) e " +
+    "[reserva de emergencia](/post/guardar-cem-reais-reserva-de-emergencia/). " +
+    "Fonte: https://exemplo.com/oscilacao `codigo sem acento: acao`";
+  assert.equal(
+    corrigirAcentosConteudo(md),
+    "Veja [plano de ação](/post/vergonha-do-nome-negativado-plano-de-acao/) e " +
+      "[reserva de emergência](/post/guardar-cem-reais-reserva-de-emergencia/). " +
+      "Fonte: https://exemplo.com/oscilacao `codigo sem acento: acao`",
+  );
 });
 
 const auditorMock = (responder: (unidades: { id: number; texto: string }[], chamada: number) => unknown) => {

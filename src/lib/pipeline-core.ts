@@ -1,7 +1,13 @@
 /**
  * AI blog pipeline shared by the admin panel (browser) and the GitHub Actions robot (Node).
- * Must stay import-free so `node --experimental-strip-types` can run it directly.
+ * Roda direto no Node com `node --experimental-strip-types`; o único import é
+ * `./seo-rules.ts` (também import-free), onde vive a correção de acentos
+ * compartilhada com a leitura pública — importar este arquivo inteiro no
+ * navegador arrastava os prompts do robô para o bundle de todo visitante.
  */
+import { corrigirAcentos, corrigirAcentosConteudo } from "./seo-rules.ts";
+
+export { corrigirAcentos, corrigirAcentosConteudo };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DB = any;
@@ -782,9 +788,10 @@ async function fixInternalLinks(c: Ctx, md: string): Promise<{ text: string; rem
   const text = md.replace(
     /\[([^\]]+)\]\(\/(post|nicho)\/([^)\s#?]+)([^)]*)\)/g,
     (full: string, label: string, type: string, slug: string, suffix: string) => {
-      if (type === "nicho" && niches.has(norm(slug))) return full;
-      if (ok.has(norm(slug)))
-        return type === "post" ? full : `[${label}](/post/${norm(slug)}/${suffix})`;
+      const fim = suffix.startsWith("/") ? suffix : `/${suffix}`;
+      if (type === "nicho" && niches.has(norm(slug)))
+        return `[${label}](/nicho/${norm(slug)}${fim})`;
+      if (ok.has(norm(slug))) return `[${label}](/post/${norm(slug)}${fim})`;
       removed++;
       return label;
     },
@@ -825,100 +832,12 @@ const LANGUAGE_RULES = `Idioma — regra dura, sem exceção:
 - NUNCA troque letra por número ou símbolo parecido ("s3te", "s3t3", "set3", "troc4r"): escreva a palavra por extenso, com letras.
 - Nomes próprios estrangeiros e termos consagrados mantêm a grafia original latina (ex.: "Sharingan", "Rasengan").`;
 
-/**
- * Acentuação determinística de palavras inequívocas. O robô corrige o que sabe
- * com certeza antes do SEO; o que continua duvidoso vira aviso, não trava a fila.
- * "aluguel" não entra: já está correto sem acento.
- */
-const ACENTOS_INEQUIVOCOS: Record<string, string> = {
-  aliquota: "alíquota",
-  analise: "análise",
-  aposentadoria: "aposentadoria",
-  assistencia: "assistência",
-  automatica: "automática",
-  automatico: "automático",
-  automacao: "automação",
-  basico: "básico",
-  beneficio: "benefício",
-  beneficios: "benefícios",
-  calculo: "cálculo",
-  cartao: "cartão",
-  consequencia: "consequência",
-  consciencia: "consciência",
-  contribuicao: "contribuição",
-  credito: "crédito",
-  declaracao: "declaração",
-  dividas: "dívidas",
-  educacao: "educação",
-  emergencia: "emergência",
-  existencia: "existência",
-  experiencia: "experiência",
-  familia: "família",
-  familias: "famílias",
-  financas: "finanças",
-  frequencia: "frequência",
-  historia: "história",
-  independencia: "independência",
-  inicio: "início",
-  instituicao: "instituição",
-  isencao: "isenção",
-  legislacao: "legislação",
-  liquidez: "liquidez",
-  logica: "lógica",
-  memoria: "memória",
-  mudanca: "mudança",
-  negociacao: "negociação",
-  negocio: "negócio",
-  numero: "número",
-  operacao: "operação",
-  orcamento: "orçamento",
-  organizacao: "organização",
-  paciencia: "paciência",
-  pratico: "prático",
-  pratica: "prática",
-  preferencia: "preferência",
-  previdencia: "previdência",
-  "pro-labore": "pró-labore",
-  proporcao: "proporção",
-  protecao: "proteção",
-  proximo: "próximo",
-  publico: "público",
-  referencia: "referência",
-  relacao: "relação",
-  renegociacao: "renegociação",
-  residencia: "residência",
-  salario: "salário",
-  salarios: "salários",
-  saude: "saúde",
-  sequencia: "sequência",
-  servico: "serviço",
-  simulacao: "simulação",
-  situacao: "situação",
-  transacao: "transação",
-  tributacao: "tributação",
-  ultimo: "último",
-  unico: "único",
-  urgencia: "urgência",
-  variavel: "variável",
-};
-
-export function corrigirAcentos(texto: string): string {
-  return String(texto ?? "").replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:-[A-Za-zÀ-ÖØ-öø-ÿ]+)*/g, (palavra) => {
-    const corrigida = ACENTOS_INEQUIVOCOS[palavra.toLowerCase()];
-    if (!corrigida) return palavra;
-    if (palavra === palavra.toUpperCase()) return corrigida.toUpperCase();
-    if (palavra[0] === palavra[0]?.toUpperCase())
-      return corrigida[0]!.toUpperCase() + corrigida.slice(1);
-    return corrigida;
-  });
-}
-
 export function avisosDeTitulo(title: string): string[] {
   const avisos: string[] = [];
   const semAcento = [
     ...new Set(
       (title.toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g) ?? []).filter(
-        (w) => ACENTOS_INEQUIVOCOS[w],
+        (w) => corrigirAcentos(w) !== w,
       ),
     ),
   ];
@@ -2084,13 +2003,13 @@ Regras:
 - Use de 4 a 7 seções h2. Cada subtítulo deve parecer uma pergunta ou afirmação específica que alguém pesquisaria (ex.: "Em qual episódio...", "Quem é mais forte...", "Vale a pena assistir..."). Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
 - Inclua pelo menos uma lista E uma tabela. Quando comparar 3 ou mais personagens, jutsus, arcos ou obras, use uma tabela (bloco com "type": "table" e "rows"; a primeira linha é o cabeçalho).
 - Inclua de 3 a 5 links internos distribuídos ao longo do texto (não só no fim), no formato [texto](/post/slug), usando SOMENTE os artigos da lista abaixo; a âncora deve descrever o destino, nunca "clique aqui".
-- No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}).
+- No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}/).
 - "excerpt": 1 a 2 frases instigantes (até 200 caracteres).
 - "photo_keyword": 1 a 3 palavras em INGLÊS para buscar a foto de capa que combine com o tema, SEM texto, letras, placas, cartazes, calendários, documentos legíveis, telas com texto ou moeda estrangeira; prefira ambientes, objetos e pessoas sem palavras.
 ${instrucoesFontes(pesquisa)}
 
 Artigos existentes (para links internos):
-${recent.map((r) => `- ${r.title} → /post/${r.slug}`).join("\n") || "(nenhum)"}`;
+${recent.map((r) => `- ${r.title} → /post/${r.slug}/`).join("\n") || "(nenhum)"}`;
   const draftSchema = {
     type: "object",
     properties: {
@@ -2349,10 +2268,7 @@ async function finishPost(c: Ctx, draft: Draft, extra: PostExtra) {
   const year = new Date().getFullYear();
   // Acento inequívoco é corrigido ANTES do SEO (título e subtítulos).
   const draftTitle = corrigirAcentos(draft.title);
-  const draftContent = draft.content
-    .split("\n")
-    .map((linha) => (/^#{2,3}\s/.test(linha) ? corrigirAcentos(linha) : linha))
-    .join("\n");
+  const draftContent = corrigirAcentosConteudo(draft.content);
   // Step 5 — SEO (só os metadados; o texto não é reescrito)
   const seoPrompt = `Você é especialista em SEO para blogs (${c.settings.language}, região ${c.settings.region}).
 Crie os metadados do artigo abaixo, SEM reescrever o texto:
@@ -2383,7 +2299,8 @@ ${draftContent.slice(0, 3500)}`;
     required: ["title", "meta_description", "slug", "tags"],
   });
   const { text: linked, removed } = await fixInternalLinks(c, draftContent);
-  let content = linked;
+  // Âncoras geradas a partir do slug ("plano de acao") também ganham acento.
+  let content = corrigirAcentosConteudo(linked);
   if (c.niche.sensitive) {
     const disclaimer = c.settings.sensitive_disclaimer?.trim() || DEFAULT_SENSITIVE_DISCLAIMER;
     if (!content.includes(disclaimer))
@@ -2609,9 +2526,9 @@ export async function reprocessarPendente(
 ): Promise<{ id: string; slug: string; status: string; motivo: string }> {
   const camposIniciais: CamposPendente = {
     title: corrigirAcentos(post.title ?? ""),
-    excerpt: post.excerpt ?? "",
-    meta_description: post.meta_description ?? "",
-    content: post.content ?? "",
+    excerpt: corrigirAcentos(post.excerpt ?? ""),
+    meta_description: corrigirAcentos(post.meta_description ?? ""),
+    content: corrigirAcentosConteudo(post.content ?? ""),
     hero_facts: post.hero_facts,
   };
   const problemasExtra: ProblemaAuditoria[] = [];
@@ -2917,11 +2834,11 @@ Diretrizes estritas:
 11. Use de 6 a 8 seções h2 no total (a estrutura acima já soma as fixas). Cada subtítulo deve parecer uma pergunta ou afirmação específica que alguém pesquisaria (ex.: "Em qual episódio...", "Quem é mais forte...", "Vale a pena assistir..."). Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
 12. Inclua pelo menos uma lista OU uma tabela. Quando comparar 3 ou mais personagens, jutsus, arcos ou obras, use uma tabela.
 13. Inclua de 3 a 5 links internos distribuídos ao longo do texto (não só no fim), no formato [texto](/post/slug), usando SOMENTE os artigos listados abaixo; a âncora descreve o destino, nunca "clique aqui". Nunca invente slug.
-14. No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}).${feedback}
+14. No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}/).${feedback}
 ${instrucoesFontes(pesquisa)}
 
 Artigos já publicados neste blog (para os links internos):
-${existing.map((r) => `- ${r.title} → /post/${r.slug}`).join("\n") || "(nenhum ainda)"}
+${existing.map((r) => `- ${r.title} → /post/${r.slug}/`).join("\n") || "(nenhum ainda)"}
 
 ${items
   .map(

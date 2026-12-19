@@ -385,7 +385,7 @@ test("links internos: o inventado é removido (fica só o texto) e o válido con
       !primeiro.content.includes("/post/nao-existe") &&
         !segundo.content.includes("/post/nao-existe"),
     );
-    assert.ok(segundo.content.includes(`](/post/${primeiro.slug})`));
+    assert.ok(segundo.content.includes(`](/post/${primeiro.slug}/)`), "link válido sai com barra final canônica");
     assert.ok(segundo.content.includes("veja ruim e "), "o texto do link inventado ficou");
   });
 });

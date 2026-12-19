@@ -52,7 +52,7 @@ function newestFirst(posts: FeedPost[]): FeedPost[] {
     .slice(0, LIMIT);
 }
 
-const postUrl = (base: string, slug: string) => `${base}/post/${slug}`;
+const postUrl = (base: string, slug: string) => `${base}/post/${slug}/`;
 
 function channelDescription(site: FeedSite): string {
   return (site.about || site.tagline || "").replace(/\s+/g, " ").trim();

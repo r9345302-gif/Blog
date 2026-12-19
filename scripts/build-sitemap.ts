@@ -5,7 +5,7 @@
  */
 import { writeFileSync, mkdirSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isThinTag, latestByNiche } from "../src/lib/seo-rules.ts";
+import { corrigirAcentos, isThinTag, latestByNiche } from "../src/lib/seo-rules.ts";
 import { edicao, temasDaEdicao } from "../src/lib/edicao.ts";
 import { atomXml, rssXml } from "../src/lib/feed.ts";
 import { activeAuthorSlugs } from "./author-pages.ts";
@@ -111,6 +111,7 @@ const urls = [
   { loc: "/assuntos", pri: "0.6" },
   { loc: "/comecar", pri: "0.7" },
   { loc: "/sobre", pri: "0.3" },
+  { loc: "/privacidade", pri: "0.3" },
   // Assunto sem nenhum artigo publicado fica fora: a página existe, mas é noindex até estrear.
   ...niches
     .filter((n) => posts.some((p) => p.niche_id === n.id))
@@ -141,8 +142,8 @@ if (base) {
   };
   const feedPosts = posts.map((p) => ({
     slug: p.slug,
-    title: p.title,
-    excerpt: p.excerpt,
+    title: corrigirAcentos(p.title),
+    excerpt: corrigirAcentos(p.excerpt),
     published_at: p.published_at,
     updated_at: p.updated_at,
   }));

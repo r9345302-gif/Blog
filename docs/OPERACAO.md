@@ -312,3 +312,23 @@ site. Como segunda proteção, o prerender do build estático ignora com aviso
 no log rota `/post/<slug>` ou `/nicho/<slug>` que não exista no banco, em
 vez de derrubar a publicação inteira por um link velho; página conhecida
 que falhar continua derrubando o build.
+
+## URL canônica e acentuação (Search Console, 19/12/2026)
+
+A URL pública de artigo e assunto termina em barra (`/post/<slug>/`): é a
+forma do canonical, do sitemap, dos feeds (link e guid), dos links do
+roteador e — desde 19/12/2026 — também dos links internos do corpo do
+artigo, corrigidos na leitura e na geração. Antes, link de conteúdo sem
+barra fazia o Google registrar a mesma página dos dois jeitos e dividir as
+impressões (artigo da contraproposta: 9 sem barra + 5 com barra, posição
+~6,5, zero clique em 29 impressões no período — amostra de site novo, não
+queda). Não gere link interno sem barra final.
+
+Título, resumo, meta descrição, alt da capa e âncoras internas passam pela
+correção determinística de acentos inequívocos (`corrigirAcentos` /
+`corrigirAcentosConteudo` em `src/lib/pipeline-core.ts`, aplicada na geração
+e na leitura pública em `src/lib/api.ts`), incluindo as terminações
+-ção/-são/-ência/-ância. Foi ela que faltou para "oscilacao" ir ao ar no
+título de 18/12/2026; em 19/12, 16 dos 44 títulos publicados estavam sem
+acento. A correção é só de exibição para os artigos antigos — o banco não é
+reescrito — e nunca toca em URL/slug nem código.

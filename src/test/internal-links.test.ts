@@ -15,15 +15,17 @@ describe("corrigirLinksInternos", () => {
     );
   });
 
-  it("assunto de verdade em /nicho/ e artigo comum em /post/ passam intactos", () => {
+  it("assunto de verdade e artigo comum só ganham a barra final canônica", () => {
     const md =
-      "[todos os artigos](/nicho/financas-para-neurodivergentes) e [guia](/post/primeiro-salario-como-organizar/)";
-    expect(corrigirLinksInternos(md, nichos)).toBe(md);
+      "[todos os artigos](/nicho/financas-para-neurodivergentes) e [guia](/post/primeiro-salario-como-organizar)";
+    expect(corrigirLinksInternos(md, nichos)).toBe(
+      "[todos os artigos](/nicho/financas-para-neurodivergentes/) e [guia](/post/primeiro-salario-como-organizar/)",
+    );
   });
 
   it("assunto embaixo de /post/ vira /nicho/, preservando âncora", () => {
     expect(corrigirLinksInternos("[dívidas](/post/sair-das-dividas#trilha)", nichos)).toBe(
-      "[dívidas](/nicho/sair-das-dividas#trilha)",
+      "[dívidas](/nicho/sair-das-dividas/#trilha)",
     );
   });
 
