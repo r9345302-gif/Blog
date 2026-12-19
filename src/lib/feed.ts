@@ -52,7 +52,12 @@ function newestFirst(posts: FeedPost[]): FeedPost[] {
     .slice(0, LIMIT);
 }
 
-const postUrl = (base: string, slug: string) => `${base}/post/${slug}/`;
+/** Base sem barra final, mesmo se a configuração vier com uma (ou várias). */
+const siteBase = (base: string) => String(base ?? "").replace(/\/+$/, "");
+
+/** URL canônica do artigo: exatamente uma barra final, nunca duas. */
+const postUrl = (base: string, slug: string) =>
+  `${siteBase(base)}/post/${String(slug ?? "").replace(/^\/+|\/+$/g, "")}/`;
 
 function channelDescription(site: FeedSite): string {
   return (site.about || site.tagline || "").replace(/\s+/g, " ").trim();
@@ -69,7 +74,7 @@ export function rssXml(site: FeedSite, posts: FeedPost[], now = new Date()): str
       return [
         "    <item>",
         `      <title>${escapeXml(p.title)}</title>`,
-        `      <link>${escapeXml(url)}/</link>`,
+        `      <link>${escapeXml(url)}</link>`,
         `      <guid isPermaLink="true">${escapeXml(url)}</guid>`,
         data ? `      <pubDate>${data.toUTCString()}</pubDate>` : "",
         p.excerpt ? `      <description>${escapeXml(p.excerpt)}</description>` : "",
@@ -85,11 +90,11 @@ export function rssXml(site: FeedSite, posts: FeedPost[], now = new Date()): str
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
     "  <channel>",
     `    <title>${escapeXml(site.name)}</title>`,
-    `    <link>${escapeXml(site.base)}/</link>`,
+    `    <link>${escapeXml(siteBase(site.base))}/</link>`,
     `    <description>${escapeXml(desc)}</description>`,
     site.lang ? `    <language>${escapeXml(site.lang)}</language>` : "",
     `    <lastBuildDate>${now.toUTCString()}</lastBuildDate>`,
-    `    <atom:link href="${escapeXml(site.base)}/feed.xml" rel="self" type="application/rss+xml" />`,
+    `    <atom:link href="${escapeXml(siteBase(site.base))}/feed.xml" rel="self" type="application/rss+xml" />`,
     itens,
     "  </channel>",
     "</rss>",
@@ -112,7 +117,7 @@ export function atomXml(site: FeedSite, posts: FeedPost[], now = new Date()): st
       return [
         "  <entry>",
         `    <title>${escapeXml(p.title)}</title>`,
-        `    <link href="${escapeXml(url)}/" />`,
+        `    <link href="${escapeXml(url)}" />`,
         `    <id>${escapeXml(url)}</id>`,
         `    <updated>${data.toISOString()}</updated>`,
         p.excerpt ? `    <summary>${escapeXml(p.excerpt)}</summary>` : "",
@@ -128,9 +133,9 @@ export function atomXml(site: FeedSite, posts: FeedPost[], now = new Date()): st
     `<feed xmlns="http://www.w3.org/2005/Atom"${site.lang ? ` xml:lang="${escapeXml(site.lang)}"` : ""}>`,
     `  <title>${escapeXml(site.name)}</title>`,
     desc ? `  <subtitle>${escapeXml(desc)}</subtitle>` : "",
-    `  <link href="${escapeXml(site.base)}/" />`,
-    `  <link rel="self" href="${escapeXml(site.base)}/atom.xml" />`,
-    `  <id>${escapeXml(site.base)}/</id>`,
+    `  <link href="${escapeXml(siteBase(site.base))}/" />`,
+    `  <link rel="self" href="${escapeXml(siteBase(site.base))}/atom.xml" />`,
+    `  <id>${escapeXml(siteBase(site.base))}/</id>`,
     `  <updated>${atualizado.toISOString()}</updated>`,
     entries,
     "</feed>",

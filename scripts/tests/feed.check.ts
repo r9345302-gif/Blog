@@ -72,6 +72,26 @@ test("Atom: id, self, updated e summary por artigo; updated é o mais recente", 
   assert.equal((xml.match(/<entry>/g) ?? []).length, 2);
 });
 
+test("feeds: link, guid e id com exatamente uma barra final, sem barra dupla", () => {
+  // Regressão do deploy de 19/12/2026: postUrl ganhou a barra canônica e o
+  // <link>/href acrescentava outra, gerando .../post/<slug>// nos dois feeds.
+  const comBarras = { ...site, base: "https://exemplo.com/Blog///" };
+  const post = [{ slug: "/novo/", title: "Artigo novo", published_at: "2026-03-04T12:00:00Z" }];
+  const rss = rssXml(comBarras, post);
+  const atom = atomXml(comBarras, post);
+  for (const xml of [rss, atom]) {
+    assert.ok(
+      !xml.replaceAll("https://", "").replaceAll("http://", "").includes("//"),
+      "nenhuma barra dupla fora do esquema",
+    );
+    assert.ok(!xml.includes("/post/novo//"), "slug sem barra dupla");
+  }
+  assert.ok(rss.includes("<link>https://exemplo.com/Blog/post/novo/</link>"));
+  assert.ok(rss.includes('<guid isPermaLink="true">https://exemplo.com/Blog/post/novo/</guid>'));
+  assert.ok(atom.includes('<link href="https://exemplo.com/Blog/post/novo/" />'));
+  assert.ok(atom.includes("<id>https://exemplo.com/Blog/post/novo/</id>"));
+});
+
 test("data inválida não aparece como Invalid Date", () => {
   const xml = rssXml(site, [{ slug: "x", title: "X", published_at: "ontem" }]);
   assert.ok(!xml.includes("Invalid Date"));
