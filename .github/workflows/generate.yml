@@ -2,8 +2,11 @@ name: Robô de posts (IA)
 
 on:
   schedule:
-    # De 5 em 5 minutos, fora do minuto :00 (o GitHub atrasa mais nos horários cheios e pode pular
-    # horários quando está sobrecarregado). O passo "Continuar a fila" cobre os pulos.
+    # Bootstrap/reserva apenas: o schedule do GitHub é "melhor esforço" e descarta a maioria
+    # dos horários (visto em 18-19/12/2026: ~5-8 entregues/dia de ~288). Quem mantém o robô
+    # acordando nas janelas é o heartbeat no fim deste arquivo: cada rodada dorme o tempo
+    # calculado e despacha a próxima. Se a corrente morrer, a próxima rodada agendada que
+    # o GitHub entregar recomeça a corrente.
     - cron: "2-59/5 * * * *"
   workflow_dispatch:
     inputs:
@@ -24,40 +27,30 @@ concurrency:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 25 # trabalho (até ~14 min) + sono do heartbeat (até 10 min) + margem
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # Instala só o que o robô precisa (scripts/package.json). O package.json da raiz é do site
-      # e o npm falha nele (erro "edgesOut"), por isso não é usado aqui.
       - name: Instalar dependências do robô
         working-directory: scripts
         run: npm install --no-audit --no-fund --ignore-scripts
       - id: run
         run: node --experimental-strip-types scripts/generate.ts
         env:
-          # Usa o secret SUPABASE_URL se existir; senão, a variável VITE_SUPABASE_URL (mesma URL, pública).
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          # A chave do Gemini é por nicho (Admin → Nichos → Inteligência artificial), não vem daqui.
           MAX_POSTS_PER_RUN: "2"
-          # Teto de artigos publicados em 24 h. Site novo indexa melhor publicando pouco e bem.
           MAX_POSTS_PER_DAY: "3"
           MAX_POSTS_PER_NICHE_DAY: "1"
-          # Opcional: aviso no Discord/Slack/Telegram quando um nicho for pausado (crie o secret ALERT_WEBHOOK_URL).
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
-          # Opcional: modelo de imagem das capas (padrão gemini-2.5-flash-image). Crie a variável GEMINI_IMAGE_MODEL para trocar.
           GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL }}
-          # Opcional: teto de capas geradas por dia (padrão 20). Crie a variável MAX_COVERS_PER_DAY para mudar.
           MAX_COVERS_PER_DAY: ${{ vars.MAX_COVERS_PER_DAY }}
-          # Opcional: gerador de capas GRÁTIS. Com os secrets da Cloudflare, ele é usado no lugar do Gemini.
-          # IMAGE_PROVIDER (variável) força: gemini | cloudflare | pollinations (sem chave, sem garantia).
           IMAGE_PROVIDER: ${{ vars.IMAGE_PROVIDER }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
-          # Opcional: fotos de banco gratuito (também podem ser cadastradas no painel).
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
       - name: Recriar o site
@@ -65,48 +58,45 @@ jobs:
         run: gh workflow run deploy.yml --ref ${{ github.ref_name }}
         env:
           GH_TOKEN: ${{ github.token }}
-      # O agendamento do GitHub atrasa e às vezes pula horários. Depois de cada rodada, conferimos
-      # no banco se ainda sobrou nicho vencido; se sobrou, a próxima rodada é pedida na hora.
-      - name: Conferir se a fila ainda tem nicho vencido
-        id: fila
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.VITE_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "::warning::sem SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY; não dá para conferir a fila."
-            echo "more=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          headers=$(curl -sS -D - -o /dev/null -G "$SUPABASE_URL/rest/v1/niches" \
-            --data-urlencode "select=id" \
-            --data-urlencode "active=eq.true" \
-            --data-urlencode "paused_reason=is.null" \
-            --data-urlencode "next_run_at=lte.$now" \
-            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-            -H "Prefer: count=exact" | tr -d '\r')
-          # Ex.: "content-range: 0-2/3" → 3 nichos vencidos.
-          total=$(printf '%s' "$headers" | awk 'tolower($1) == "content-range:" { print $2 }' | sed 's#.*/##')
-          case "$total" in
-            ''|*[!0-9]*) total=0 ;;
-          esac
-          echo "Nichos vencidos depois desta rodada: $total"
-          if [ "$total" -gt 0 ]; then echo "more=true" >> "$GITHUB_OUTPUT"; else echo "more=false" >> "$GITHUB_OUTPUT"; fi
-      - name: Continuar a fila
-        if: steps.fila.outputs.more == 'true'
+      - name: Heartbeat (agendar a próxima rodada)
+        if: ${{ always() && !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           CHAIN: ${{ inputs.chain || '0' }}
+          SLEEP_SECONDS: ${{ steps.run.outputs.heartbeat_sleep_seconds }}
         run: |
           case "$CHAIN" in
             ''|*[!0-9]*) CHAIN=0 ;;
           esac
-          if [ "$CHAIN" -ge 6 ]; then
-            echo "Já foram 6 rodadas seguidas; a fila continua no próximo horário agendado."
+          if [ "$CHAIN" -ge 2000 ]; then
+            echo "Heartbeat: teto de 2000 elos atingido; a corrente para de propósito e o schedule recomeça."
             exit 0
           fi
+          queued=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/generate.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.status == \"queued\" and .id != $GITHUB_RUN_ID)] | length" 2>/dev/null || echo "")
+          case "$queued" in
+            ''|*[!0-9]*)
+              echo "::warning::Heartbeat: não deu para conferir a fila de rodadas; seguindo e despachando." ;;
+            0) ;;
+            *)
+              echo "Heartbeat: já há $queued rodada(s) enfileirada(s); ela continua a corrente, esta não despacha."
+              exit 0 ;;
+          esac
+          case "$SLEEP_SECONDS" in
+            ''|*[!0-9]*) SLEEP_SECONDS=600 ;;
+          esac
+          if [ "$SLEEP_SECONDS" -gt 600 ]; then SLEEP_SECONDS=600; fi
+          if [ "$SLEEP_SECONDS" -lt 30 ]; then SLEEP_SECONDS=30; fi
           NEXT=$((CHAIN + 1))
-          echo "Ainda há nichos vencidos: pedindo a rodada $NEXT."
-          gh workflow run generate.yml --ref main -f chain="$NEXT"
+          echo "Heartbeat: dormindo ${SLEEP_SECONDS}s e despachando a rodada $NEXT da corrente."
+          sleep "$SLEEP_SECONDS"
+          for attempt in 1 2 3; do
+            if gh workflow run generate.yml --ref main -f chain="$NEXT"; then
+              echo "Heartbeat: rodada $NEXT despachada."
+              exit 0
+            fi
+            echo "::warning::Heartbeat: dispatch falhou (tentativa $attempt/3)."
+            sleep 20
+          done
+          echo "::error::Heartbeat: não consegui despachar a próxima rodada; a corrente depende do schedule para recomeçar."
+          exit 1
