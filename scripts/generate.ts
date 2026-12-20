@@ -37,6 +37,7 @@ import {
 } from "../src/lib/cadencia.ts";
 import { prepararClusterDividas } from "./cluster-dividas.ts";
 import { completarFatosAntigos } from "./completar-fatos.ts";
+import { enriquecerFracos } from "./enriquecer-fracos.ts";
 import {
   isFlatMarkdown,
   nextRun,
@@ -394,6 +395,13 @@ async function main() {
       fatosAtualizados = (await completarFatosAntigos(db)).atualizados;
     } catch (e) {
       console.warn(`📌 FATOS: manutenção falhou nesta rodada: ${e instanceof Error ? e.message : e}`);
+    }
+    // Gancho temporário (2026-12-21): enriquecer os 8 artigos mais fracos
+    // da revisão comparativa, em lotes, sem publicar nada novo.
+    try {
+      fatosAtualizados += (await enriquecerFracos(db)).atualizados;
+    } catch (e) {
+      console.warn(`📌 ENRIQUECER: manutenção falhou nesta rodada: ${e instanceof Error ? e.message : e}`);
     }
     // Cadência (2/dia, 9h e 15h no fuso do site): a trava vem ANTES de gerar
     // ou reprocessar qualquer coisa. Fora da janela, janela já usada ou teto

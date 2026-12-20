@@ -1008,6 +1008,56 @@ const NARRATIVE_RULES = `Narrativa e copywriting:
  * se mesmo assim algum caractere passar, o artigo é refeito e, persistindo,
  * vai para revisão em vez de publicar com o erro.
  */
+/**
+ * Anti-molde (2026-12-21): a revisão dos 48 artigos mostrou a assinatura de
+ * IA em massa — todos com FAQ, ~10 subtítulos em pergunta, uma tabela e
+ * resumo começando com "Descubra/Aprenda" em 39/48. A estrutura do nicho é
+ * cardápio, não esqueleto: o formato nasce do tema, e a validação em
+ * `problemasDeMolde` registra quando o texto volta ao molde.
+ */
+const ANTI_MOLDE_RULES = `Anti-molde — varie de verdade, artigo a artigo:
+- A estrutura sugerida acima é cardápio, não esqueleto: escolha o formato que o tema pede (passo a passo, caso acompanhado do início ao fim, comparação entre duas saídas, checklist de conferência, erro e conserto, perguntas reais do leitor) e ignore as seções que não servirem a este artigo.
+- FAQ só quando houver dúvidas reais e distintas do tema; nunca como seção automática no fim. Tabela só quando comparar números ou opções lado a lado; lista só quando a ordem ou o conjunto importarem. Artigo sem tabela e sem FAQ é normal.
+- No máximo metade dos subtítulos h2 em forma de pergunta; os outros são afirmações específicas, cenas ou decisões ("O mês em que a fatura vence duas vezes", "Corte primeiro o que não dói").
+- Resumo e abertura nunca começam com fórmula: proibido "Descubra", "Aprenda", "Confira", "Veja como", "Entenda" e "Saiba" abrindo resumo ou primeiro parágrafo. Abra com a resposta, um número, um erro comum ou uma cena curta do público deste tema.
+- Comprimento conforme o tema: assunto simples pede artigo mais curto e direto; não estique com seção repetida para bater tamanho. Seções podem ter tamanhos bem diferentes entre si.
+- Exemplo com cara de gente deste nicho: nomeie a situação (quem mora sozinho e paga aluguel, o casal com dois salários, quem tem TDAH e esquece vencimento), com valores declarados como exemplo fictício e conta conferível. Nada de "uma pessoa que ganha X" genérico repetido em todo artigo.
+- Proibido clichê e fecho motivacional: "é importante ressaltar", "vale destacar", "em suma", "no fim das contas", "mergulhe", "desvende", "jornada", "passo de cada vez", "você consegue", "o segredo é", "transforme sua relação com o dinheiro". Feche com a próxima ação concreta e o prazo dela, não com incentivo.
+- Título sempre acentuado e específico; palavra sem acento no título reprova o artigo.`;
+
+/** Frases-clichê que denunciam texto de IA em massa (validação determinística). */
+const CLICHES_IA =
+  /é importante ressaltar|vale destacar|em suma|no fim das contas|mergulhe|desvende|transforme sua rela[çc][ãa]o com o dinheiro|o segredo (?:é|está)|passo de cada vez|você consegue|jornada financeira|cen[áa]rio desafiador/iu;
+
+/**
+ * Sinais determinísticos do molde. Não bloqueiam sozinhos (viram aviso no
+ * histórico, como depthIssues), exceto título sem acento detectável, que
+ * quem chama trata como bloqueante.
+ */
+export function problemasDeMolde(title: string, excerpt: string, content: string): string[] {
+  const out: string[] = [];
+  if (/^\s*(?:descubra|aprenda|confira|veja como|entenda|saiba)\b/iu.test(excerpt))
+    out.push("resumo abre com fórmula (Descubra/Aprenda/Confira)");
+  const primeiroParagrafo = content
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .find((p) => p && !p.startsWith("#") && !p.startsWith(">"));
+  if (primeiroParagrafo && /^\s*(?:descubra|aprenda|confira|veja como|entenda|saiba)\b/iu.test(primeiroParagrafo))
+    out.push("abertura com fórmula (Descubra/Aprenda/Confira)");
+  const cliches = [...new Set(content.match(new RegExp(CLICHES_IA.source, "giu")) ?? [])];
+  if (cliches.length) out.push(`clichê de IA: ${cliches.slice(0, 3).join(", ")}`);
+  const h2 = [...content.matchAll(/^##\s+(.+)$/gm)].map((m) => m[1]!.trim());
+  const perguntas = h2.filter((h) => h.endsWith("?")).length;
+  const temFaq = h2.some((h) => /perguntas frequentes|d[úu]vidas frequentes|^faq\b/iu.test(h));
+  const temTabela = /^\|.*\|\s*$/m.test(content);
+  if (h2.length >= 5 && perguntas / h2.length > 0.5)
+    out.push(`subtítulos quase todos em pergunta (${perguntas}/${h2.length})`);
+  if (temFaq && temTabela && perguntas / Math.max(h2.length, 1) > 0.5)
+    out.push("molde completo: FAQ + tabela + subtítulos em pergunta");
+  out.push(...avisosDeTitulo(title));
+  return out;
+}
+
 const LANGUAGE_RULES = `Idioma — regra dura, sem exceção:
 - O artigo inteiro (título, resumo, seções, parágrafos, listas, tabelas e tags) é em português brasileiro, só com o alfabeto latino e os acentos do português (á, é, í, ó, ú, â, ê, ô, ã, õ, ç).
 - NUNCA use caracteres de outro alfabeto no meio do português: nada de coreano (ex.: 십), chinês, japonês, cirílico, árabe, hebraico, grego ou qualquer outro — nem uma letra só dentro de uma palavra portuguesa. Escrever "set십" no lugar de "sete" é erro grave.
@@ -1024,7 +1074,7 @@ export function avisosDeTitulo(title: string): string[] {
     ),
   ];
   if (semAcento.length) avisos.push(`acentuação a conferir no título: ${semAcento.join(", ")}`);
-  if (/\b(?:em|a|para|de|do|com|da|por|sem)$/i.test(title.trim()))
+  if (/(?:^|\s)(?:em|a|para|de|do|com|da|por|sem)$/i.test(title.trim()))
     avisos.push("título pode estar incompleto (termina em preposição)");
   return avisos;
 }
@@ -2184,6 +2234,8 @@ ${structure}
 
 ${NARRATIVE_RULES}
 
+${ANTI_MOLDE_RULES}
+
 ${LANGUAGE_RULES}
 
 ${yearAndImageRules()}
@@ -2194,11 +2246,11 @@ Regras:
 - Em "text" e em "items" use só formatação em linha de Markdown (**negrito**, *itálico*, [texto](/post/slug)); nunca use # nem quebras de linha dentro de um bloco.
 - Parágrafos curtos (2 a 4 frases), exemplos concretos e dados apenas com evidências verificadas.
 - Responda à pergunta do título já nos dois primeiros parágrafos: a resposta direta em 1 a 2 frases e, depois, o porquê. Nada de rodeio antes da resposta.
-- Use de 4 a 7 seções h2. Cada subtítulo deve parecer uma pergunta ou afirmação específica que alguém pesquisaria (ex.: "Em qual episódio...", "Quem é mais forte...", "Vale a pena assistir..."). Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
-- Inclua pelo menos uma lista E uma tabela. Quando comparar 3 ou mais personagens, jutsus, arcos ou obras, use uma tabela (bloco com "type": "table" e "rows"; a primeira linha é o cabeçalho).
+- Use de 3 a 7 seções h2, conforme o tema. No máximo metade dos subtítulos em forma de pergunta; os outros são afirmações específicas. Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
+- Lista e tabela só quando ajudarem de verdade (comparação de números/opções pede tabela, bloco "type": "table" com "rows" e cabeçalho na primeira linha); artigo sem nenhum dos dois é aceitável.
 - Inclua de 3 a 5 links internos distribuídos ao longo do texto (não só no fim), no formato [texto](/post/slug), usando SOMENTE os artigos da lista abaixo; a âncora deve descrever o destino, nunca "clique aqui".
 - No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}/).
-- "excerpt": 1 a 2 frases instigantes (até 200 caracteres).
+- "excerpt": 1 a 2 frases específicas (até 200 caracteres), sem abrir com "Descubra", "Aprenda", "Confira" ou "Veja como".
 - "facts": EXATAMENTE 3 dados do bloco "O tema em números", números literais do próprio texto com unidade e label curto; sem ano sozinho e sem inventar número para completar.
 - "photo_keyword": 1 a 3 palavras em INGLÊS para buscar a foto de capa que combine com o tema, SEM texto, letras, placas, cartazes, calendários, documentos legíveis, telas com texto ou moeda estrangeira; prefira ambientes, objetos e pessoas sem palavras.
 ${instrucoesFontes(pesquisa)}
@@ -2636,6 +2688,17 @@ ${draftContent.slice(0, 3500)}`;
       severidade: "bloqueante",
       mensagem: `bloco "O tema em números" com ${heroFacts.length} dado(s) sustentável(is) no texto; o padrão é 3`,
     });
+  // Título sem acento detectável reprova (2026-12-21): a correção
+  // determinística já rodou; o que sobra detectável não vai ao ar assim.
+  const tituloSemAcento = avisosDeTitulo(campos.title).filter((a) =>
+    a.startsWith("acentuação"),
+  );
+  if (tituloSemAcento.length)
+    avaliacao.problemas.push({
+      tipo: "titulo-sem-acento",
+      severidade: "bloqueante",
+      mensagem: tituloSemAcento.join("; "),
+    });
   if (referencias) content += referencias;
   if (pesquisa.fontes.length) {
     content += `\n\n**Referências oficiais consultadas em ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}:**\n\n${pesquisa.fontes.map((f) => `- [${f.nome}](${f.url})`).join("\n")}`;
@@ -2679,6 +2742,7 @@ ${draftContent.slice(0, 3500)}`;
         ]
       : []),
     ...depthIssues(content).map((x) => `estrutura: ${x}`),
+    ...problemasDeMolde(campos.title, campos.excerpt, content).map((x) => `molde: ${x}`),
   ]
     .filter(Boolean)
     .join("; ");
@@ -2826,6 +2890,15 @@ export async function reprocessarPendente(
       tipo: "hero-facts-insuficientes",
       severidade: "bloqueante",
       mensagem: `bloco "O tema em números" com ${heroFacts.length} dado(s) sustentável(is) no texto; o padrão é 3`,
+    });
+  const tituloSemAcento = avisosDeTitulo(campos.title).filter((a) =>
+    a.startsWith("acentuação"),
+  );
+  if (tituloSemAcento.length)
+    avaliacao.problemas.push({
+      tipo: "titulo-sem-acento",
+      severidade: "bloqueante",
+      mensagem: tituloSemAcento.join("; "),
     });
   const finalWords = wordCount(campos.content);
   const incomplete = finalWords < c.niche.min_words * 0.4;
@@ -3084,6 +3157,8 @@ ${structure}
 
 ${NARRATIVE_RULES}
 
+${ANTI_MOLDE_RULES}
+
 ${LANGUAGE_RULES}
 
 ${yearAndImageRules()}
@@ -3097,13 +3172,13 @@ Diretrizes estritas:
 5. Crie um título novo e chamativo, diferente dos originais. O título (e o H1 do site) precisa nomear o personagem ou o tema central do TEXTO [1], para que a capa mostre exatamente quem o artigo discute. Um assunto por título: nunca junte dois temas com "e" ("ordem dos filmes e segredos do Sharingan" vira dois artigos, não um). Se o TEXTO [1] misturar dois assuntos, escolha o que o título dele destaca e ignore o outro.
 5b. Gancho entre seções: se, dentro do assunto, o texto mudar de foco (do filme para o poder, do personagem para o arco), a primeira frase da seção nova precisa explicar por que aquilo se liga ao que veio antes ("é justamente por isso que...", "nesse ponto entra...", "volte um passo e..."). Se não houver como ligar, corte a seção: duas metades sem ponte são dois artigos colados.
 6. O artigo é uma lista de BLOCOS em "blocks" ("h2", "h3", "p" em "text", "ul"/"ol" em "items", "quote" em "text", "table" em "rows" com a primeira linha de cabeçalho e "image" com "keyword" em inglês, "alt" e "caption"); sem o título (H1); só Markdown em linha; sem quebras de linha dentro de um bloco.
-7. "excerpt": 1 a 2 frases (até 200 caracteres).
+7. "excerpt": 1 a 2 frases específicas (até 200 caracteres), sem abrir com "Descubra", "Aprenda", "Confira" ou "Veja como".
 7b. "facts": EXATAMENTE 3 dados do bloco "O tema em números", números literais do próprio texto com unidade e label curto; sem ano sozinho e sem inventar número para completar.
 8. "photo_keyword": 1 a 3 palavras em INGLÊS para buscar a foto de capa que combine com o tema, SEM texto, letras, placas, cartazes, calendários, documentos legíveis, telas com texto ou moeda estrangeira; prefira ambientes, objetos e pessoas sem palavras.
 9. "cover_description": descrição em INGLÊS (até 60 palavras) de uma capa NOVA inspirada no tema${items.some((i) => i.image_alt) ? " e na descrição da imagem original" : ""}; sem texto, logotipos, marcas ou pessoas reais.
 10. "related_topics": até 5 temas relacionados citados nos textos, para artigos futuros.
-11. Use de 6 a 8 seções h2 no total (a estrutura acima já soma as fixas). Cada subtítulo deve parecer uma pergunta ou afirmação específica que alguém pesquisaria (ex.: "Em qual episódio...", "Quem é mais forte...", "Vale a pena assistir..."). Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
-12. Inclua pelo menos uma lista OU uma tabela. Quando comparar 3 ou mais personagens, jutsus, arcos ou obras, use uma tabela.
+11. Use de 4 a 8 seções h2 conforme o tema. No máximo metade dos subtítulos em forma de pergunta. Proibido títulos genéricos como "Introdução", "Conclusão", "O que ninguém te conta", "Saiba mais" e "Considerações finais".
+12. Lista e tabela só quando ajudarem (comparar 3 ou mais personagens, jutsus, arcos ou obras pede tabela); sem nenhum dos dois também vale.
 13. Inclua de 3 a 5 links internos distribuídos ao longo do texto (não só no fim), no formato [texto](/post/slug), usando SOMENTE os artigos listados abaixo; a âncora descreve o destino, nunca "clique aqui". Nunca invente slug.
 14. No último bloco h2, feche com um link para a página do assunto: [todos os artigos sobre ${c.niche.name}](/nicho/${c.niche.slug}/).${feedback}
 ${instrucoesFontes(pesquisa)}
