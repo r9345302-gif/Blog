@@ -125,3 +125,63 @@ test("sem os nichos do cluster, loga explícito e o robô segue normal", () => {
     sim.close();
   }
 });
+
+test("pendente incorrigível após N tentativas: sequência destrava sem publicar incompleto", () => {
+  const db = mundoCluster();
+  // Itens 1 e 2 publicados; item 3 preso em revisão com 6 reprocessamentos.
+  for (const [i, ordem] of [0, 1].entries())
+    db.posts.push({
+      id: `pCluster${ordem}`,
+      niche_id: "n-Sair das dívidas",
+      subtopic_id: null,
+      title: CLUSTER_DIVIDAS[ordem]!.titulo,
+      slug: `cluster-${ordem + 1}`,
+      excerpt: "Resumo.",
+      meta_description: "Descrição.",
+      status: "published",
+      word_count: 300,
+      content: "palavra ".repeat(300).trim(),
+      hero_facts: [],
+      published_at: iso(D(-1, i === 0 ? 9 : 15)),
+      created_at: iso(D(-1, 9)),
+    });
+  db.posts.push({
+    id: "pCluster3",
+    niche_id: "n-Sair das dívidas",
+    subtopic_id: null,
+    title: CLUSTER_DIVIDAS[2]!.titulo,
+    slug: "sobrou-dinheiro-pagar-divida-ou-guardar",
+    excerpt: "Resumo.",
+    meta_description: "Descrição.",
+    status: "pending",
+    word_count: 300,
+    content: "palavra ".repeat(300).trim(),
+    hero_facts: [],
+    published_at: null,
+    created_at: iso(D(0, 9)),
+  });
+  for (let i = 1; i <= 6; i++)
+    db.pipeline_runs.push({
+      id: `r${i}`,
+      niche_id: "n-Sair das dívidas",
+      step: "reprocess",
+      status: "error",
+      message: `post pCluster3: tentativa ${i} — continua em revisão`,
+      source: "robot",
+      created_at: iso(D(0, 9, i * 5)),
+    });
+  const sim = new Sim(db);
+  try {
+    const r = sim.tick(D(0, 9, 40));
+    assert.match(r.stdout, /sequência destravada para o próximo item/);
+    const item3 = sim.state.db.posts.find((p: any) => p.id === "pCluster3");
+    assert.equal(item3.status, "pending", "não publica incompleto");
+    const item4 = sim.state.db.posts.find(
+      (p: any) => p.title?.includes("Serasa") || p.slug?.includes("serasa"),
+    );
+    assert.ok(item4, "item 4 gerado na janela após o destrave");
+    assert.equal(item4.status, "published");
+  } finally {
+    sim.close();
+  }
+});

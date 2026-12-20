@@ -238,7 +238,11 @@ interface PendingRow {
   created_at: string;
 }
 
-const MAX_REPROCESS_ATTEMPTS = 3;
+// Teto por 24 h (não vitalício): pendente corrigível — ex.: falta do 3º dado
+// real — volta a ser tentado no dia seguinte e após correções do robô, em
+// vez de esgotar as tentativas e travar a sequência para sempre
+// (travamento do cluster em 2026-12-20).
+const MAX_REPROCESS_ATTEMPTS = 6;
 
 async function pendingQueue(): Promise<PendingRow[]> {
   const { data, error } = await db
@@ -307,10 +311,12 @@ async function reprocessOldestPending(
   if (!fila.length) return { published: 0, pending: 0 };
   const { data: niches } = await db.from("niches").select("*");
   const nicheById = new Map(((niches ?? []) as PipelineNiche[]).map((n) => [n.id, n]));
+  const desde24h = new Date(Date.now() - 24 * 60 * MIN).toISOString();
   const { data: tentativas } = await db
     .from("pipeline_runs")
-    .select("message")
+    .select("message,created_at")
     .eq("step", "reprocess")
+    .gte("created_at", desde24h)
     .order("created_at", { ascending: false })
     .limit(500);
   const countAttempts = (postId: string) =>
@@ -334,7 +340,7 @@ async function reprocessOldestPending(
       (logs ?? []).find((r: { message?: string }) => String(r.message ?? "").includes(post.slug))
         ?.message ?? "";
     console.log(
-      `↻ Reprocessando pendente mais antigo: ${post.slug} (tentativa ${attempts + 1} de ${MAX_REPROCESS_ATTEMPTS})`,
+      `↻ Reprocessando pendente mais antigo: ${post.slug} (tentativa ${attempts + 1} de ${MAX_REPROCESS_ATTEMPTS} nas últimas 24 h)`,
     );
     const r = await reprocessarPendente(
       {

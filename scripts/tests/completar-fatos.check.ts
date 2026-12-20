@@ -84,3 +84,109 @@ test("completarHeroFacts: extração do modelo validada fecha os 3; sem sustento
     globalThis.fetch = original;
   }
 });
+
+import { reforcarTresDados } from "../../src/lib/pipeline-core.ts";
+import { D, Sim, freshDb, iso, niche } from "./support/sim.ts";
+
+test("reforcarTresDados: insere trecho prático e fecha os 3; trecho inválido não altera", async () => {
+  const original = globalThis.fetch;
+  const dois =
+    "Exemplo fictício: separar 30% da renda e guardar R$ 500 por mês, com calma.\n\n## Fechamento\nRevise o plano.";
+  const responder = (obj: unknown) =>
+    (async () =>
+      ({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }],
+          }),
+      }) as Response) as typeof fetch;
+  try {
+    globalThis.fetch = responder({
+      trecho:
+        "Exemplo fictício: se sobrarem R$ 300 no fim do mês, guardar R$ 100 monta uma mini-reserva e usar R$ 200 na dívida mais cara reduz o saldo sem deixar a casa descoberta. Exemplo fictício: repetindo por 6 meses, a mini-reserva chega a R$ 600 e a revisão mensal mostra se a dívida está caindo de verdade.",
+      facts: [
+        { value: "30%", label: "da renda no exemplo fictício do texto" },
+        { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+        { value: "6 meses", label: "de mini-reserva no exemplo fictício inserido" },
+      ],
+    });
+    const r = await reforcarTresDados({ apiKey: "x", model: "m" }, "Título", dois, [
+      { value: "30%", label: "da renda no exemplo fictício do texto" },
+      { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+    ]);
+    assert.equal(r.heroFacts.length, 3);
+    assert.match(r.content, /mini-reserva chega a R\$ 600/);
+    assert.ok(r.content.indexOf("mini-reserva") < r.content.indexOf("## Fechamento"));
+
+    globalThis.fetch = responder({ trecho: "Curto demais.", facts: [] });
+    const sem = await reforcarTresDados({ apiKey: "x", model: "m" }, "Título", dois, [
+      { value: "30%", label: "da renda no exemplo fictício do texto" },
+      { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+    ]);
+    assert.equal(sem.content, dois);
+    assert.equal(sem.heroFacts.length, 2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("artigo novo com só 2 dados: reforço completa e publica com 3", () => {
+  const db = freshDb({ timezone: "UTC" });
+  db.niches.push(
+    niche("Financas", { next_run_at: iso(D(0, 8)), created_at: iso(D(-5, 9)), min_words: 100 }),
+  );
+  const sim = new Sim(db);
+  try {
+    sim.tick(D(0, 9, 5), { "*": "dois-dados" });
+    const post = sim.state.db.posts[0];
+    assert.equal(post.status, "published");
+    assert.equal(post.hero_facts.length, 3);
+    assert.match(post.content, /mini-reserva/);
+  } finally {
+    sim.close();
+  }
+});
+
+test("pendente só por falta do 3º dado: reprocessa, completa e publica na janela", () => {
+  const db = freshDb({ timezone: "UTC" });
+  db.niches.push(
+    niche("Financas", { next_run_at: iso(D(1, 9)), created_at: iso(D(-5, 9)), min_words: 100 }),
+  );
+  db.posts.push({
+    id: "pDoisDados",
+    niche_id: "n-Financas",
+    subtopic_id: null,
+    title: "Sobrou dinheiro: pagar dívida ou guardar",
+    slug: "sobrou-dinheiro-pagar-divida-ou-guardar",
+    excerpt: "Resumo.",
+    meta_description: "Descrição.",
+    status: "pending",
+    word_count: 320,
+    content: [
+      "## Comece pelo básico",
+      "Exemplo fictício: separar 30% da renda e guardar R$ 500 por mês, com calma e constância, revisando o plano todo mês.",
+      "palavra ".repeat(300).trim(),
+      "## Fechamento",
+      "Revise o plano com calma.",
+    ].join("\n\n"),
+    hero_facts: [
+      { value: "30%", label: "da renda no exemplo fictício do texto" },
+      { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+    ],
+    published_at: null,
+    created_at: iso(D(0, 9)),
+  });
+  const sim = new Sim(db);
+  try {
+    sim.tick(D(0, 9, 20), { "*": "dois-dados" });
+    const post = sim.state.db.posts.find((p: any) => p.id === "pDoisDados");
+    assert.equal(post.status, "published");
+    assert.equal(post.hero_facts.length, 3);
+    assert.match(post.content, /mini-reserva/);
+    assert.equal(sim.state.db.posts.length, 1, "sem duplicar artigo na janela");
+  } finally {
+    sim.close();
+  }
+});

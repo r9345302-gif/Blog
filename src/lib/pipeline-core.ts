@@ -463,9 +463,9 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
   for (const frase of frases) {
     if (frase.length < 35 || frase.length > 200) continue;
     for (const m of frase.matchAll(padraoExtenso)) {
-      const n = porExtenso[m[1].toLowerCase()];
+      const n = porExtenso[m[1]!.toLowerCase()];
       if (!n) continue;
-      const value = m[2].toLowerCase() === "reais" ? `R$ ${n}` : `${n} ${m[2].toLowerCase()}`;
+      const value = m[2]!.toLowerCase() === "reais" ? `R$ ${n}` : `${n} ${m[2]!.toLowerCase()}`;
       const chave = value.replace(/\s/g, "");
       if (usados.has(chave) || candidatos.some((c) => c.value.replace(/\s/g, "") === chave)) continue;
       candidatos.push({ value, label: frase.slice(0, 90), peso: 1 });
@@ -515,6 +515,81 @@ export async function completarHeroFacts(
   }
   if (fatos.length < 3) fatos = extrairFatosDoTexto(content, fatos);
   return fatos.slice(0, 3);
+}
+
+/**
+ * Reforço quando a extração não fecha os 3 dados (travamento de 2026-12-20:
+ * artigo do cluster caiu em revisão só com 2 dados e pausou a sequência).
+ * Em vez de desistir, pede ao modelo uma REVISÃO do próprio artigo: um
+ * trecho curto e prático para inserir no texto, sustentando o dado que
+ * falta com exemplo fictício declarado (conta conferível), prazo/regra
+ * prática de decisão ou faixa do tema — nunca taxa/regra oficial sem fonte.
+ * O trecho entra no texto e os 3 dados passam a ser literais dele; quem
+ * chama REAUDITA o artigo inteiro antes de aceitar. Sem trecho válido,
+ * devolve o conteúdo original e o artigo segue para revisão.
+ */
+export async function reforcarTresDados(
+  gemini: Gemini,
+  titulo: string,
+  content: string,
+  fatos: HeroFact[],
+): Promise<{ content: string; heroFacts: HeroFact[]; alteracao?: string }> {
+  if (fatos.length >= 3) return { content, heroFacts: fatos.slice(0, 3) };
+  const faltam = 3 - fatos.length;
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    try {
+      const out = await callGemini<{ trecho: string; facts: unknown }>(
+        gemini,
+        `REFORÇO DE DADOS. O artigo "${titulo}" precisa fechar EXATAMENTE 3 dados reais no bloco "O tema em números" e só tem ${fatos.length} sustentado(s) pelo texto atual. Escreva um trecho curto para INSERIR no artigo (60 a 130 palavras, 1 ou 2 parágrafos, sem título, sem links) que sustente ${faltam === 1 ? "o dado que falta" : `os ${faltam} dados que faltam`}, e devolva em "facts" os 3 dados finais (value curto com unidade + label específico de até 90 caracteres; mantenha os já aproveitados).
+Regras do trecho:
+- Todo número novo precisa ser de EXEMPLO FICTÍCIO declarado na mesma frase ("exemplo fictício: ..."), de conta prática conferível a partir dos valores do exemplo (refaça a aritmética), ou de prazo/regra de decisão prática em forma de recomendação ("revise em 30 dias", "guarde 1 mês de contas antes de..."). Label de dado de exemplo diz "no exemplo fictício".
+- Proibido: taxa de juros/rendimento, regra legal, prazo oficial, estatística, instituição ou fonte — nada que exija comprovação externa. Não prometa resultado.
+- O trecho precisa ser útil para a decisão do leitor deste artigo específico, em português brasileiro, só alfabeto latino.
+- Os 3 values precisam aparecer LITERALMENTE no texto final (trecho + artigo), com unidade (%, R$, dias, meses, vezes). Ano sozinho não é dado.
+Dados já aproveitados: ${JSON.stringify(fatos)}
+TEXTO DO ARTIGO:
+${content.slice(0, 12000)}`,
+        {
+          type: "object",
+          properties: { trecho: { type: "string" }, facts: factsSchema },
+          required: ["trecho", "facts"],
+        },
+        0.3,
+      );
+      const trecho = corrigirAcentosConteudo(String(out.trecho ?? ""))
+        .replace(/^#+\s*/gm, "")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .trim();
+      const palavras = trecho.split(/\s+/).filter(Boolean).length;
+      if (palavras < 35 || palavras > 220) continue;
+      if (foreignChars(trecho).length) continue;
+      if (!/exemplo fict[íi]cio|valores fict[íi]cios/i.test(trecho)) continue;
+      // Insere antes da última seção (fechamento continua fechando); sem
+      // seção, anexa ao fim. Nunca reescreve o restante do artigo.
+      const secoes = [...content.matchAll(/^## /gm)];
+      const corte = secoes.length ? secoes[secoes.length - 1]!.index! : content.length;
+      const novoConteudo =
+        corte >= content.length
+          ? `${content.trimEnd()}\n\n${trecho}\n`
+          : `${content.slice(0, corte).trimEnd()}\n\n${trecho}\n\n${content.slice(corte)}`;
+      let heroFacts = normalizeFacts(out.facts, novoConteudo);
+      for (const f of fatos)
+        if (heroFacts.length < 3 && !heroFacts.some((x) => x.value === f.value))
+          heroFacts.push(f);
+      if (heroFacts.length < 3) heroFacts = extrairFatosDoTexto(novoConteudo, heroFacts);
+      if (heroFacts.length >= 3)
+        return {
+          content: novoConteudo,
+          heroFacts: heroFacts.slice(0, 3),
+          alteracao: `trecho prático inserido para sustentar os 3 dados reais (${heroFacts
+            .map((f) => f.value)
+            .join(" · ")})`,
+        };
+    } catch {
+      break; // cota/falha do modelo: reprocessamento tenta de novo depois
+    }
+  }
+  return { content, heroFacts: fatos };
 }
 
 const blocksSchema = {
@@ -2382,6 +2457,52 @@ async function avaliarESanear(
 const seguramPublicacao = (problemas: ProblemaAuditoria[]) =>
   problemas.filter((x) => x.severidade === "saneavel" || x.severidade === "bloqueante");
 
+/**
+ * Fecha os 3 dados reais antes de decidir revisão: extração do texto
+ * (modelo + determinística) e, se ainda faltar, reforço com trecho prático
+ * inserido no artigo + REAUDITORIA completa. O reforço só é aceito se a
+ * reauditoria não trouxer bloqueio novo além dos que já seguravam o artigo;
+ * caso contrário volta o estado original e o artigo segue para revisão.
+ */
+async function garantirTresDados(
+  c: Ctx,
+  avaliacao: AvaliacaoPublicacao,
+  pesquisa: Pesquisa,
+  opcoes: { slug?: string; tags?: string; problemasExtra?: ProblemaAuditoria[] },
+): Promise<{ avaliacao: AvaliacaoPublicacao; heroFacts: HeroFact[] }> {
+  const campos = avaliacao.campos;
+  let heroFacts = await completarHeroFacts(c.gemini, campos.title, campos.content, campos.hero_facts);
+  if (heroFacts.length >= 3) return { avaliacao, heroFacts };
+  const reforco = await reforcarTresDados(c.gemini, campos.title, campos.content, heroFacts);
+  if (!reforco.alteracao || reforco.heroFacts.length < 3) return { avaliacao, heroFacts };
+  const reavaliacao = await avaliarESanear(
+    c,
+    { ...campos, content: reforco.content, hero_facts: reforco.heroFacts },
+    pesquisa,
+    {
+      ...(opcoes.slug ? { slug: opcoes.slug } : {}),
+      ...(opcoes.tags ? { tags: opcoes.tags } : {}),
+      facts: JSON.stringify(reforco.heroFacts),
+      problemasExtra: opcoes.problemasExtra ?? [],
+    },
+  );
+  // Saneamento da reauditoria pode ter removido número do trecho: confere
+  // de novo sobre o texto final saneado.
+  heroFacts = await completarHeroFacts(
+    c.gemini,
+    reavaliacao.campos.title,
+    reavaliacao.campos.content,
+    reforco.heroFacts,
+  );
+  const bloqueiosAntes = new Set(seguramPublicacao(avaliacao.problemas).map((x) => x.mensagem));
+  const bloqueioNovo = seguramPublicacao(reavaliacao.problemas).some(
+    (x) => !bloqueiosAntes.has(x.mensagem),
+  );
+  if (heroFacts.length < 3 || bloqueioNovo) return { avaliacao, heroFacts: await completarHeroFacts(c.gemini, campos.title, campos.content, campos.hero_facts) };
+  reavaliacao.alteracoes.push(reforco.alteracao);
+  return { avaliacao: reavaliacao, heroFacts };
+}
+
 async function finishPost(c: Ctx, draft: Draft, extra: PostExtra) {
   const words = wordCount;
   const min = c.niche.min_words;
@@ -2490,19 +2611,25 @@ ${draftContent.slice(0, 3500)}`;
   );
   if (referenciasInvalidas) referencias = "";
 
-  const avaliacao = await avaliarESanear(c, camposIniciais, pesquisa, {
+  let avaliacao = await avaliarESanear(c, camposIniciais, pesquisa, {
     slug,
     tags: tagNames.join("\n"),
     // Destaques entram na auditoria como campo 5: número sem fonte não passa.
     facts: JSON.stringify(camposIniciais.hero_facts ?? []),
     problemasExtra,
   });
+  // Padrão de 3 dados em "O tema em números": extração do texto e, se
+  // faltar, reforço com trecho prático + reauditoria (garantirTresDados).
+  // Só vai para revisão por dados se nem o reforço sustentar os 3.
+  const garantia = await garantirTresDados(c, avaliacao, pesquisa, {
+    slug,
+    tags: tagNames.join("\n"),
+    problemasExtra,
+  });
+  avaliacao = garantia.avaliacao;
   const campos = avaliacao.campos;
   content = campos.content;
-  // Padrão de 3 dados em "O tema em números": completa do próprio texto
-  // (modelo + determinístico, só número literal). Sem 3 sustentáveis, o
-  // artigo vai para revisão em vez de publicar com 1–2 dados.
-  const heroFacts = await completarHeroFacts(c.gemini, campos.title, content, campos.hero_facts);
+  const heroFacts = garantia.heroFacts;
   if (heroFacts.length < 3)
     avaliacao.problemas.push({
       tipo: "hero-facts-insuficientes",
@@ -2680,13 +2807,20 @@ export async function reprocessarPendente(
       .join("\n")
       .replace(/\]\([^)]+\)/g, "]"),
   );
-  const avaliacao = await avaliarESanear(c, camposIniciais, pesquisa, {
+  let avaliacao = await avaliarESanear(c, camposIniciais, pesquisa, {
     slug: post.slug,
     facts: JSON.stringify(camposIniciais.hero_facts ?? []),
     problemasExtra,
   });
+  // Pendente por falta do 3º dado não fica preso: mesmo reforço do artigo
+  // novo (trecho prático + reauditoria) antes de decidir que continua.
+  const garantia = await garantirTresDados(c, avaliacao, pesquisa, {
+    slug: post.slug,
+    problemasExtra,
+  });
+  avaliacao = garantia.avaliacao;
   const campos = avaliacao.campos;
-  const heroFacts = await completarHeroFacts(c.gemini, campos.title, campos.content, campos.hero_facts);
+  const heroFacts = garantia.heroFacts;
   if (heroFacts.length < 3)
     avaliacao.problemas.push({
       tipo: "hero-facts-insuficientes",

@@ -126,6 +126,11 @@ interface NicheRow {
   source_mode?: boolean;
 }
 
+/** Tentativas de reprocessamento automático antes de a sequência seguir sem o item. */
+export const CLUSTER_MAX_TENTATIVAS_PENDENTE = 6;
+/** Idade máxima esperando revisão antes de a sequência seguir sem o item. */
+export const CLUSTER_MAX_ESPERA_HORAS = 48;
+
 export interface ClusterEstado {
   ativo: boolean;
   concluido?: boolean;
@@ -183,19 +188,39 @@ export async function prepararClusterDividas(
   const subIds = (subs ?? []).map((s: any) => s.id);
   const { data: posts, error: postsError } = await db
     .from("posts")
-    .select("id,title,slug,status,subtopic_id,niche_id")
+    .select("id,title,slug,status,subtopic_id,niche_id,created_at")
     .in("title", titulos);
   if (postsError) throw new Error(`cluster de dívidas: ${postsError.message}`);
   let postsDoCluster = (posts ?? []) as any[];
   if (subIds.length) {
     const { data: porSub, error: porSubError } = await db
       .from("posts")
-      .select("id,title,slug,status,subtopic_id,niche_id")
+      .select("id,title,slug,status,subtopic_id,niche_id,created_at")
       .in("subtopic_id", subIds);
     if (porSubError) throw new Error(`cluster de dívidas: ${porSubError.message}`);
     const vistos = new Set(postsDoCluster.map((p) => p.id));
     postsDoCluster = [...postsDoCluster, ...(porSub ?? []).filter((p: any) => !vistos.has(p.id))];
   }
+
+  // Tentativas automáticas já feitas nos pendentes do cluster: item que não
+  // destrava sozinho não pode pausar a sequência para sempre.
+  const tentativasPorPost = new Map<string, number>();
+  const pendentesIds = postsDoCluster.filter((p) => p.status !== "published").map((p) => p.id);
+  if (pendentesIds.length) {
+    const { data: reprocessos } = await db
+      .from("pipeline_runs")
+      .select("message")
+      .eq("step", "reprocess")
+      .order("created_at", { ascending: false })
+      .limit(500);
+    for (const r of reprocessos ?? []) {
+      const msg = String((r as { message?: string }).message ?? "");
+      for (const id of pendentesIds)
+        if (msg.startsWith(`post ${id}:`))
+          tentativasPorPost.set(id, (tentativasPorPost.get(id) ?? 0) + 1);
+    }
+  }
+  const pulados: string[] = [];
 
   for (const item of CLUSTER_DIVIDAS) {
     const niche = acharNicho(item)!;
@@ -206,6 +231,23 @@ export async function prepararClusterDividas(
 
     if (post?.status === "published") continue; // item feito; próximo da ordem
     if (post) {
+      const tentativas = tentativasPorPost.get(post.id) ?? 0;
+      const idadeHoras = post.created_at
+        ? (Date.now() - new Date(post.created_at).getTime()) / 3_600_000
+        : 0;
+      if (
+        tentativas >= CLUSTER_MAX_TENTATIVAS_PENDENTE ||
+        idadeHoras > CLUSTER_MAX_ESPERA_HORAS
+      ) {
+        // Não publicável automaticamente: segue a sequência sem publicar
+        // incompleto; o pendente continua visível na Saúde do robô e o
+        // reprocessamento diário continua tentando fora da sequência.
+        pulados.push(`${item.ordem}/8 (${post.slug})`);
+        log(
+          `📌 CLUSTER DÍVIDAS: item ${item.ordem}/8 "${item.titulo}" segue em revisão (${post.slug}) após ${tentativas} tentativa(s) automática(s) e ${Math.round(idadeHoras)} h; sequência destravada para o próximo item, sem publicar incompleto.`,
+        );
+        continue;
+      }
       // Já gerado e aguardando revisão: a sequência espera este item.
       log(
         `📌 CLUSTER DÍVIDAS: item ${item.ordem}/8 "${item.titulo}" já gerado e aguardando revisão (${post.slug}, status ${post.status}); a sequência espera ele publicar.`,
@@ -285,6 +327,12 @@ export async function prepararClusterDividas(
     return { ativo: true, item, nicheId: niche.id, subtopicId: novoSub.id };
   }
 
+  if (pulados.length) {
+    log(
+      `📌 CLUSTER DÍVIDAS: sequência terminou com item(ns) em revisão: ${pulados.join(", ")}. Cluster não concluído; pendente(s) visível(is) na Saúde do robô.`,
+    );
+    return { ativo: false };
+  }
   log(
     "📌 CLUSTER DÍVIDAS: os 8 artigos já publicaram; cluster concluído. Gancho removível: apagar scripts/cluster-dividas.ts, a chamada em scripts/generate.ts e scripts/tests/cluster-dividas.check.ts.",
   );

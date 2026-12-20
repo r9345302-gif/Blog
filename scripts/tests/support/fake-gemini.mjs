@@ -117,8 +117,10 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
                 ? "heal"
                 : prompt.includes("Escreva um artigo de blog completo")
                   ? "write"
-                  : prompt.startsWith("Extraia EXATAMENTE 3 dados")
-                    ? "facts"
+                  : prompt.startsWith("REFORÇO DE DADOS")
+                    ? "reforco"
+                    : prompt.startsWith("Extraia EXATAMENTE 3 dados")
+                      ? "facts"
                     : "seo";
     const niche =
       (/Nicho: (.*)/.exec(prompt) || [])[1] ?? (/TÍTULO ATUAL: (.*?) ::/.exec(prompt) || [])[1];
@@ -138,13 +140,39 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
       if (n % 2 === 1) return reply(503, '{"error":"The model is overloaded"}');
     }
     let obj;
+    if (step === "reforco") {
+      obj =
+        b === "reforco-falha"
+          ? { trecho: "Texto curto sem exemplo declarado e sem número útil para o leitor decidir.", facts: [] }
+          : {
+              trecho:
+                "Exemplo fictício: se sobrarem R$ 300 no fim do mês, guardar R$ 100 monta uma mini-reserva e usar R$ 200 na dívida mais cara reduz o saldo sem deixar a casa descoberta. Exemplo fictício: repetindo por 6 meses, a mini-reserva chega a R$ 600 e a revisão mensal mostra se a dívida está caindo de verdade.",
+              facts: [
+                { value: "30%", label: "da renda no exemplo fictício do texto" },
+                { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+                { value: "6 meses", label: "de mini-reserva no exemplo fictício inserido" },
+              ],
+            };
+      return reply(
+        200,
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] }, finishReason: "STOP" }],
+        }),
+      );
+    }
     if (step === "facts") {
       obj = {
-        facts: [
-          { value: "30%", label: "da renda no exemplo fictício do texto" },
-          { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
-          { value: "6 meses", label: "de reserva no exemplo fictício" },
-        ],
+        facts:
+          b === "dois-dados"
+            ? [
+                { value: "30%", label: "da renda no exemplo fictício do texto" },
+                { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+              ]
+            : [
+                { value: "30%", label: "da renda no exemplo fictício do texto" },
+                { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+                { value: "6 meses", label: "de reserva no exemplo fictício" },
+              ],
       };
       return reply(
         200,
@@ -244,17 +272,26 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
       }
       blocks.push({
         type: "p",
-        text: "Exemplo fictício: separar 30% da renda, guardar R$ 500 por mês e montar 6 meses de reserva, com calma e constância, revisando o plano todo mês.",
+        text:
+          b === "dois-dados"
+            ? "Exemplo fictício: separar 30% da renda e guardar R$ 500 por mês, com calma e constância, revisando o plano todo mês."
+            : "Exemplo fictício: separar 30% da renda, guardar R$ 500 por mês e montar 6 meses de reserva, com calma e constância, revisando o plano todo mês.",
       });
       obj = {
         title: `${niche} :: ${topic}`.replace(/\b\d+/g, (n) => "item" + n),
         excerpt: "resumo",
         blocks,
-        facts: [
-          { value: "30%", label: "da renda no exemplo fictício do texto" },
-          { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
-          { value: "6 meses", label: "de reserva no exemplo fictício" },
-        ],
+        facts:
+          b === "dois-dados"
+            ? [
+                { value: "30%", label: "da renda no exemplo fictício do texto" },
+                { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+              ]
+            : [
+                { value: "30%", label: "da renda no exemplo fictício do texto" },
+                { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+                { value: "6 meses", label: "de reserva no exemplo fictício" },
+              ],
       };
       if (b === "perda-inss")
         obj.excerpt = "Sem recolher, você perde a qualidade de segurado imediatamente.";
