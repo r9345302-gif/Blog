@@ -7,7 +7,8 @@ import {
   settingsQuery,
   tagCountsQuery,
 } from "@/lib/api";
-import { gruposDeAssuntos } from "@/lib/taxonomy";
+import { gruposDeAssuntos, nomeCurto } from "@/lib/taxonomy";
+import { ASSUNTOS_POR_SLUG } from "@/data/assuntos";
 import type { Post } from "@/lib/types";
 import { SectionTitle, ListCard, Meta } from "@/components/blog/PostCards";
 import { CartaoAssunto, btnGhost } from "@/components/blog/Reading";
@@ -33,8 +34,9 @@ export const Route = createFileRoute("/nicho/$slug")({
     ]);
     const total = totais[niche.id] ?? 0;
     return {
-      name: niche.name,
-      description: niche.description,
+      name: nomeCurto(niche.slug, niche.name),
+      description:
+        ASSUNTOS_POR_SLUG.get(niche.slug)?.descricao_curta ?? niche.description,
       slug: params.slug,
       site,
       total,

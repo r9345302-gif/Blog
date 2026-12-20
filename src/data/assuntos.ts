@@ -23,9 +23,9 @@ export const ASSUNTOS: AssuntoDados[] = [
   {
     slug: "financas-para-quem-mora-sozinho",
     grupo: "casa",
-    nome_curto: "Morar sozinho",
+    nome_curto: "Meu canto, minhas contas",
     descricao_curta:
-      "Aluguel, contas da casa e reserva sem dividir com ninguém: o orçamento mínimo para morar sozinho sem viver no limite.",
+      "Para quem mora sozinho: aluguel, contas da casa e reserva sem dividir com ninguém, sem viver no limite.",
     descricao_longa:
       "Sair da casa dos pais muda a conta inteira: o aluguel passa a dividir espaço com mercado, transporte e uma reserva que ninguém vê. Os artigos daqui tratam do custo real de morar sozinho, do orçamento que cabe no seu salário e das decisões que só aparecem quando a conta é toda sua.",
     ordem: 1,
@@ -33,7 +33,7 @@ export const ASSUNTOS: AssuntoDados[] = [
   {
     slug: "financas-para-neurodivergentes",
     grupo: "mente",
-    nome_curto: "Neurodivergentes",
+    nome_curto: "Carteira em foco",
     descricao_curta:
       "Sistemas de dinheiro que respeitam o seu cérebro: TDAH, impulsividade e culpa fora da equação.",
     descricao_longa:
@@ -43,9 +43,9 @@ export const ASSUNTOS: AssuntoDados[] = [
   {
     slug: "financas-para-casais",
     grupo: "casa",
-    nome_curto: "Casais",
+    nome_curto: "Dois bolsos, um plano",
     descricao_curta:
-      "Dinheiro a dois sem briga: metas em comum, contas divididas com justiça e planos como o casamento saindo do papel.",
+      "Para casais: dinheiro a dois sem briga, metas em comum e contas divididas com justiça.",
     descricao_longa:
       "Quem paga o quê, como guardar junto e o que fazer quando um ganha muito mais que o outro. Aqui o dinheiro é tratado como assunto de conversa — com acordos explícitos, contas combinadas e espaço para os dois terem autonomia.",
     ordem: 3,
@@ -53,9 +53,9 @@ export const ASSUNTOS: AssuntoDados[] = [
   {
     slug: "financas-para-familias",
     grupo: "casa",
-    nome_curto: "Famílias",
+    nome_curto: "Família no azul",
     descricao_curta:
-      "Quando o orçamento sustenta mais gente: filhos, pais idosos e a reserva que protege a casa inteira.",
+      "Para famílias: filhos, pais idosos e a reserva que protege a casa inteira, sem sair do azul.",
     descricao_longa:
       "Criar filhos encarece tudo, e o orçamento precisa de folga para o imprevisto que sempre chega. Os artigos falam de gasto fixo com criança, reserva de emergência em família e escolhas entre o que é necessário agora e o que pode esperar.",
     ordem: 4,
@@ -63,9 +63,9 @@ export const ASSUNTOS: AssuntoDados[] = [
   {
     slug: "financas-para-autonomos",
     grupo: "bolso",
-    nome_curto: "Autônomos e PJ",
+    nome_curto: "PJ sem drama",
     descricao_curta:
-      "Renda variável com vida estável: pró-labore, impostos e reserva para quem trabalha por conta.",
+      "Para autônomos e PJ: renda variável com vida estável, pró-labore, impostos e reserva.",
     descricao_longa:
       "Sem contracheque, o salário é o que você decide tirar do caixa — e o imposto chega depois. Os artigos tratam de separar as contas da pessoa e do negócio, guardar para os meses fracos e pagar o que é devido sem adiar até virar dívida.",
     ordem: 5,
@@ -73,9 +73,9 @@ export const ASSUNTOS: AssuntoDados[] = [
   {
     slug: "sair-das-dividas",
     grupo: "bolso",
-    nome_curto: "Sair das dívidas",
+    nome_curto: "Adeus, dívida",
     descricao_curta:
-      "Primeiro mapear, depois negociar, depois não voltar. Um plano de saída das dívidas em passos pequenos e na ordem certa.",
+      "Sair das dívidas em passos pequenos: mapear, negociar e não voltar, na ordem certa.",
     descricao_longa:
       "Dívida não se resolve com vergonha, e sim com ordem: saber quanto é, para quem, a que juros e o que cabe no mês. Aqui estão os passos para negociar, priorizar o que cresce mais rápido e construir uma saída que não dependa de sorte.",
     ordem: 6,
@@ -83,9 +83,9 @@ export const ASSUNTOS: AssuntoDados[] = [
   {
     slug: "primeiros-passos",
     grupo: "bolso",
-    nome_curto: "Primeiros passos",
+    nome_curto: "Dinheiro do zero",
     descricao_curta:
-      "Primeiro salário, primeira reserva, primeiro orçamento: o começo da vida financeira sem tropeçar nas armadilhas clássicas.",
+      "Primeiros passos com dinheiro: primeiro salário, primeira reserva e primeiro orçamento, sem tropeçar.",
     descricao_longa:
       "Para quem começou a ganhar agora ou nunca parou para olhar as contas. Sem promessa de enriquecimento: o básico que muda o mês — saber quanto entra, cortar o que sangra, guardar um pouco e entender o que é juro antes de assinar qualquer coisa.",
     ordem: 7,
@@ -93,9 +93,9 @@ export const ASSUNTOS: AssuntoDados[] = [
   {
     slug: "financas-para-introvertidos",
     grupo: "mente",
-    nome_curto: "Introvertidos",
+    nome_curto: "Bolso sem plateia",
     descricao_curta:
-      "Trabalho, reuniões e dinheiro sem precisar virar outra pessoa: resultados que falam por você.",
+      "Para introvertidos: trabalho, reuniões e dinheiro sem precisar virar outra pessoa.",
     descricao_longa:
       "Pedir desconto, cobrar o que é devido, recusar o rolê caro: conversas que cansam antes de começar. Os artigos trazem roteiros curtos e limites prontos para resolver o que envolve dinheiro sem transformar cada conversa em desgaste.",
     ordem: 8,

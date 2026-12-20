@@ -13,7 +13,7 @@ import { GRUPO_PADRAO, GRUPOS, grupoPorSlug, type Grupo } from "@/data/grupos";
 export interface Assunto {
   id: string;
   slug: string;
-  /** Nome completo, do banco (ex.: "Finanças para quem mora sozinho"). */
+  /** Nome de exibição do tema (ex.: "Meu canto, minhas contas"); vem de assuntos.ts. */
   nome: string;
   /** Rótulo curto do menu (ex.: "Morar sozinho"). */
   nomeCurto: string;
@@ -58,7 +58,7 @@ export function montarAssuntos(niches: Niche[], totais: Record<string, number> =
     return {
       id: n.id,
       slug: n.slug,
-      nome: n.name,
+      nome: dados?.nome_curto ?? n.name,
       nomeCurto: dados?.nome_curto ?? nomeCurto(n.slug, n.name),
       grupoSlug: grupo.slug,
       grupoNome: grupo.nome,

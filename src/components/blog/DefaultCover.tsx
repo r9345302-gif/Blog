@@ -8,11 +8,11 @@ import { cn } from "@/lib/utils";
  * mas mantém o mesmo estilo — os cards ficam visualmente iguais entre si.
  */
 const ICONES: { [key: string]: string } = {
-  "finanças para casamento": `
+  "financas-para-casais": `
     <path d="M24 12c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm0 2c-5.523 0-10 4.477-10 10s4.477 10 10 10 10-4.477 10-10-4.477-10-10-10zm-2 15a2 2 0 1 1-4 0 2 2 0 0 1 4 0z" />
     <path d="M20 8l-2-2c-0.39-0.39-1.03-0.39-1.42 0L14 6l-2 2c-0.39 0.39-0.39 1.03 0 1.42l2 2c0.39 0.39 1.03 0.39 1.42 0L20 9.42c0.39-0.39 0.39-1.03 0-1.42zM14 16l-2 2c-0.39 0.39-1.03 0.39-1.42 0L10 18l-2-2c-0.39-0.39-0.39-1.03 0-1.42l2-2c0.39-0.39 1.03 0.39 1.42 0L14 14.58c0.39-0.39 1.03 0 1.42 0s0.39 1.03 0 1.42zM26 22l2-2c0.39-0.39 0.39-1.03 0-1.42L24 18l-2 2c-0.39 0.39-0.39 1.03 0 1.42l2 2c0.39 0.39 1.03 0.39 1.42 0L26 20.58c0.39-0.39 0.39-1.03 0-1.42z" />
   `,
-  "finanças para quem mora sozinho": `
+  "financas-para-quem-mora-sozinho": `
     <path d="M3 21v-2a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2H3z" />
     <path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
     <rect width="4" height="6" x="14" y="3" />
@@ -22,7 +22,7 @@ const ICONES: { [key: string]: string } = {
     <circle cx="18" cy="5" r="1" />
     <circle cx="18" cy="17" r="1" />
   `,
-  "finanças para neurodivergentes": `
+  "financas-para-neurodivergentes": `
     <path d="M2 12s3-4 10-4 10 4 10 4-3 4-10 4-10-4-10-4z" />
     <path d="M2 16s3-4 10-4 10 4 10 4-3 4-10 4-10-4-10-4z" />
     <path d="M6 20c-1 0-2-1-2-2s1-2 2-2 2 1 2 2-1 2-2 2zM12 20c-1 0-2-1-2-2s1-2 2-2 2 1 2 2-1 2-2 2zM18 20c-1 0-2-1-2-2s1-2 2-2 2 1 2 2-1 2-2 2z" />
@@ -32,7 +32,7 @@ const ICONES: { [key: string]: string } = {
     <circle cx="8" cy="16" r="1" />
     <circle cx="16" cy="18" r="1" />
   `,
-  "finanças para famílias": `
+  "financas-para-familias": `
     <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" />
     <circle cx="8" cy="14" r="2" />
     <circle cx="16" cy="14" r="2" />
@@ -47,13 +47,9 @@ const ICONES: { [key: string]: string } = {
   `,
 };
 
-function iconePara(nicheName?: string | null): string {
-  if (!nicheName) return ICONES["default"]!;
-  const chave = nicheName.toLowerCase();
-  for (const [k, v] of Object.entries(ICONES)) {
-    if (chave.includes(k)) return v;
-  }
-  return ICONES["default"]!;
+function iconePara(nicheSlug?: string | null): string {
+  if (!nicheSlug) return ICONES["default"]!;
+  return ICONES[nicheSlug] ?? ICONES["default"]!;
 }
 
 type Tamanho = { w: number; h: number; letra: string };
@@ -73,8 +69,7 @@ export function DefaultCover({
   className?: string | undefined;
   size?: "sm" | "md" | "lg";
 }) {
-  const nome = post.niche?.name ?? "";
-  const svg = iconePara(nome);
+  const svg = iconePara(post.niche?.slug);
   const getTamanho = (s?: "sm" | "md" | "lg"): Tamanho => {
     if (!s) return TAMANHOS["md"] as Tamanho;
     return (TAMANHOS[s] ?? TAMANHOS["md"]) as Tamanho;

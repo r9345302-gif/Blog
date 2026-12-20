@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Bookmark, Check } from "lucide-react";
 import type { Post } from "@/lib/types";
-import type { GrupoComAssuntos } from "@/lib/taxonomy";
+import { nomeCurto, type GrupoComAssuntos } from "@/lib/taxonomy";
 import { useSalvos } from "@/lib/salvos";
 import { ListCard, Meta, minutosDeLeitura } from "./PostCards";
 
@@ -325,7 +325,7 @@ export function ColunaDireto({
                     {p.title}
                   </span>
                   <span className="mt-[3px] block text-[13px] font-semibold text-muted-foreground">
-                    {p.niche ? `${p.niche.name} · ` : ""}
+                    {p.niche ? `${nomeCurto(p.niche.slug, p.niche.name)} · ` : ""}
                     {minutosDeLeitura(p)} min
                   </span>
                 </Link>

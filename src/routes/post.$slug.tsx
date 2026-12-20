@@ -70,7 +70,7 @@ export const Route = createFileRoute("/post/$slug")({
       site,
       tags: (post.tags ?? []).map((t) => t.name),
       imageAlt: post.cover_alt?.trim() || post.title,
-      nicheName: post.niche?.name ?? "",
+      nicheName: post.niche ? nomeCurto(post.niche.slug, post.niche.name) : "",
       nicheSlug: post.niche?.slug ?? "",
     };
   },

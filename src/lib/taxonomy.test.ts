@@ -34,7 +34,8 @@ describe("taxonomia do menu", () => {
     const [a] = montarAssuntos([
       nicho("financas-para-quem-mora-sozinho", "Finanças para quem mora sozinho"),
     ]);
-    expect(a?.nomeCurto).toBe("Morar sozinho");
+    expect(a?.nomeCurto).toBe("Meu canto, minhas contas");
+    expect(a?.nome).toBe("Meu canto, minhas contas");
     expect(a?.grupoSlug).toBe("casa");
     expect(a?.descricaoCurta.length).toBeLessThanOrEqual(120);
   });
@@ -63,7 +64,7 @@ describe("taxonomia do menu", () => {
       ]),
     );
     expect(grupos.map((g) => g.slug)).toEqual(["casa", "bolso"]);
-    expect(grupos[0]?.assuntos[0]?.nomeCurto).toBe("Casais");
+    expect(grupos[0]?.assuntos[0]?.nomeCurto).toBe("Dois bolsos, um plano");
   });
 
   it("mantém os nomes atuais dos grupos", () => {

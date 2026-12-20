@@ -449,6 +449,28 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
       candidatos.push({ value, label: frase.slice(0, 90), peso });
     }
   }
+  // Números por extenso com unidade ("trinta dias", "cem reais", "três
+  // meses") também são dados reais do texto: muitos artigos antigos tiveram
+  // os valores com %/R$ saneados e só restou a forma escrita. "um/uma" fica
+  // fora (genérico demais). O valor vira algarismo; o label é a frase.
+  const porExtenso: Record<string, number> = {
+    dois: 2, duas: 2, "três": 3, tres: 3, quatro: 4, cinco: 5, seis: 6,
+    sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30,
+    quarenta: 40, cinquenta: 50, sessenta: 60, noventa: 90, cem: 100,
+  };
+  const padraoExtenso =
+    /\b(dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|anos|semanas|horas|minutos|contas|passos|vezes|reais|salários)\b/gi;
+  for (const frase of frases) {
+    if (frase.length < 35 || frase.length > 200) continue;
+    for (const m of frase.matchAll(padraoExtenso)) {
+      const n = porExtenso[m[1].toLowerCase()];
+      if (!n) continue;
+      const value = m[2].toLowerCase() === "reais" ? `R$ ${n}` : `${n} ${m[2].toLowerCase()}`;
+      const chave = value.replace(/\s/g, "");
+      if (usados.has(chave) || candidatos.some((c) => c.value.replace(/\s/g, "") === chave)) continue;
+      candidatos.push({ value, label: frase.slice(0, 90), peso: 1 });
+    }
+  }
   candidatos.sort((a, b) => b.peso - a.peso);
   for (const c of candidatos) {
     if (out.length >= 3) break;
