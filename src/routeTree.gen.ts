@@ -15,9 +15,11 @@ import { Route as ArquivoRouteImport } from './routes/arquivo'
 import { Route as AssuntosRouteImport } from './routes/assuntos'
 import { Route as BuscaRouteImport } from './routes/busca'
 import { Route as ComecarRouteImport } from './routes/comecar'
+import { Route as ContatoRouteImport } from './routes/contato'
 import { Route as FerramentasRouteImport } from './routes/ferramentas'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as SobreRouteImport } from './routes/sobre'
+import { Route as TermosRouteImport } from './routes/termos'
 import { Route as AutorSlugRouteImport } from './routes/autor.$slug'
 import { Route as NichoSlugRouteImport } from './routes/nicho.$slug'
 import { Route as PostSlugRouteImport } from './routes/post.$slug'
@@ -54,6 +56,11 @@ const ComecarRoute = ComecarRouteImport.update({
   path: '/comecar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContatoRoute = ContatoRouteImport.update({
+  id: '/contato',
+  path: '/contato',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FerramentasRoute = FerramentasRouteImport.update({
   id: '/ferramentas',
   path: '/ferramentas',
@@ -67,6 +74,11 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
 const SobreRoute = SobreRouteImport.update({
   id: '/sobre',
   path: '/sobre',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AutorSlugRoute = AutorSlugRouteImport.update({
@@ -102,9 +114,11 @@ export interface FileRoutesByFullPath {
   '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
   '/comecar': typeof ComecarRoute
+  '/contato': typeof ContatoRoute
   '/ferramentas': typeof FerramentasRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
+  '/termos': typeof TermosRoute
   '/autor/$slug': typeof AutorSlugRoute
   '/nicho/$slug': typeof NichoSlugRoute
   '/post/$slug': typeof PostSlugRoute
@@ -118,9 +132,11 @@ export interface FileRoutesByTo {
   '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
   '/comecar': typeof ComecarRoute
+  '/contato': typeof ContatoRoute
   '/ferramentas': typeof FerramentasRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
+  '/termos': typeof TermosRoute
   '/autor/$slug': typeof AutorSlugRoute
   '/nicho/$slug': typeof NichoSlugRoute
   '/post/$slug': typeof PostSlugRoute
@@ -135,9 +151,11 @@ export interface FileRoutesById {
   '/assuntos': typeof AssuntosRoute
   '/busca': typeof BuscaRoute
   '/comecar': typeof ComecarRoute
+  '/contato': typeof ContatoRoute
   '/ferramentas': typeof FerramentasRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sobre': typeof SobreRoute
+  '/termos': typeof TermosRoute
   '/autor/$slug': typeof AutorSlugRoute
   '/nicho/$slug': typeof NichoSlugRoute
   '/post/$slug': typeof PostSlugRoute
@@ -153,9 +171,11 @@ export interface FileRouteTypes {
     | '/assuntos'
     | '/busca'
     | '/comecar'
+    | '/contato'
     | '/ferramentas'
     | '/privacidade'
     | '/sobre'
+    | '/termos'
     | '/autor/$slug'
     | '/nicho/$slug'
     | '/post/$slug'
@@ -169,9 +189,11 @@ export interface FileRouteTypes {
     | '/assuntos'
     | '/busca'
     | '/comecar'
+    | '/contato'
     | '/ferramentas'
     | '/privacidade'
     | '/sobre'
+    | '/termos'
     | '/autor/$slug'
     | '/nicho/$slug'
     | '/post/$slug'
@@ -185,9 +207,11 @@ export interface FileRouteTypes {
     | '/assuntos'
     | '/busca'
     | '/comecar'
+    | '/contato'
     | '/ferramentas'
     | '/privacidade'
     | '/sobre'
+    | '/termos'
     | '/autor/$slug'
     | '/nicho/$slug'
     | '/post/$slug'
@@ -202,9 +226,11 @@ export interface RootRouteChildren {
   AssuntosRoute: typeof AssuntosRoute
   BuscaRoute: typeof BuscaRoute
   ComecarRoute: typeof ComecarRoute
+  ContatoRoute: typeof ContatoRoute
   FerramentasRoute: typeof FerramentasRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   SobreRoute: typeof SobreRoute
+  TermosRoute: typeof TermosRoute
   AutorSlugRoute: typeof AutorSlugRoute
   NichoSlugRoute: typeof NichoSlugRoute
   PostSlugRoute: typeof PostSlugRoute
@@ -256,6 +282,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComecarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contato': {
+      id: '/contato'
+      path: '/contato'
+      fullPath: '/contato'
+      preLoaderRoute: typeof ContatoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ferramentas': {
       id: '/ferramentas'
       path: '/ferramentas'
@@ -275,6 +308,13 @@ declare module '@tanstack/react-router' {
       path: '/sobre'
       fullPath: '/sobre'
       preLoaderRoute: typeof SobreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/autor/$slug': {
@@ -322,9 +362,11 @@ const rootRouteChildren: RootRouteChildren = {
   AssuntosRoute: AssuntosRoute,
   BuscaRoute: BuscaRoute,
   ComecarRoute: ComecarRoute,
+  ContatoRoute: ContatoRoute,
   FerramentasRoute: FerramentasRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   SobreRoute: SobreRoute,
+  TermosRoute: TermosRoute,
   AutorSlugRoute: AutorSlugRoute,
   NichoSlugRoute: NichoSlugRoute,
   PostSlugRoute: PostSlugRoute,

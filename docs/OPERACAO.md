@@ -344,3 +344,19 @@ e na leitura pública em `src/lib/api.ts`), incluindo as terminações
 título de 18/12/2026; em 19/12, 16 dos 44 títulos publicados estavam sem
 acento. A correção é só de exibição para os artigos antigos — o banco não é
 reescrito — e nunca toca em URL/slug nem código.
+
+## Preparação para o Google AdSense (dez/2026)
+
+- Páginas institucionais no ar e no rodapé: `/sobre/`, `/contato/`, `/privacidade/` (cookies,
+  AdSense/terceiros, LGPD) e `/termos/` (conteúdo educacional, IA com revisão). Todas no
+  sitemap e no prerender.
+- Contato: `pauta.blog.suporte@gmail.com`, em `blogConfig.contato.email`
+  (`src/data/blog.config.ts`) e na política de privacidade.
+- `public/ads.txt` existe como estrutura com instruções; ao criar a conta AdSense, trocar o
+  comentário pela linha oficial com o publisher ID do dono (Sites → ads.txt no painel).
+- Banner de consentimento (`ConsentBanner`) guarda aceitar/recusar em
+  `pauta-consentimento-cookies` no navegador; quando o código de anúncios entrar, só
+  personalizar com "aceito".
+- Aplicação: criar conta em adsense.google.com com o domínio pautablog.com.br, colar o código
+  de verificação que o painel fornecer, aguardar a análise (dias a 2–4 semanas) e só então
+  ativar anúncios e a linha do ads.txt.

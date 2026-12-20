@@ -503,10 +503,31 @@ export function SiteFooter() {
           <p className="m-0">
             © {new Date().getFullYear()} {nome} ·{" "}
             <Link
+              to="/sobre"
+              className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
+            >
+              Sobre
+            </Link>{" "}
+            ·{" "}
+            <Link
+              to="/contato"
+              className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
+            >
+              Contato
+            </Link>{" "}
+            ·{" "}
+            <Link
               to="/privacidade"
               className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
             >
               Privacidade
+            </Link>{" "}
+            ·{" "}
+            <Link
+              to="/termos"
+              className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
+            >
+              Termos
             </Link>
           </p>
         </div>

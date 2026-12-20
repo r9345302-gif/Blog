@@ -36,7 +36,7 @@ export const blogConfig = {
    * CONFIRMAR COM O DONO.
    */
   contato: {
-    email: "",
+    email: "pauta.blog.suporte@gmail.com",
   },
 
   /** Compartilhamento (Fase 2 usa esta lista na ordem). */

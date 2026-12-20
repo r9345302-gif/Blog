@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import archivoLatin from "../assets/fonts/archivo-latin.woff2?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteFooter, SiteHeader } from "@/components/blog/SiteChrome";
+import { ConsentBanner } from "@/components/blog/ConsentBanner";
 // Toasts só existem no admin: fora dele, o sonner não entra no bundle público.
 const Toaster = lazy(() =>
   import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })),
@@ -233,6 +234,7 @@ function RootComponent() {
             <Outlet />
           </main>
           <SiteFooter />
+          <ConsentBanner />
         </div>
       )}
       {isAdmin && (

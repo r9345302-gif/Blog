@@ -163,7 +163,7 @@ export function CorpoDoArtigo({
           data-article-link="true"
           href={withBase(
             href.replace(
-              /^(\/(?:post|tag|nicho|autor)\/[^/?#]+|\/(?:sobre|arquivo|assuntos|ferramentas|privacidade))(?=[?#]|$)/,
+              /^(\/(?:post|tag|nicho|autor)\/[^/?#]+|\/(?:sobre|arquivo|assuntos|ferramentas|privacidade|contato|termos))(?=[?#]|$)/,
               "$1/",
             ),
           )}

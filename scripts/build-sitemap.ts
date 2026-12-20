@@ -112,6 +112,8 @@ const urls = [
   { loc: "/comecar", pri: "0.7" },
   { loc: "/sobre", pri: "0.3" },
   { loc: "/privacidade", pri: "0.3" },
+  { loc: "/contato", pri: "0.3" },
+  { loc: "/termos", pri: "0.3" },
   // Assunto sem nenhum artigo publicado fica fora: a página existe, mas é noindex até estrear.
   ...niches
     .filter((n) => posts.some((p) => p.niche_id === n.id))

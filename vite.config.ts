@@ -105,6 +105,8 @@ export default defineConfig({
             "/comecar/",
             "/sobre/",
             "/privacidade/",
+            "/contato/",
+            "/termos/",
             "/busca/",
             "/admin/",
             "/ferramentas/",

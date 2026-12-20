@@ -1,0 +1,5 @@
+# ads.txt do Pauta — vendedores autorizados de publicidade.
+# Ao criar a conta no Google AdSense, substitua esta linha pela linha oficial
+# gerada no painel (Sites > ads.txt), no formato:
+# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
+# Não invente o publisher ID: ele vem da conta do dono do site.
