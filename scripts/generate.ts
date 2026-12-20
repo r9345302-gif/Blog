@@ -37,7 +37,6 @@ import {
 } from "../src/lib/cadencia.ts";
 import { prepararClusterDividas } from "./cluster-dividas.ts";
 import { completarFatosAntigos } from "./completar-fatos.ts";
-import { renomearTemas } from "./renomear-temas.ts";
 import {
   isFlatMarkdown,
   nextRun,
@@ -373,7 +372,6 @@ async function main() {
   let summary = "";
   let cadenceState: CadenceState | null = null;
   let fatosAtualizados = 0;
-  let temasAtualizados = 0;
   try {
     await beat({ last_run_at: new Date().toISOString() });
     const { data: secret } = await db.from("secret_settings").select("*").eq("id", 1).single();
@@ -382,14 +380,6 @@ async function main() {
     // scripts/cluster-dividas.ts): registra o item da vez na fila também fora
     // da janela, sem gerar/publicar nada. Erro aqui interrompe a rodada para
     // nenhum outro nicho furar a sequência aprovada em silêncio.
-    // Gancho temporário (2026-12-19): renomear os temas no banco (slug/URL
-    // intactos). Roda antes do cluster, que busca nicho por slug. Falha
-    // aqui não pode derrubar a rodada nem a cadência.
-    try {
-      temasAtualizados = (await renomearTemas(db)).atualizados;
-    } catch (e) {
-      console.warn(`📌 TEMAS: renomeação falhou nesta rodada: ${e instanceof Error ? e.message : e}`);
-    }
     const cluster = await prepararClusterDividas(db);
     // Gancho temporário (2026-12-19): completar "O tema em números" dos
     // artigos antigos com menos de 3 dados, em lotes, sem publicar nada
@@ -761,7 +751,7 @@ async function main() {
     throw e;
   } finally {
     // O conteúdo público mudou desde o último pedido de recriação? (post aprovado, configuração editada, etc.)
-    let deploy = published > 0 || fatosAtualizados > 0 || temasAtualizados > 0;
+    let deploy = published > 0 || fatosAtualizados > 0;
     try {
       const { data: st, error: stErr } = await db
         .from("site_state")
