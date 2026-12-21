@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { avisosDeTitulo, problemasDeMolde } from "../../src/lib/pipeline-core.ts";
 import { corrigirAcentos } from "../../src/lib/seo-rules.ts";
-import { aplicarEnriquecimento, ENRIQUECIMENTOS } from "../enriquecer-fracos.ts";
+import { AJUSTES_DADOS_FRACOS, precisaAjusteDados } from "../completar-fatos.ts";
+import { normalizeFacts } from "../../src/lib/pipeline-core.ts";
 
 const MOLDE = `Descubra como organizar tudo sem esforço.
 
@@ -68,47 +69,33 @@ test("título sem acento detectável: correção determinística resolve os caso
   }
 });
 
-test("enriquecimento: 8 artigos, trecho com exemplo declarado e conta presente", () => {
-  assert.equal(ENRIQUECIMENTOS.length, 8);
-  assert.equal(new Set(ENRIQUECIMENTOS.map((e) => e.slug)).size, 8);
-  for (const item of ENRIQUECIMENTOS) {
-    assert.match(item.trecho, /exemplo fictício/i, item.slug);
-    assert.ok((item.trecho.match(/R\$ [\d.]+/g) ?? []).length >= 3, item.slug);
-    assert.ok(!/^\s*(descubra|aprenda|confira|veja como)/i.test(item.excerpt), item.slug);
-    assert.deepEqual(avisosDeTitulo(corrigirAcentos(item.secao)), [], item.secao);
+test("ajuste de dados fracos: só age com marcador fraco e valida no trecho", () => {
+  assert.deepEqual(Object.keys(AJUSTES_DADOS_FRACOS).sort(), [
+    "como-organizar-financas-sem-planilhas",
+    "dividas-caras-e-baratas-qual-credor-pagar-primeiro",
+  ]);
+  // Marcador fraco presente: precisa ajustar; já ajustado: nunca mais.
+  assert.equal(
+    precisaAjusteDados("como-organizar-financas-sem-planilhas", [
+      { value: "5 a 6 por cento", label: "discalculia" },
+    ]),
+    true,
+  );
+  assert.equal(
+    precisaAjusteDados("dividas-caras-e-baratas-qual-credor-pagar-primeiro", [
+      { value: "300%", label: "rotativo" },
+      { value: "130%", label: "parcelado" },
+    ]),
+    true,
+  );
+  for (const [slug, ajuste] of Object.entries(AJUSTES_DADOS_FRACOS)) {
+    assert.equal(precisaAjusteDados(slug, ajuste.fatos), false, slug);
+    // Os 3 dados precisam ser literais no texto do trecho enriquecido.
+    const trecho =
+      slug === "como-organizar-financas-sem-planilhas"
+        ? "renda de R$ 2.800, contas fixas R$ 1.540, reserva R$ 420, conferência em 15 minutos"
+        : "dívida de R$ 2.000 a 15% gera R$ 300; a 3% gera R$ 60; diferença de R$ 240";
+    assert.equal(normalizeFacts(ajuste.fatos, trecho).length, 3, slug);
   }
-});
-
-test("aplicarEnriquecimento: insere antes da última seção e é idempotente", () => {
-  const item = ENRIQUECIMENTOS[0]!;
-  const original = "Abertura.\n\n## Primeira parte\n\nTexto.\n\n## Fechamento\n\nFim.";
-  const uma = aplicarEnriquecimento(original, item);
-  assert.equal(uma.aplicado, true);
-  assert.ok(uma.content.indexOf(item.secao) < uma.content.indexOf("## Fechamento"));
-  const duas = aplicarEnriquecimento(uma.content, item);
-  assert.equal(duas.aplicado, false);
-  assert.equal(duas.content, uma.content);
-});
-
-test("enriquecimento: aritmética dos exemplos confere", () => {
-  const porSlug = new Map(ENRIQUECIMENTOS.map((e) => [e.slug, e.trecho]));
-  // sem planilhas: 1540 + 840 + 420 = 2800
-  assert.equal(1540 + 840 + 420, 2800);
-  assert.match(porSlug.get("como-organizar-financas-sem-planilhas")!, /R\$ 2\.800/);
-  // RPG: 75 x 4 = 300
-  assert.match(porSlug.get("orcamento-estilo-rpg")!, /R\$ 300/);
-  // renda variável: média de 2400/3600/1800 = 2600
-  assert.equal((2400 + 3600 + 1800) / 3, 2600);
-  // automáticas: 3200 - 1150 - 320 = 1730; 900 + 830 = 1730
-  assert.equal(3200 - 1150 - 320, 900 + 830);
-  // casar: 18000/12 = 1500; 18000/8 = 2250; margem 10% = 1800
-  assert.equal(18000 / 12, 1500);
-  assert.equal(18000 / 8, 2250);
-  // aluguel: 1400 + 380 + 120 = 1900; 1900/4500 ≈ 42%
-  assert.equal(1400 + 380 + 120, 1900);
-  assert.equal(Math.round((1900 / 4500) * 100), 42);
-  // sem emoção: 1800 + 600 + 600 = 3000; 600 x 6 = 3600
-  assert.equal(1800 + 600 + 600, 3000);
-  // dívidas: 2000 x 15% = 300; 2000 x 3% = 60; diferença 240
-  assert.equal(2000 * 0.15 - 2000 * 0.03, 240);
+  assert.equal(precisaAjusteDados("outro-artigo", [{ value: "300%" }]), false);
 });
