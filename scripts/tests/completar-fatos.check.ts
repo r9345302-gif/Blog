@@ -139,7 +139,7 @@ test("artigo novo com só 2 dados: reforço completa e publica com 3", () => {
   );
   const sim = new Sim(db);
   try {
-    sim.tick(D(0, 9, 5), { "*": "dois-dados" });
+    sim.tick(D(0, 9, 50), { "*": "dois-dados" });
     const post = sim.state.db.posts[0];
     assert.equal(post.status, "published");
     assert.equal(post.hero_facts.length, 3);
@@ -180,7 +180,7 @@ test("pendente só por falta do 3º dado: reprocessa, completa e publica na jane
   });
   const sim = new Sim(db);
   try {
-    sim.tick(D(0, 9, 20), { "*": "dois-dados" });
+    sim.tick(D(0, 9, 50), { "*": "dois-dados" });
     const post = sim.state.db.posts.find((p: any) => p.id === "pDoisDados");
     assert.equal(post.status, "published");
     assert.equal(post.hero_facts.length, 3);

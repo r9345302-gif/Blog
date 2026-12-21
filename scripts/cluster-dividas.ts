@@ -126,8 +126,15 @@ interface NicheRow {
   source_mode?: boolean;
 }
 
-/** Tentativas de reprocessamento automático antes de a sequência seguir sem o item. */
-export const CLUSTER_MAX_TENTATIVAS_PENDENTE = 6;
+/**
+ * Tentativas de reprocessamento automático antes de a sequência seguir sem
+ * o item. Era 6 até 2026-12-21: o item 5 (bets) caiu em revisão e queimou
+ * a janela das 9h em reprocessamentos até ~9h58, quando o item 6 saiu.
+ * Com 2, um item preso destrava na mesma janela e o próximo publica nela;
+ * o pendente continua sendo reprocessado fora da sequência (teto diário
+ * próprio), sem publicar incompleto.
+ */
+export const CLUSTER_MAX_TENTATIVAS_PENDENTE = 2;
 /** Idade máxima esperando revisão antes de a sequência seguir sem o item. */
 export const CLUSTER_MAX_ESPERA_HORAS = 48;
 

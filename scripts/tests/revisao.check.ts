@@ -384,7 +384,7 @@ test("robô reprocessa o pendente mais antigo, publica saneado e registra a tent
   });
   const sim = new Sim(db);
   try {
-    sim.tick(D(0, 9));
+    sim.tick(D(0, 9, 50));
     const post = sim.state.db.posts.find((p: any) => p.id === "pPendente");
     assert.equal(post.status, "published");
     assert.doesNotMatch(post.content, /80\s*%/);
@@ -425,7 +425,7 @@ test("fila de revisão grande e antiga gera alerta registrado (sem repetir a cad
     });
   const sim = new Sim(db);
   try {
-    sim.tick(D(0, 9));
+    sim.tick(D(0, 9, 50));
     sim.tick(D(0, 10));
     const alertas = sim.state.db.pipeline_runs.filter((r: any) => r.step === "alert");
     assert.equal(alertas.length, 1, "alerta deduplicado em 24 h");

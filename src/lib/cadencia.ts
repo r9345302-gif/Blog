@@ -16,7 +16,11 @@
 export const CADENCE_HOURS = [9, 15] as const;
 export const CADENCE_MAX_PER_DAY = 2;
 
-export type CadenceBlock = "fora-da-janela" | "janela-usada" | "teto-do-dia";
+export type CadenceBlock =
+  | "fora-da-janela"
+  | "aguardando-horario-variavel"
+  | "janela-usada"
+  | "teto-do-dia";
 
 export interface CadenceState {
   timezone: string;
@@ -34,6 +38,22 @@ export interface CadenceState {
   nextWindowAt: string;
   /** Hora local da próxima janela (9 ou 15). */
   nextWindowHour: number;
+  /** Minuto-alvo variável da janela atual/próxima (3–47), determinístico por dia+janela. */
+  targetMinute: number;
+}
+
+/**
+ * Minuto-alvo da janela: varia dia a dia e entre janelas (3–47), de forma
+ * determinística (mesmo dia+janela = mesmo alvo em qualquer rodada, sem
+ * estado no banco), para o blog não publicar sempre no mesmo minuto —
+ * padrão de automação visível para buscadores e leitores. Nunca antes da
+ * abertura da janela e nunca tarde a ponto de arriscar perdê-la: mesmo com
+ * geração de ~5 min e uma retentativa, sobra janela de sobra.
+ */
+export function cadenceTargetMinute(year: number, month: number, day: number, hour: number): number {
+  let h = (year * 372 + month * 31 + day) * 2654435761 + hour * 40503;
+  h ^= h >> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >> 15;
+  return 3 + (Math.abs(h) % 45); // 3..47
 }
 
 /** Fuso válido (nome IANA); qualquer coisa inválida ou vazia vira America/Sao_Paulo. */
@@ -89,8 +109,8 @@ function tzOffsetMs(date: Date, timeZone: string): number {
 }
 
 /** Instante UTC correspondente a uma hora de parede (dia local + hora) no fuso. */
-function wallToUtc(year: number, month: number, day: number, hour: number, timeZone: string): Date {
-  const wall = Date.UTC(year, month - 1, day, hour, 0, 0);
+function wallToUtc(year: number, month: number, day: number, hour: number, timeZone: string, minute = 0): Date {
+  const wall = Date.UTC(year, month - 1, day, hour, minute, 0);
   let ts = wall - tzOffsetMs(new Date(wall), timeZone);
   ts = wall - tzOffsetMs(new Date(ts), timeZone); // 2ª passada: horário de verão
   return new Date(ts);
@@ -136,25 +156,46 @@ export function evaluateCadence(
   const atHour = (dayOffset: number, hour: number) =>
     wallToUtc(today.year, today.month, today.day + dayOffset, hour, tz);
 
+  const targetMinute =
+    currentWindow != null
+      ? cadenceTargetMinute(today.year, today.month, today.day, currentWindow)
+      : cadenceTargetMinute(today.year, today.month, today.day, first);
+  const beforeTarget =
+    currentWindow != null &&
+    !windowUsed &&
+    today.hour === currentWindow &&
+    today.minute < targetMinute;
+
   let block: CadenceBlock | null = null;
   if (publishedToday >= CADENCE_MAX_PER_DAY) block = "teto-do-dia";
   else if (currentWindow == null) block = "fora-da-janela";
   else if (windowUsed) block = "janela-usada";
+  else if (beforeTarget) block = "aguardando-horario-variavel";
 
   const canPublish = block == null;
   let nextWindowAt: Date;
   let nextWindowHour: number;
   if (canPublish) {
-    nextWindowAt = atHour(0, currentWindow!);
+    nextWindowAt = wallToUtc(today.year, today.month, today.day, currentWindow!, tz, targetMinute);
+    nextWindowHour = currentWindow!;
+  } else if (block === "aguardando-horario-variavel") {
+    nextWindowAt = wallToUtc(today.year, today.month, today.day, currentWindow!, tz, targetMinute);
     nextWindowHour = currentWindow!;
   } else if (block === "fora-da-janela") {
-    nextWindowAt = atHour(0, first);
+    nextWindowAt = wallToUtc(today.year, today.month, today.day, first, tz, targetMinute);
     nextWindowHour = first;
   } else if (block === "janela-usada" && currentWindow === first) {
-    nextWindowAt = atHour(0, second);
+    nextWindowAt = wallToUtc(
+      today.year, today.month, today.day, second, tz,
+      cadenceTargetMinute(today.year, today.month, today.day, second),
+    );
     nextWindowHour = second;
   } else {
-    nextWindowAt = atHour(1, first);
+    const amanha = new Date(Date.UTC(today.year, today.month - 1, today.day + 1));
+    nextWindowAt = wallToUtc(
+      amanha.getUTCFullYear(), amanha.getUTCMonth() + 1, amanha.getUTCDate(), first, tz,
+      cadenceTargetMinute(amanha.getUTCFullYear(), amanha.getUTCMonth() + 1, amanha.getUTCDate(), first),
+    );
     nextWindowHour = first;
   }
 
@@ -167,6 +208,7 @@ export function evaluateCadence(
     windowStartedAt: currentWindow != null ? atHour(0, currentWindow).toISOString() : null,
     nextWindowAt: nextWindowAt.toISOString(),
     nextWindowHour,
+    targetMinute,
   };
 }
 
@@ -210,6 +252,8 @@ export function describeCadence(state: CadenceState): string {
     return `janela das ${state.currentWindow}h livre (${state.publishedToday}/${CADENCE_MAX_PER_DAY} hoje)`;
   if (state.block === "teto-do-dia")
     return `teto do dia atingido (${state.publishedToday}/${CADENCE_MAX_PER_DAY} hoje); próxima janela amanhã às ${hora}`;
+  if (state.block === "aguardando-horario-variavel")
+    return `janela das ${state.currentWindow}h aberta; horário variável de hoje ${state.currentWindow}h${String(state.targetMinute).padStart(2, "0")} (${state.publishedToday}/${CADENCE_MAX_PER_DAY} hoje)`;
   if (state.block === "janela-usada")
     return `janela das ${state.currentWindow}h já usada (${state.publishedToday}/${CADENCE_MAX_PER_DAY} hoje); próxima janela às ${hora}`;
   return `fora da janela (${state.publishedToday}/${CADENCE_MAX_PER_DAY} hoje); próxima janela às ${hora}`;

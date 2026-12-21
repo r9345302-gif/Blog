@@ -80,17 +80,17 @@ test("sequência exata nas janelas: 1 e 2 no dia 1, 3 e 4 (mesmo nicho) no dia 2
   const sim = new Sim(mundoCluster());
   try {
     sim.tick(D(0, 8, 30)); // registro antes da janela
-    sim.tick(D(0, 9, 5)); // item 1 — Sair das dívidas
+    sim.tick(D(0, 9, 50)); // item 1 — Sair das dívidas
     assert.equal(sim.state.db.posts.length, 1);
     sim.tick(D(0, 12)); // janela usada: nada
     assert.equal(sim.state.db.posts.length, 1);
-    sim.tick(D(0, 15, 5)); // item 2 — Primeiros passos
+    sim.tick(D(0, 15, 50)); // item 2 — Primeiros passos
     assert.equal(sim.state.db.posts.length, 2);
     sim.tick(D(0, 16)); // teto do dia
     assert.equal(sim.state.db.posts.length, 2);
-    sim.tick(D(1, 9, 5)); // item 3 — Sair das dívidas
+    sim.tick(D(1, 9, 50)); // item 3 — Sair das dívidas
     assert.equal(sim.state.db.posts.length, 3);
-    const r = sim.tick(D(1, 15, 5)); // item 4 — Sair das dívidas de novo no mesmo dia
+    const r = sim.tick(D(1, 15, 50)); // item 4 — Sair das dívidas de novo no mesmo dia
     assert.equal(sim.state.db.posts.length, 4, "item 4 sai na janela das 15h");
     assert.match(r.stdout, /📌 CLUSTER DÍVIDAS: janela reservada ao item 4\/8/);
     assert.deepEqual(
@@ -118,7 +118,7 @@ test("sem os nichos do cluster, loga explícito e o robô segue normal", () => {
   );
   const sim = new Sim(db);
   try {
-    const r = sim.tick(D(0, 9, 5));
+    const r = sim.tick(D(0, 9, 50));
     assert.match(r.stdout, /📌 CLUSTER DÍVIDAS: nicho\(s\) não encontrado\(s\)/);
     assert.equal(sim.state.db.posts.length, 1, "fluxo normal não é bloqueado");
   } finally {
