@@ -9,7 +9,15 @@
  * Remoção: quando o log disser que não resta nenhum, apagar este arquivo,
  * a chamada em scripts/generate.ts e scripts/tests/completar-fatos.check.ts.
  */
-import { completarHeroFacts, normalizeFacts, type HeroFact } from "../src/lib/pipeline-core.ts";
+import {
+  completarHeroFacts,
+  corrigirPalavrasTrocadas,
+  errosDePalavraTrocada,
+  limparReferenciasSemRelacao,
+  metaSemFormula,
+  normalizeFacts,
+  type HeroFact,
+} from "../src/lib/pipeline-core.ts";
 
 const LOTE = 6;
 
@@ -55,11 +63,47 @@ export function precisaAjusteDados(slug: string, heroFacts: unknown): boolean {
   return ajuste.marcadores.some((m) => valores.some((v) => v.includes(m)));
 }
 
+/**
+ * Correção pontual de texto publicado (aprovada em 2026-12-22): o artigo do
+ * supermercado saiu com "Complete com idosas semanais" (era "idas semanais"),
+ * descrição abrindo com "Aprenda" e referências oficiais sem relação com o
+ * tema (INSS/DAS do MEI). Correção determinística e idempotente, só neste
+ * slug: palavra trocada conhecida, meta sem fórmula e bibliografia só do
+ * que o corpo cita. Slug/URL intactos; log 📌 CORREÇÃO; depois de corrigido,
+ * nunca mais toca. Reauditoria: a troca é conferida por
+ * errosDePalavraTrocada antes/depois e nenhum número/afirmação muda.
+ */
+export const CORRECAO_SUPERMERCADO_SLUG = "como-economizar-no-supermercado";
+
+export function corrigirArtigoSupermercado(post: {
+  slug: string;
+  excerpt?: string | null;
+  meta_description?: string | null;
+  content: string;
+}): { content: string; meta_description: string; alteracoes: string[] } | null {
+  if (post.slug !== CORRECAO_SUPERMERCADO_SLUG) return null;
+  const alteracoes: string[] = [];
+  const palavra = corrigirPalavrasTrocadas(post.content ?? "");
+  if (palavra.correcoes.length) alteracoes.push(...palavra.correcoes);
+  const refs = limparReferenciasSemRelacao(palavra.texto);
+  if (refs.removidas.length)
+    alteracoes.push(`referências sem relação removidas: ${refs.removidas.join("; ")}`);
+  const meta = metaSemFormula(post.meta_description ?? "", post.excerpt ?? "");
+  if (meta.corrigiu) alteracoes.push("descrição/meta com fórmula substituída");
+  if (!alteracoes.length) return null;
+  // Reauditoria determinística da correção: nenhum erro de palavra trocada
+  // pode restar; se restar, não grava correção parcial.
+  if (errosDePalavraTrocada(refs.content).length) return null;
+  return { content: refs.content, meta_description: meta.meta, alteracoes };
+}
+
 interface PostFatos {
   id: string;
   slug: string;
   title: string;
   niche_id: string;
+  excerpt?: string | null;
+  meta_description?: string | null;
   content: string;
   hero_facts?: unknown;
 }
@@ -71,11 +115,37 @@ export async function completarFatosAntigos(
 ): Promise<{ atualizados: number; restantes: number; semSustento: string[] }> {
   const { data: posts, error } = await db
     .from("posts")
-    .select("id,slug,title,niche_id,content,hero_facts")
+    .select("id,slug,title,niche_id,excerpt,meta_description,content,hero_facts")
     .eq("status", "published")
     .order("published_at", { ascending: true })
     .limit(200);
   if (error) throw error;
+  // Correção pontual do supermercado primeiro: determinística, sem Gemini,
+  // conta como atualização para o site reconstruir na mesma rodada.
+  let correcoesAplicadas = 0;
+  for (const post of (posts ?? []) as PostFatos[]) {
+    const correcao = corrigirArtigoSupermercado(post);
+    if (!correcao) continue;
+    const { error: upErr } = await db
+      .from("posts")
+      .update({
+        content: correcao.content,
+        meta_description: correcao.meta_description,
+        word_count: correcao.content.split(/\s+/).filter(Boolean).length,
+      })
+      .eq("id", post.id)
+      .eq("status", "published");
+    if (upErr) {
+      console.log(`📌 CORREÇÃO: erro ao corrigir ${post.slug}: ${upErr.message}`);
+      continue;
+    }
+    correcoesAplicadas++;
+    post.content = correcao.content;
+    post.meta_description = correcao.meta_description;
+    console.log(
+      `📌 CORREÇÃO: ${post.slug} corrigido (${correcao.alteracoes.join("; ")}); slug intacto.`,
+    );
+  }
   // Inclui quem tem 3 mas com dado fraco/genérico (ano solto, número por
   // extenso, label vazio): normalizeFacts reprova e o completador refaz.
   // Ajustes pontuais primeiro: são determinísticos e não gastam Gemini.
@@ -92,7 +162,7 @@ export async function completarFatosAntigos(
     );
   if (!pendentes.length) {
     console.log("📌 FATOS: nenhum artigo publicado com menos de 3 dados; gancho pode ser removido.");
-    return { atualizados: 0, restantes: 0, semSustento: [] };
+    return { atualizados: correcoesAplicadas, restantes: 0, semSustento: [] };
   }
   const { data: keyRows } = await db.from("niche_api_keys").select("niche_id,api_key,model");
   const keys = new Map<string, { apiKey: string; model: string }>();
@@ -102,7 +172,7 @@ export async function completarFatosAntigos(
       keys.set(k.niche_id, { apiKey, model: String(k.model ?? "").trim() || "gemini-2.5-flash" });
   }
   const qualquerChave = [...keys.values()][0];
-  let atualizados = 0;
+  let atualizados = correcoesAplicadas;
   const semSustento: string[] = [];
   let tentativas = 0;
   for (const post of pendentes) {

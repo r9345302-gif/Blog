@@ -207,8 +207,10 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
       const orig = (prompt.split("===== TEXTO [1]")[1] || "").split("\n").slice(1).join(" ").trim();
       const blocks = [{ type: "h2", text: "Seção um" }];
       if (b === "copia") blocks.push({ type: "p", text: orig.slice(0, 2000) });
-      for (let i = 0; i < 13; i++)
+      for (let i = 0; i < 13; i++) {
+        if (i > 0 && i % 3 === 0 && i <= 9) blocks.push({ type: "h2", text: ["Seção dois","Seção três","Seção quatro"][i/3-1] });
         blocks.push({ type: "p", text: "texto novo ".repeat(50).trim() });
+      }
       blocks.push({
         type: "p",
         text:
@@ -253,8 +255,10 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
       const topic = /Tópico: "(.*)"/.exec(prompt)[1];
       const target = b === "curto" ? 700 : 1300;
       const blocks = [{ type: "h2", text: "Seção um" }];
-      for (let i = 0; i * 100 < target; i++)
+      for (let i = 0; i * 100 < target; i++) {
+        if (i > 0 && i % 3 === 0 && i <= 9) blocks.push({ type: "h2", text: ["Seção dois","Seção três","Seção quatro"][i/3-1] });
         blocks.push({ type: "p", text: "palavra ".repeat(100).trim() });
+      }
       if (b === "links")
         blocks.push({
           type: "p",
@@ -324,8 +328,10 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
       const ws = flat.split(/\s+/).filter(Boolean);
       const keep = b === "perde" ? Math.floor(ws.length * 0.3) : ws.length;
       const blocks = [{ type: "h2", text: "Reestruturado" }];
-      for (let i = 0; i < keep; i += 100)
+      for (let i = 0, n = 0; i < keep; i += 100, n++) {
+        if (n > 0 && n % 3 === 0 && n <= 9) blocks.push({ type: "h2", text: ["Parte dois","Parte três","Parte quatro"][n/3-1] });
         blocks.push({ type: "p", text: ws.slice(i, Math.min(i + 100, keep)).join(" ") });
+      }
       obj = { blocks };
     } else {
       const title = /TÍTULO ATUAL: (.*)/.exec(prompt)[1].replaceAll("Financas", "Finanças");
