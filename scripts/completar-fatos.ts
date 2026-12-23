@@ -10,11 +10,15 @@
  * a chamada em scripts/generate.ts e scripts/tests/completar-fatos.check.ts.
  */
 import {
+  avisosForaDeTema,
+  citacaoLegalSemFontes,
   completarHeroFacts,
   corrigirAcentosConteudo,
   corrigirPalavrasTrocadas,
   errosDePalavraTrocada,
   errosMecanicos,
+  exemploSemConta,
+  frasesDeBastidor,
   limparReferenciasSemRelacao,
   metaSemFormula,
   normalizeFacts,
@@ -230,6 +234,77 @@ export function corrigirArtigos22Dez(post: {
   };
 }
 
+
+/**
+ * Correção pontual do artigo da escala 6x1 (item 1 do cluster da virada,
+ * publicado 2026-12-23 9h22 Brasília; aprovada pelo Augusto no mesmo dia).
+ * Defeitos: "com atribuição" vazado do briefing, dois avisos fora de tema
+ * (DAS e dívida/juros, este disparado por "cartão de ponto"), EC 141/STF
+ * citados sem fontes e exemplo R$ 1.621 sem os resultados da divisão.
+ * Determinística, idempotente, só neste slug; as travas novas no pipeline
+ * (frasesDeBastidor, avisosForaDeTema, citacaoLegalSemFontes,
+ * exemploSemConta) impedem a repetição. Slug intacto, log 📌 CORREÇÃO,
+ * reauditoria determinística completa antes de gravar.
+ */
+export const CORRECAO_ESCALA_6X1_SLUG = "escala-6x1-acabou-o-que-conferir";
+
+const FONTES_ESCALA_6X1 =
+  "**Fontes consultadas:** [Planalto — Emenda Constitucional 141/2026](https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc141.htm) · [STF — regras de transição da jornada 5x2](https://noticias.stf.jus.br/postsnoticias/entenda-stf-vai-decidir-regras-de-transicao-para-implementacao-da-jornada-5x2)";
+
+export function corrigirArtigoEscala6x1(post: {
+  slug: string;
+  title?: string;
+  excerpt?: string | null;
+  content: string;
+}): { content: string; alteracoes: string[] } | null {
+  if (post.slug !== CORRECAO_ESCALA_6X1_SLUG) return null;
+  const alteracoes: string[] = [];
+  let content = post.content ?? "";
+  const trocar = (padrao: RegExp, para: string, rotulo: string) => {
+    if (!padrao.test(content)) return;
+    content = content.replace(padrao, para);
+    alteracoes.push(rotulo);
+  };
+  trocar(
+    /, com atribui[çc][ãa]o(?=[.!?])/giu,
+    "",
+    'frase de bastidor removida ("com atribuição")',
+  );
+  // Avisos fora de tema (texto exato dos avisos antigos e novos).
+  for (const aviso of [
+    /> \*\*Confira antes de pagar:\*\* valores de DAS e de salário mínimo[^\n]*\n?/g,
+    /> \*\*Confira antes de pagar:\*\* o valor do DAS do MEI[^\n]*\n?/g,
+    /> \*\*Compare o custo total:\*\* taxas de juros[^\n]*\n?/g,
+  ])
+    trocar(aviso, "", "aviso de saneamento fora de tema removido");
+  trocar(
+    /Em um exemplo fictício com um salário de R\$ 1\.621,00, a divisão anterior por 220 resultava em um valor hora menor do que a divisão atual por 210\./,
+    "Em um exemplo fictício com salário de R$ 1.621,00, a conta é: R$ 1.621,00 ÷ 220 = R$ 7,37 por hora no divisor antigo; R$ 1.621,00 ÷ 210 = R$ 7,72 por hora no divisor novo.",
+    "exemplo mostra os resultados da divisão (R$ 7,37 → R$ 7,72)",
+  );
+  if (!/fontes consultadas|referências oficiais/iu.test(content)) {
+    const marcador = content.indexOf(MARCADOR_LINKS_ALVO);
+    const bloco = `\n\n${FONTES_ESCALA_6X1}\n`;
+    content =
+      marcador >= 0
+        ? content.slice(0, marcador).trimEnd() + bloco + "\n" + content.slice(marcador)
+        : content.trimEnd() + bloco;
+    alteracoes.push("fontes oficiais acrescentadas (Planalto EC 141/2026 e STF)");
+  }
+  content = content.replace(/\n{3,}/g, "\n\n").trim();
+  if (!alteracoes.length) return null;
+  // Reauditoria determinística: nenhum dos defeitos pode restar.
+  if (
+    frasesDeBastidor(content).length ||
+    avisosForaDeTema(content).length ||
+    citacaoLegalSemFontes(content).length ||
+    exemploSemConta(content).length ||
+    errosMecanicos(post.title ?? "", post.excerpt ?? "", content).length
+  )
+    return null;
+  return { content, alteracoes };
+}
+
 /**
  * Passe de links internos (SEO 23/12/2026): artigo antigo linka 2–3
  * páginas-alvo (cluster, INSS, pilar do tema) com âncora descritiva, para
@@ -306,6 +381,27 @@ export async function completarFatosAntigos(
   // conta como atualização para o site reconstruir na mesma rodada.
   let correcoesAplicadas = 0;
   for (const post of (posts ?? []) as PostFatos[]) {
+    const correcaoEscala = corrigirArtigoEscala6x1(post);
+    if (correcaoEscala) {
+      const { error: upErr } = await db
+        .from("posts")
+        .update({
+          content: correcaoEscala.content,
+          word_count: correcaoEscala.content.split(/\s+/).filter(Boolean).length,
+        })
+        .eq("id", post.id)
+        .eq("status", "published");
+      if (upErr) {
+        console.log(`📌 CORREÇÃO: erro ao corrigir ${post.slug}: ${upErr.message}`);
+      } else {
+        correcoesAplicadas++;
+        post.content = correcaoEscala.content;
+        console.log(
+          `📌 CORREÇÃO: ${post.slug} corrigido (${correcaoEscala.alteracoes.join("; ")}); slug intacto.`,
+        );
+      }
+      continue;
+    }
     const correcao22 = corrigirArtigos22Dez(post);
     if (correcao22) {
       const { error: upErr } = await db

@@ -27,10 +27,12 @@ test("pauta da virada: 8 itens na ordem aprovada, com links e riscos no ângulo"
   );
   for (const item of CLUSTER_VIRADA) {
     assert.ok(item.titulo.endsWith("?"), item.titulo);
-    assert.ok(item.angulo.includes(`"${item.titulo}"`), "título aprovado no ângulo");
-    assert.match(item.angulo, /Links internos obrigatórios/);
-    assert.match(item.angulo, /Risco editorial:/);
+    assert.ok(item.angulo.includes(`"${item.titulo}"`), "título da pauta no ângulo");
+    assert.match(item.angulo, /Inclua no texto/);
+    assert.match(item.angulo, /Cuidado:/);
     assert.match(item.angulo, /\/post\/[a-z0-9-]+\//, "link interno com barra final");
+    // Briefing sem frase de bastidor vazável (defeito de 2026-12-23).
+    assert.doesNotMatch(item.angulo, /com atribuição|risco editorial|ângulo aprovado|título aprovado|links internos obrigatórios/i);
   }
   // Número sem fonte oficial não entra como fato: atribuição/ressalva no ângulo.
   assert.match(CLUSTER_VIRADA[1]!.angulo, /não oficial/);

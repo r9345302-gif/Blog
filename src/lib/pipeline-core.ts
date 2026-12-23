@@ -1143,7 +1143,10 @@ const ANTI_MOLDE_RULES = `Anti-molde 2.0 — varie de verdade, artigo a artigo, 
 - Promessa contável no título ("5 passos", "7 dicas") obriga listar exatamente esse número de itens numerados no texto.
 - Link interno entra em frase completa que o governa ("veja [título do artigo]"), nunca como fragmento solto no fim da frase.
 - Dado de destaque: número do próprio texto, fora de âncora de link, com rótulo completo; número de exemplo/cena imaginada só com o rótulo declarando o exemplo, nunca como média ou estatística.
-- Não repita o esqueleto do artigo anterior (abertura → por quê → passo a passo → FAQ → fecho): mude a ordem, tire ou acrescente tabela/FAQ/lista conforme o tema.`;
+- Não repita o esqueleto do artigo anterior (abertura → por quê → passo a passo → FAQ → fecho): mude a ordem, tire ou acrescente tabela/FAQ/lista conforme o tema.
+- Bastidor editorial nunca aparece no artigo: proibido "com atribuição", "risco editorial", "ângulo aprovado", "título aprovado", "links internos obrigatórios" e qualquer instrução da pauta copiada para o texto do leitor. Atribua nomeando a fonte ("segundo o STF", "a EC 141/2026 prevê"), nunca com a instrução de atribuir.
+- Citou lei, emenda, decreto ou decisão de tribunal: a seção de fontes oficiais precisa existir (o sistema a monta das evidências usadas); sem fonte oficial, não afirme a regra.
+- Exemplo com divisão mostra os resultados: "R$ 1.621 ÷ 220 = R$ 7,37; ÷ 210 = R$ 7,72", nunca só os divisores.`;
 
 /** Frases-clichê que denunciam texto de IA em massa (validação determinística). */
 const CLICHES_IA =
@@ -1307,6 +1310,88 @@ export function metaSemFormula(meta: string, excerpt: string): { meta: string; c
 }
 
 
+
+/**
+ * Travas permanentes dos defeitos de 2026-12-23 (artigo da escala 6x1,
+ * item 1 do cluster da virada). Causas provadas no código:
+ * - "com atribuição" vazou porque o briefing da pauta (scripts/cluster-virada.ts)
+ *   mistura fato e instrução editorial no mesmo campo e nenhuma validação
+ *   procurava frase de bastidor no texto final.
+ * - Avisos fora de tema: NOTAS_SANEAMENTO disparava por palavra solta
+ *   ("cartão" casava com "cartão de ponto"; "salário mínimo" puxava aviso de
+ *   DAS) e empilhava todos os avisos que casassem, sem revalidar o tema.
+ * - Lei/EC/STF sem fontes: a bibliografia só entra se houver fonte usada e
+ *   ninguém exigia fonte quando o texto cita norma/decisão.
+ * - Exemplo sem conta: nada conferia se a divisão mostrava o resultado.
+ * Determinístico e bloqueante em finishPost/reprocessamento: reescreve uma
+ * vez na geração e, persistindo, segura para revisão — nunca publica assim.
+ */
+const FRASES_BASTIDOR: { padrao: RegExp; rotulo: string }[] = [
+  { padrao: /\bcom atribui[çc][ãa]o\b/iu, rotulo: '"com atribuição" (instrução da pauta, não texto do leitor)' },
+  { padrao: /\brisco editorial\b/iu, rotulo: '"risco editorial" (bastidor da pauta)' },
+  { padrao: /[âÂaA]ngulo aprovado\b/u, rotulo: '"ângulo aprovado" (bastidor da pauta)' },
+  { padrao: /\bt[íi]tulo aprovado\b/iu, rotulo: '"título aprovado" (bastidor da pauta)' },
+  { padrao: /\blinks internos obrigat[óo]rios\b/iu, rotulo: '"links internos obrigatórios" (instrução ao robô)' },
+  { padrao: /\bconforme (?:o )?briefing\b|\bbriefing da pauta\b/iu, rotulo: 'menção a briefing da pauta' },
+  { padrao: /\binstru[çc][ãa]o editorial\b|\bpauta aprovada\b/iu, rotulo: 'instrução editorial vazada' },
+  { padrao: /exemplo datado e atribu[íi]do\b|atribu[íi]d[oa] e datad[oa]\b/iu, rotulo: 'instrução de atribuir/datar vazada' },
+];
+
+/** Frase de bastidor editorial no texto final = vazamento do briefing. */
+export function frasesDeBastidor(texto: string): string[] {
+  const out: string[] = [];
+  for (const f of FRASES_BASTIDOR)
+    if (f.padrao.test(texto ?? ""))
+      out.push(`frase de bastidor editorial no texto publicado: ${f.rotulo}`);
+  return out;
+}
+
+/**
+ * Exemplo fictício com divisão precisa mostrar o resultado da conta.
+ * Fixture real: "salário de R$ 1.621,00, a divisão anterior por 220
+ * resultava em um valor hora menor do que a divisão atual por 210" —
+ * divisores sem nenhum resultado (R$ 7,37 → R$ 7,72 não apareciam).
+ */
+export function exemploSemConta(content: string): string[] {
+  const out: string[] = [];
+  for (const paragrafo of String(content ?? "").split(/\n{2,}/)) {
+    if (!/exemplo|suponha|imagine|simula[çc][ãa]o/iu.test(paragrafo)) continue;
+    const divisores = [...paragrafo.matchAll(/(?:divis[ãa]o|dividid[oa]|dividir|÷|\/)\s*(?:anterior\s+|atual\s+)?(?:por\s+)?(\d{2,4})/giu)]
+      .map((m) => m[1]);
+    const valores = paragrafo.match(/R\$\s*[\d.]+(?:,\d{2})?/g) ?? [];
+    if (divisores.length >= 2 && valores.length < 3)
+      out.push(
+        `exemplo com divisão por ${[...new Set(divisores)].join(" e ")} sem mostrar os resultados da conta (mostre cada resultado em R$)`,
+      );
+    else if (divisores.length === 1 && valores.length < 2 && /R\$/.test(paragrafo))
+      out.push(
+        `exemplo com divisão por ${divisores[0]} sem mostrar o resultado da conta em R$`,
+      );
+  }
+  return [...new Set(out)];
+}
+
+/**
+ * Citação de norma/decisão (EC, lei, LC, decreto, STF/tribunal) exige seção
+ * de fontes/referências com link externo oficial no texto final. Sem fonte,
+ * não publica: a regra jurídica não pode ficar só na palavra do robô.
+ */
+export function citacaoLegalSemFontes(content: string): string[] {
+  const texto = String(content ?? "");
+  const cita =
+    /\bEC\s*\d+\/\d{4}\b|emenda constitucional\s*(?:n[ºo.]\s*)?\d+|\blei\s+(?:complementar\s+)?(?:n[ºo.]\s*)?\d[\d.]*\/\d{4}\b|\bLC\s*\d+\/\d{4}\b|\bdecreto\s+(?:n[ºo.]\s*)?\d[\d.]*\/\d{4}\b|decis[ãa]o do (?:STF|Supremo)|\bSTF\b[^.!?]{0,60}(?:decidiu|manteve|julgou|determinou)/iu.test(
+      texto,
+    );
+  if (!cita) return [];
+  const secao = texto.match(
+    /(?:refer[êe]ncias oficiais|fontes consultadas)[\s\S]*$/iu,
+  )?.[0] ?? "";
+  if (/\]\(https?:\/\/[^)]+\)/.test(secao)) return [];
+  return [
+    "artigo cita lei/emenda/decreto/decisão de tribunal sem seção de fontes oficiais com link: sem fonte oficial usada, não publica",
+  ];
+}
+
 /**
  * Defeitos mecânicos de 2026-12-22 e suas causas no código:
  * - "Oboleto": o texto tinha "O boleto", mas a capitular do CSS
@@ -1323,6 +1408,9 @@ export function metaSemFormula(meta: string, excerpt: string): { meta: string; c
 export function errosMecanicos(title: string, excerpt: string, content: string): string[] {
   const out: string[] = [];
   const texto = `${title}\n${excerpt}\n${content}`;
+  out.push(...frasesDeBastidor(texto));
+  out.push(...exemploSemConta(content));
+  out.push(...avisosForaDeTema(content));
   const primeiro = content
     .split(/\n{2,}/)
     .map((x) => x.trim())
@@ -1765,23 +1853,67 @@ const RESIDUOS_SANEAMENTO: { padrao: RegExp; descricao: string }[] = [
   },
 ];
 
-const NOTAS_SANEAMENTO: { quando: RegExp; nota: string; descricao: string }[] = [
+const NOTAS_SANEAMENTO: { id: string; quando: RegExp; nota: string; descricao: string }[] = [
   {
-    quando: /\bDAS(?:-MEI)?\b|\bMEI\b|sal[áa]rio\s+m[íi]nimo/i,
-    nota: "> **Confira antes de pagar:** valores de DAS e de salário mínimo mudam com o tempo. Consulte a tabela oficial vigente no mês do pagamento em vez de usar um valor citado em artigo.",
-    descricao: "aviso para conferir tabela oficial vigente",
+    id: "das-mei",
+    // Só DAS/MEI de verdade: "salário mínimo" sozinho NÃO puxa aviso de DAS
+    // (foi o defeito do artigo da escala 6x1, 2026-12-23).
+    quando: /\bDAS(?:-MEI)?\b|\bMEI\b|microempreendedor/i,
+    nota: "> **Confira antes de pagar:** o valor do DAS do MEI muda com o salário mínimo e com os acréscimos de ICMS/ISS. Consulte a guia oficial vigente no mês do pagamento em vez de usar um valor citado em artigo.",
+    descricao: "aviso para conferir a guia oficial do DAS vigente",
   },
   {
-    quando: /Selic|poupan[çc]a|CDB|CDI/i,
+    id: "taxas",
+    quando: /Selic|poupan[çc]a|\bCDB\b|\bCDI\b/i,
     nota: "> **Taxas mudam:** rendimentos de poupança, CDB e da taxa básica de juros variam ao longo do tempo. Confira as condições vigentes antes de decidir onde guardar a reserva.",
     descricao: "aviso de que taxas mudam",
   },
   {
-    quando: /juros|consignado|cart[ãa]o/i,
+    id: "custo-total",
+    // "cartão" sozinho NÃO dispara: "cartão de ponto" não é dívida
+    // (defeito do artigo da escala 6x1, 2026-12-23).
+    quando:
+      /cart[ãa]o de cr[ée]dito|fatura do cart[ãa]o|rotativo|consignado|empr[ée]stimo|trocar (?:a |de )?d[íi]vida|juros[^.!?]{0,60}(?:d[íi]vida|cart[ãa]o|empr[ée]stimo|consignado|financiamento)/i,
     nota: "> **Compare o custo total:** taxas de juros variam por banco, perfil e momento. Antes de trocar uma dívida, compare o custo efetivo total das propostas reais que você recebeu.",
     descricao: "aviso para comparar custo efetivo total",
   },
 ];
+
+/**
+ * Aviso de saneamento fora de tema ou empilhado = defeito bloqueante.
+ * Revalida cada aviso presente contra o corpo SEM os avisos: se o tema do
+ * aviso não está no texto, ele não pertence ao artigo. No máximo um aviso.
+ */
+// Redações antigas dos avisos (antes de 2026-12-23): continuam reconhecidas
+// para a trava enxergar o que já foi publicado com o texto velho.
+const NOTAS_LEGADO: { id: string; prefixo: string }[] = [
+  { id: "das-mei", prefixo: "> **Confira antes de pagar:** valores de DAS e de salário mínimo" },
+];
+
+export function avisosForaDeTema(content: string): string[] {
+  const texto = String(content ?? "");
+  const presentes = NOTAS_SANEAMENTO.filter(
+    (n) =>
+      texto.includes(n.nota.slice(0, 40)) ||
+      NOTAS_LEGADO.some((l) => l.id === n.id && texto.includes(l.prefixo)),
+  );
+  if (!presentes.length) return [];
+  let corpo = texto;
+  for (const n of NOTAS_SANEAMENTO) corpo = corpo.split(n.nota).join(" ");
+  for (const l of NOTAS_LEGADO)
+    corpo = corpo.replace(new RegExp(`^${l.prefixo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^\n]*$`, "gm"), " ");
+  const out: string[] = [];
+  for (const n of presentes)
+    if (!n.quando.test(corpo))
+      out.push(
+        `aviso de saneamento fora de tema ("${n.nota.slice(2, 42)}..."): o assunto do aviso não está no artigo`,
+      );
+  if (presentes.length > 1)
+    out.push(
+      `avisos de saneamento empilhados (${presentes.length}); o máximo é um, do tema do artigo`,
+    );
+  return out;
+}
 
 function sanearHeroFacts(
   valor: unknown,
@@ -1907,11 +2039,35 @@ export function sanearConteudo(entrada: CamposPendente, opcoes: OpcoesSaneamento
       alteracoes.push("content: exemplo marcado como fictício");
     }
   }
+  // Avisos revalidados contra o texto final: fora de tema sai, e no máximo
+  // um aviso (o do tema do artigo) — nunca empilha (escala 6x1, 2026-12-23).
   for (const nota of NOTAS_SANEAMENTO) {
-    if (
-      nota.quando.test([campos.excerpt, campos.content].join("\n")) &&
-      !campos.content.includes(nota.nota.slice(0, 40))
-    ) {
+    const legado = NOTAS_LEGADO.find((l) => l.id === nota.id);
+    const temLegado = !!legado && campos.content.includes(legado.prefixo);
+    if (!campos.content.includes(nota.nota.slice(0, 40)) && !temLegado) continue;
+    const corpoSemNotas = NOTAS_SANEAMENTO.reduce(
+      (acc, n) => acc.split(n.nota).join(" "),
+      campos.content,
+    );
+    if (!nota.quando.test([campos.excerpt, corpoSemNotas].join("\n"))) {
+      campos.content = campos.content.split(nota.nota).join("");
+      if (legado)
+        campos.content = campos.content.replace(
+          new RegExp(`^${legado.prefixo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^\n]*$`, "gm"),
+          "",
+        );
+      campos.content = campos.content.replace(/\n{3,}/g, "\n\n").trim();
+      alteracoes.push(`content: aviso fora de tema removido (${nota.id})`);
+    }
+  }
+  const jaTemAviso = NOTAS_SANEAMENTO.some((n) =>
+    campos.content.includes(n.nota.slice(0, 40)),
+  );
+  if (!jaTemAviso) {
+    const nota = NOTAS_SANEAMENTO.find((n) =>
+      n.quando.test([campos.excerpt, campos.content].join("\n")),
+    );
+    if (nota) {
       campos.content = `${campos.content.trim()}\n\n${nota.nota}`;
       alteracoes.push(`content: ${nota.descricao}`);
     }
@@ -2109,6 +2265,22 @@ function catalogo(ano: number): Fonte[] {
       inicio: /teto de faturamento/i,
       fim: /LEI COMPLEMENTAR/i,
       exige: /R\$\s*110 mil em 2027.*R\$\s*140 mil em 2028.*2 empregados/i,
+    },
+    {
+      nome: "Planalto — Emenda Constitucional 141/2026 (jornada e repouso)",
+      tema: /escala 6x1|escala 5x2|\bEC\s*141\b|emenda constitucional 141|jornada de 42 horas|repouso semanal remunerado|divisor do sal[áa]rio-hora/i,
+      url: "https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc141.htm",
+      inicio: /EMENDA CONSTITUCIONAL Nº 141/i,
+      fim: /Brasília, 16 de outubro de 2026/i,
+      exige: /reduzir a duração máxima semanal[\s\S]*42 \(quarenta e duas\) horas semanais/i,
+    },
+    {
+      nome: "STF — regras de transição da jornada 5x2 (EC 141/2026)",
+      tema: /escala 6x1|escala 5x2|\bEC\s*141\b|jornada de 42 horas|8 horas e 24 minutos/i,
+      url: "https://noticias.stf.jus.br/postsnoticias/entenda-stf-vai-decidir-regras-de-transicao-para-implementacao-da-jornada-5x2",
+      inicio: /nova jornada foi instituída pela Emenda Constitucional 141/i,
+      fim: /Regulamentação/i,
+      exige: /42 horas[\s\S]*dois dias de repouso[\s\S]*8 horas e 24 minutos/i,
     },
     {
       // Composição do DAS: a parcela do INSS vem da tabela vigente (fonte acima);
@@ -3232,6 +3404,14 @@ ${draftContent.slice(0, 3500)}`;
   if (fontesUsadas.length) {
     content += `\n\n**Referências oficiais consultadas em ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}:**\n\n${fontesUsadas.map((f) => `- [${f.nome}](${f.url})`).join("\n")}`;
   }
+  // Lei/EC/decisão citada sem fontes oficiais no texto final não publica
+  // (escala 6x1 citava EC 141 e STF sem bibliografia, 2026-12-23).
+  for (const defeito of citacaoLegalSemFontes(content))
+    avaliacao.problemas.push({
+      tipo: "lei-sem-fontes",
+      severidade: "bloqueante",
+      mensagem: defeito,
+    });
   const finalWords = words(content);
   const tooShort = finalWords < min * 0.8;
   const incomplete = finalWords < min * 0.4;
@@ -3467,6 +3647,20 @@ export async function reprocessarPendente(
   );
   if (fontesUsadasPendente.length)
     campos.content += `\n\n**Referências oficiais consultadas em ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}:**\n\n${fontesUsadasPendente.map((f) => `- [${f.nome}](${f.url})`).join("\n")}`;
+  // Travas de 2026-12-23 em pendente: bastidor/aviso fora de tema/exemplo
+  // sem conta/lei sem fontes bloqueiam também no reprocessamento — são
+  // defeitos do texto, não regra de formato; publicar assim repete o erro.
+  for (const defeito of [
+    ...frasesDeBastidor([campos.title, campos.excerpt, campos.meta_description, campos.content].join("\n")),
+    ...avisosForaDeTema(campos.content),
+    ...exemploSemConta(campos.content),
+    ...citacaoLegalSemFontes(campos.content),
+  ])
+    avaliacao.problemas.push({
+      tipo: "defeito-23dez",
+      severidade: "bloqueante",
+      mensagem: defeito,
+    });
   const finalWords = wordCount(campos.content);
   const incomplete = finalWords < c.niche.min_words * 0.4;
   const foreign = foreignChars(
