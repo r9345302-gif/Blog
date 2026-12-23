@@ -158,25 +158,64 @@ type Db = {
  * do nicho dele, com o nicho como o mais atrasado da fila. Roda também fora
  * da janela (só registro/manutenção, sem gerar nem publicar nada).
  */
+export interface ClusterConfig {
+  /** Prefixo de log, ex.: "📌 CLUSTER DÍVIDAS". */
+  rotulo: string;
+  itens: ClusterItem[];
+  /** Título da ideia registrada, por item. */
+  ideiaTitulo: (item: ClusterItem) => string;
+  ideiaResumo: (item: ClusterItem) => string;
+  /** Dia base do created_at artificial (ordem na fila); clusters diferentes, dias diferentes. */
+  diaBase: number;
+  arquivoGancho: string;
+  arquivoTeste: string;
+}
+
+export const CLUSTER_DIVIDAS_CONFIG: ClusterConfig = {
+  rotulo: "📌 CLUSTER DÍVIDAS",
+  itens: CLUSTER_DIVIDAS,
+  ideiaTitulo: (item) => `Cluster de dívidas (aprovado pelo Augusto): ${item.titulo}`,
+  ideiaResumo: (item) =>
+    `Item ${item.ordem}/8 do cluster de dívidas aprovado; título e ângulo definidos na pauta.`,
+  diaBase: 1,
+  arquivoGancho: "scripts/cluster-dividas.ts",
+  arquivoTeste: "scripts/tests/cluster-dividas.check.ts",
+};
+
 export async function prepararClusterDividas(
   db: Db,
   log: (msg: string) => void = console.log,
 ): Promise<ClusterEstado> {
+  return prepararCluster(db, CLUSTER_DIVIDAS_CONFIG, log);
+}
+
+/**
+ * Motor genérico de cluster aprovado (dívidas 2026-12-19, virada
+ * 2026-12-23): um item por vez, na ordem, destrava em 2 tentativas sem
+ * publicar incompleto, todo desfecho logado com o rótulo do cluster.
+ */
+export async function prepararCluster(
+  db: Db,
+  config: ClusterConfig,
+  log: (msg: string) => void = console.log,
+): Promise<ClusterEstado> {
+  const itens = config.itens;
+  const rotulo = config.rotulo;
   const { data: niches, error: nichesError } = await db
     .from("niches")
     .select("id,name,slug,active,paused_reason,next_run_at,source_mode");
-  if (nichesError) throw new Error(`cluster de dívidas: ${nichesError.message}`);
+  if (nichesError) throw new Error(`${rotulo}: ${nichesError.message}`);
   const todos = (niches ?? []) as NicheRow[];
   const acharNicho = (item: ClusterItem) =>
     todos.find((n) => n.slug === item.nichoSlug) ??
     todos.find((n) => normalizar(n.name).includes(normalizar(item.nichoNome))) ??
     todos.find((n) => normalizar(n.slug ?? "").includes(normalizar(item.nichoSlug)));
-  const faltando = [...new Set(CLUSTER_DIVIDAS.map((i) => i.nichoSlug))].filter(
-    (slug) => !acharNicho(CLUSTER_DIVIDAS.find((i) => i.nichoSlug === slug)!),
+  const faltando = [...new Set(itens.map((i) => i.nichoSlug))].filter(
+    (slug) => !acharNicho(itens.find((i) => i.nichoSlug === slug)!),
   );
   if (faltando.length) {
     log(
-      `📌 CLUSTER DÍVIDAS: nicho(s) não encontrado(s): ${faltando.join(", ")}; nichos ativos: ${todos
+      `${rotulo}: nicho(s) não encontrado(s): ${faltando.join(", ")}; nichos ativos: ${todos
         .filter((n) => n.active !== false)
         .map((n) => `${n.name} (${n.slug})`)
         .join(", ") || "nenhum"}. Cluster inativo nesta rodada.`,
@@ -184,12 +223,12 @@ export async function prepararClusterDividas(
     return { ativo: false };
   }
 
-  const titulos = CLUSTER_DIVIDAS.map((i) => i.titulo);
+  const titulos = itens.map((i) => i.titulo);
   const { data: subs, error: subsError } = await db
     .from("subtopics")
     .select("id,niche_id,title,status,created_at")
     .in("title", titulos);
-  if (subsError) throw new Error(`cluster de dívidas: ${subsError.message}`);
+  if (subsError) throw new Error(`${rotulo}: ${subsError.message}`);
   const subPorTitulo = new Map<string, any>((subs ?? []).map((s: any) => [s.title, s]));
 
   const subIds = (subs ?? []).map((s: any) => s.id);
@@ -197,14 +236,14 @@ export async function prepararClusterDividas(
     .from("posts")
     .select("id,title,slug,status,subtopic_id,niche_id,created_at")
     .in("title", titulos);
-  if (postsError) throw new Error(`cluster de dívidas: ${postsError.message}`);
+  if (postsError) throw new Error(`${rotulo}: ${postsError.message}`);
   let postsDoCluster = (posts ?? []) as any[];
   if (subIds.length) {
     const { data: porSub, error: porSubError } = await db
       .from("posts")
       .select("id,title,slug,status,subtopic_id,niche_id,created_at")
       .in("subtopic_id", subIds);
-    if (porSubError) throw new Error(`cluster de dívidas: ${porSubError.message}`);
+    if (porSubError) throw new Error(`${rotulo}: ${porSubError.message}`);
     const vistos = new Set(postsDoCluster.map((p) => p.id));
     postsDoCluster = [...postsDoCluster, ...(porSub ?? []).filter((p: any) => !vistos.has(p.id))];
   }
@@ -229,7 +268,7 @@ export async function prepararClusterDividas(
   }
   const pulados: string[] = [];
 
-  for (const item of CLUSTER_DIVIDAS) {
+  for (const item of itens) {
     const niche = acharNicho(item)!;
     const sub = subPorTitulo.get(item.titulo);
     const post =
@@ -251,13 +290,13 @@ export async function prepararClusterDividas(
         // reprocessamento diário continua tentando fora da sequência.
         pulados.push(`${item.ordem}/8 (${post.slug})`);
         log(
-          `📌 CLUSTER DÍVIDAS: item ${item.ordem}/8 "${item.titulo}" segue em revisão (${post.slug}) após ${tentativas} tentativa(s) automática(s) e ${Math.round(idadeHoras)} h; sequência destravada para o próximo item, sem publicar incompleto.`,
+          `${rotulo}: item ${item.ordem}/8 "${item.titulo}" segue em revisão (${post.slug}) após ${tentativas} tentativa(s) automática(s) e ${Math.round(idadeHoras)} h; sequência destravada para o próximo item, sem publicar incompleto.`,
         );
         continue;
       }
       // Já gerado e aguardando revisão: a sequência espera este item.
       log(
-        `📌 CLUSTER DÍVIDAS: item ${item.ordem}/8 "${item.titulo}" já gerado e aguardando revisão (${post.slug}, status ${post.status}); a sequência espera ele publicar.`,
+        `${rotulo}: item ${item.ordem}/8 "${item.titulo}" já gerado e aguardando revisão (${post.slug}, status ${post.status}); a sequência espera ele publicar.`,
       );
       return {
         ativo: true,
@@ -269,9 +308,9 @@ export async function prepararClusterDividas(
       };
     }
     if (sub && sub.status === "new") {
-      await forcarNicho(db, niche, log);
+      await forcarNicho(db, niche, log, rotulo);
       log(
-        `📌 CLUSTER DÍVIDAS na fila (já registrado): item ${item.ordem}/8 "${item.titulo}" é o próximo do nicho ${niche.name}, para a próxima janela livre da cadência (2/dia, 9h e 15h).`,
+        `${rotulo} na fila (já registrado): item ${item.ordem}/8 "${item.titulo}" é o próximo do nicho ${niche.name}, para a próxima janela livre da cadência (2/dia, 9h e 15h).`,
       );
       return { ativo: true, item, nicheId: niche.id, subtopicId: sub.id };
     }
@@ -281,23 +320,23 @@ export async function prepararClusterDividas(
         .from("subtopics")
         .update({ status: "new", angle: item.angulo, niche_id: niche.id })
         .eq("id", sub.id);
-      if (error) throw new Error(`cluster de dívidas: ${error.message}`);
-      await forcarNicho(db, niche, log);
+      if (error) throw new Error(`${rotulo}: ${error.message}`);
+      await forcarNicho(db, niche, log, rotulo);
       log(
-        `📌 CLUSTER DÍVIDAS na fila (revivido): item ${item.ordem}/8 "${item.titulo}" estava "${sub.status}" sem post; voltou para a fila do nicho ${niche.name} como o próximo, para a próxima janela livre da cadência.`,
+        `${rotulo} na fila (revivido): item ${item.ordem}/8 "${item.titulo}" estava "${sub.status}" sem post; voltou para a fila do nicho ${niche.name} como o próximo, para a próxima janela livre da cadência.`,
       );
       return { ativo: true, item, nicheId: niche.id, subtopicId: sub.id };
     }
 
     // Sem subtema e sem post: registra agora, só este item (um por vez).
-    const ideiaTitulo = `Cluster de dívidas (aprovado pelo Augusto): ${item.titulo}`;
+    const ideiaTitulo = config.ideiaTitulo(item);
     const { data: ideias, error: ideiasError } = await db
       .from("ideas")
       .select("id,title")
       .eq("niche_id", niche.id)
       .eq("title", ideiaTitulo)
       .limit(1);
-    if (ideiasError) throw new Error(`cluster de dívidas: ${ideiasError.message}`);
+    if (ideiasError) throw new Error(`${rotulo}: ${ideiasError.message}`);
     let ideaId = ideias?.[0]?.id as string | undefined;
     if (!ideaId) {
       const { data: ideia, error } = await db
@@ -305,12 +344,12 @@ export async function prepararClusterDividas(
         .insert({
           niche_id: niche.id,
           title: ideiaTitulo,
-          summary: `Item ${item.ordem}/8 do cluster de dívidas aprovado; título e ângulo definidos na pauta.`,
+          summary: config.ideiaResumo(item),
           status: "expanded",
         })
         .select("id")
         .single();
-      if (error) throw new Error(`cluster de dívidas: ${error.message}`);
+      if (error) throw new Error(`${rotulo}: ${error.message}`);
       ideaId = ideia.id;
     }
     const { data: novoSub, error: subError } = await db
@@ -322,50 +361,50 @@ export async function prepararClusterDividas(
         angle: item.angulo,
         status: "new",
         // Mais antigo do nicho: é o próximo subtema que o robô pega.
-        created_at: new Date(Date.UTC(2020, 0, 1, 0, item.ordem)).toISOString(),
+        created_at: new Date(Date.UTC(2020, 0, config.diaBase, 0, item.ordem)).toISOString(),
       })
       .select("id")
       .single();
-    if (subError) throw new Error(`cluster de dívidas: ${subError.message}`);
-    await forcarNicho(db, niche, log);
+    if (subError) throw new Error(`${rotulo}: ${subError.message}`);
+    await forcarNicho(db, niche, log, rotulo);
     log(
-      `📌 CLUSTER DÍVIDAS na fila: item ${item.ordem}/8 "${item.titulo}" registrado como próximo do nicho ${niche.name}, para a próxima janela livre da cadência (2/dia, 9h e 15h).`,
+      `${rotulo} na fila: item ${item.ordem}/8 "${item.titulo}" registrado como próximo do nicho ${niche.name}, para a próxima janela livre da cadência (2/dia, 9h e 15h).`,
     );
     return { ativo: true, item, nicheId: niche.id, subtopicId: novoSub.id };
   }
 
   if (pulados.length) {
     log(
-      `📌 CLUSTER DÍVIDAS: sequência terminou com item(ns) em revisão: ${pulados.join(", ")}. Cluster não concluído; pendente(s) visível(is) na Saúde do robô.`,
+      `${rotulo}: sequência terminou com item(ns) em revisão: ${pulados.join(", ")}. Cluster não concluído; pendente(s) visível(is) na Saúde do robô e reprocessando fora da sequência.`,
     );
     return { ativo: false };
   }
   log(
-    "📌 CLUSTER DÍVIDAS: os 8 artigos já publicaram; cluster concluído. Gancho removível: apagar scripts/cluster-dividas.ts, a chamada em scripts/generate.ts e scripts/tests/cluster-dividas.check.ts.",
+    `${rotulo}: os ${itens.length} artigos já publicaram; cluster concluído. Gancho removível: apagar ${config.arquivoGancho}, a chamada em scripts/generate.ts e ${config.arquivoTeste}.`,
   );
   return { ativo: false, concluido: true };
 }
 
 /** Nicho do item da vez vira o mais atrasado da fila (e sai de pausa, se estava). */
-async function forcarNicho(db: Db, niche: NicheRow, log: (msg: string) => void) {
+async function forcarNicho(db: Db, niche: NicheRow, log: (msg: string) => void, rotulo = "📌 CLUSTER DÍVIDAS") {
   const patch: Record<string, unknown> = {
     next_run_at: new Date(Date.UTC(2020, 0, 1)).toISOString(),
   };
   if (niche.paused_reason) {
     patch.paused_reason = null;
     log(
-      `📌 CLUSTER DÍVIDAS: nicho ${niche.name} estava pausado ("${String(niche.paused_reason).slice(0, 120)}"); pausa desfeita para a sequência aprovada andar.`,
+      `${rotulo}: nicho ${niche.name} estava pausado ("${String(niche.paused_reason).slice(0, 120)}"); pausa desfeita para a sequência aprovada andar.`,
     );
   }
   if (niche.active === false) {
     patch.active = true;
-    log(`📌 CLUSTER DÍVIDAS: nicho ${niche.name} estava desativado; reativado para a sequência aprovada.`);
+    log(`${rotulo}: nicho ${niche.name} estava desativado; reativado para a sequência aprovada.`);
   }
   if (niche.source_mode) {
     log(
-      `📌 CLUSTER DÍVIDAS: atenção — nicho ${niche.name} está em modo fontes, que ignora a fila de subtemas; o item pode não sair na ordem.`,
+      `${rotulo}: atenção — nicho ${niche.name} está em modo fontes, que ignora a fila de subtemas; o item pode não sair na ordem.`,
     );
   }
   const { error } = await db.from("niches").update(patch).eq("id", niche.id);
-  if (error) throw new Error(`cluster de dívidas: ${error.message}`);
+  if (error) throw new Error(`${rotulo}: ${error.message}`);
 }

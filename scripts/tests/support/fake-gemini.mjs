@@ -274,6 +274,18 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
             text: "Por que o salário parece sumir em menos de set십 horas?",
           };
       }
+      // Varia o esqueleto por tópico, como o modelo real deve fazer: a trava
+      // de esqueleto idêntico ao artigo anterior reprova molde repetido.
+      const variante = [...topic].reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % 3;
+      if (variante === 0)
+        blocks.push({ type: "ul", items: ["primeiro ponto da lista", "segundo ponto da lista"] });
+      else if (variante === 1)
+        blocks.push({
+          type: "table",
+          headers: ["Faixa", "Valor"],
+          rows: [["inicial", "texto"], ["final", "texto"]],
+        });
+      else blocks.push({ type: "quote", text: "Frase de destaque do artigo de teste." });
       blocks.push({
         type: "p",
         text:

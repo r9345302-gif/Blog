@@ -201,6 +201,13 @@ const ACENTOS_INEQUIVOCOS: Record<string, string> = {
   metodo: "método",
   periodo: "período",
   psicologico: "psicológico",
+  preguica: "preguiça",
+  justica: "justiça",
+  policia: "polícia",
+  noticia: "notícia",
+  noticias: "notícias",
+  farmacia: "farmácia",
+  audiencia: "audiência",
   seguranca: "segurança",
 };
 

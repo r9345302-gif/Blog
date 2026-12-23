@@ -11,11 +11,14 @@
  */
 import {
   completarHeroFacts,
+  corrigirAcentosConteudo,
   corrigirPalavrasTrocadas,
   errosDePalavraTrocada,
+  errosMecanicos,
   limparReferenciasSemRelacao,
   metaSemFormula,
   normalizeFacts,
+  promessaContavel,
   type HeroFact,
 } from "../src/lib/pipeline-core.ts";
 
@@ -97,6 +100,135 @@ export function corrigirArtigoSupermercado(post: {
   return { content: refs.content, meta_description: meta.meta, alteracoes };
 }
 
+
+/**
+ * Correções pontuais dos artigos de 2026-12-22 (aprovadas em 2026-12-23,
+ * após investigação da causa raiz no código). Determinísticas, idempotentes
+ * e só nestes slugs: abertura com palavra de uma letra colada pela
+ * capitular ("Oboleto"), título "5 passos" com 4 itens, bloco de dados com
+ * rótulo cortado / dado do artigo irmão / exemplo como média, "preguica"
+ * sem acento, âncora solta e resumo com fórmula. As travas novas no
+ * pipeline (errosMecanicos, promessaContavel, problemasDeFatos) impedem a
+ * repetição; aqui só se conserta o que já foi publicado. Slug intacto,
+ * log 📌 CORREÇÃO, reauditoria determinística antes de gravar.
+ */
+export interface CorrecaoArtigo {
+  content: string;
+  excerpt: string;
+  meta_description: string;
+  hero_facts: HeroFact[];
+  alteracoes: string[];
+}
+
+const FATOS_CHAT: HeroFact[] = [
+  { value: "30 dias", label: "Prazo para revisar o impacto da nova parcela no orçamento" },
+  { value: "R$ 600,00", label: "Valor final à vista no exemplo fictício de dívida de R$ 1.000" },
+  { value: "40%", label: "Desconto do exemplo fictício sobre a dívida original de R$ 1.000" },
+];
+const FATOS_TDAH: HeroFact[] = [
+  { value: "7 dias", label: "Ciclo semanal que substitui a planilha tradicional" },
+  { value: "2 dias", label: "Antecedência dos alertas para contas recorrentes esquecidas" },
+  { value: "12 meses", label: "Horizonte da planilha anual que o ciclo semanal substitui" },
+];
+
+export function corrigirArtigos22Dez(post: {
+  slug: string;
+  title?: string;
+  excerpt?: string | null;
+  meta_description?: string | null;
+  content: string;
+  hero_facts?: unknown;
+}): CorrecaoArtigo | null {
+  const alteracoes: string[] = [];
+  let content = post.content ?? "";
+  let excerpt = post.excerpt ?? "";
+  let meta = post.meta_description ?? "";
+  let fatos: HeroFact[] | null = null;
+  const trocar = (de: string, para: string, rotulo: string) => {
+    if (!content.includes(de)) return;
+    content = content.replace(de, para);
+    alteracoes.push(rotulo);
+  };
+
+  if (post.slug === "como-renegociar-divida-pelo-chat-do-banco") {
+    trocar(
+      "O boleto vencido chegou ao aplicativo do celular",
+      "Um boleto vencido chegou ao aplicativo do celular",
+      "abertura sem palavra de uma letra (capitular colava: Oboleto)",
+    );
+    trocar(
+      "4. Confira se o valor do boleto gerado cabe no seu orçamento antes de confirmar a operação.",
+      "4. Confira se o valor do boleto gerado cabe no seu orçamento antes de confirmar a operação.\n5. Salve o termo do acordo e o comprovante de pagamento antes de fechar o chat.",
+      "quinto passo acrescentado (título promete 5 passos)",
+    );
+    fatos = FATOS_CHAT;
+  } else if (post.slug === "financas-com-tdah-como-cuidar-do-dinheiro") {
+    trocar(
+      "O boleto chega por e-mail, a notificação do banco pisca no celular e o estômago aperta de repente.",
+      "Quando a notificação do banco pisca no celular, o boleto chega por e-mail e o estômago aperta de repente.",
+      "abertura sem palavra de uma letra (capitular colava: Oboleto)",
+    );
+    trocar(
+      "Aprenda a aplicar o método de ciclos curtos para organizar suas contas sem depender de planilhas rígidas ou força de vontade infinita.",
+      "O método de ciclos curtos organiza as contas sem depender de planilhas rígidas ou força de vontade infinita.",
+      "abertura sem fórmula (Aprenda)",
+    );
+    trocar(
+      "exige ainda mais atenção aos limites reais [finanças para quem mora sozinho](/nicho/financas-para-quem-mora-sozinho/).",
+      "exige ainda mais atenção aos limites reais. Para esse caso, veja [finanças para quem mora sozinho](/nicho/financas-para-quem-mora-sozinho/).",
+      "âncora de link solta integrada à frase",
+    );
+    trocar(
+      "use os canais oficiais do banco para negociar ou [como renegociar dívida pelo chat do banco em 5 passos](/post/como-renegociar-divida-pelo-chat-do-banco/).",
+      "use os canais oficiais do banco para negociar. O roteiro por escrito está em [como renegociar dívida pelo chat do banco em 5 passos](/post/como-renegociar-divida-pelo-chat-do-banco/).",
+      "âncora de link solta integrada à frase",
+    );
+    const acentuado = corrigirAcentosConteudo(content);
+    if (acentuado !== content) {
+      content = acentuado;
+      alteracoes.push("acentuação do corpo (preguica → preguiça)");
+    }
+    if (excerpt.includes("Descubra como estruturar suas finanças sem cair na culpa.")) {
+      excerpt = excerpt.replace(
+        "Descubra como estruturar suas finanças sem cair na culpa.",
+        "Estruture as finanças em ciclos de sete dias, sem cair na culpa.",
+      );
+      alteracoes.push("resumo sem fórmula (Descubra)");
+    }
+    fatos = FATOS_TDAH;
+  } else {
+    return null;
+  }
+
+  const metaLimpa = metaSemFormula(meta, excerpt);
+  if (metaLimpa.corrigiu) {
+    meta = metaLimpa.meta;
+    alteracoes.push("descrição/meta com fórmula substituída");
+  }
+  const fatosAtuais = JSON.stringify(post.hero_facts ?? []);
+  const fatosValidados = normalizeFacts(fatos, content);
+  if (fatosValidados.length < 3) return null; // não grava correção sem 3 dados sustentados
+  if (JSON.stringify(fatosValidados) !== fatosAtuais)
+    alteracoes.push(
+      `bloco de dados refeito com dados do próprio artigo (${fatosValidados.map((f) => f.value).join(" · ")})`,
+    );
+  if (!alteracoes.length) return null;
+  // Reauditoria determinística: nenhum defeito corrigido pode restar.
+  if (
+    errosDePalavraTrocada(content).length ||
+    errosMecanicos(post.title ?? "", excerpt, content).length ||
+    promessaContavel(post.title ?? "", content).length
+  )
+    return null;
+  return {
+    content,
+    excerpt,
+    meta_description: meta,
+    hero_facts: fatosValidados,
+    alteracoes,
+  };
+}
+
 interface PostFatos {
   id: string;
   slug: string;
@@ -124,6 +256,33 @@ export async function completarFatosAntigos(
   // conta como atualização para o site reconstruir na mesma rodada.
   let correcoesAplicadas = 0;
   for (const post of (posts ?? []) as PostFatos[]) {
+    const correcao22 = corrigirArtigos22Dez(post);
+    if (correcao22) {
+      const { error: upErr } = await db
+        .from("posts")
+        .update({
+          content: correcao22.content,
+          excerpt: correcao22.excerpt,
+          meta_description: correcao22.meta_description,
+          hero_facts: correcao22.hero_facts,
+          word_count: correcao22.content.split(/\s+/).filter(Boolean).length,
+        })
+        .eq("id", post.id)
+        .eq("status", "published");
+      if (upErr) {
+        console.log(`📌 CORREÇÃO: erro ao corrigir ${post.slug}: ${upErr.message}`);
+      } else {
+        correcoesAplicadas++;
+        post.content = correcao22.content;
+        post.excerpt = correcao22.excerpt;
+        post.meta_description = correcao22.meta_description;
+        post.hero_facts = correcao22.hero_facts;
+        console.log(
+          `📌 CORREÇÃO: ${post.slug} corrigido (${correcao22.alteracoes.join("; ")}); slug intacto.`,
+        );
+      }
+      continue;
+    }
     const correcao = corrigirArtigoSupermercado(post);
     if (!correcao) continue;
     const { error: upErr } = await db

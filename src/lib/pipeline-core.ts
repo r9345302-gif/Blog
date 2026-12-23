@@ -378,6 +378,110 @@ export interface HeroFact {
   source?: string;
 }
 
+
+/**
+ * Proveniência do dado de destaque (defeito de 2026-12-22): o bloco do
+ * artigo de TDAH trouxe "5 passos" do artigo irmão porque a âncora do link
+ * interno ("[como renegociar dívida pelo chat do banco em 5 passos](...)")
+ * contava como texto do próprio artigo, e "3 semanas" de uma cena imaginada
+ * ("Imagine uma pessoa... por três semanas") virou "período médio" no label.
+ * Âncora de link não é corpo do artigo: sai inteira da conferência. Número
+ * de cena imaginada/exemplo só entra com o label dizendo que é exemplo, e
+ * "média" só entra se o próprio texto sustentar média com fonte.
+ */
+export function textoSemLinks(content: string): string {
+  return String(content ?? "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/https?:\/\/\S+/g, " ");
+}
+
+const EXTENSO_NUM: Record<string, number> = {
+  um: 1, uma: 1, dois: 2, duas: 2, "três": 3, tres: 3, quatro: 4, cinco: 5,
+  seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, doze: 12, quinze: 15,
+  vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60,
+  noventa: 90, cem: 100,
+};
+
+/** Frases do corpo (sem links) que contêm o valor, em algarismo ou por extenso. */
+function frasesComValor(value: string, content: string): string[] {
+  const limpo = textoSemLinks(content).replace(/[*_`#>]/g, " ");
+  const frases = limpo
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((f) => f.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const alvo = value.replace(/\s/g, "").toLowerCase();
+  const numero = value.match(/\d+(?:[.,]\d+)?/)?.[0];
+  return frases.filter((frase) => {
+    if (frase.replace(/\s/g, "").toLowerCase().includes(alvo)) return true;
+    if (!numero) return false;
+    // "3 semanas" no bloco, "três semanas" no texto: mesmo dado.
+    for (const m of frase.matchAll(
+      /\b(um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|anos|semanas|horas|minutos|reais|salários|vezes)\b/gi,
+    )) {
+      const n = EXTENSO_NUM[m[1]!.toLowerCase()];
+      const unidade = m[2]!.toLowerCase() === "reais" ? "" : m[2]!.toLowerCase();
+      const candidato = m[2]!.toLowerCase() === "reais" ? `r$${n}` : `${n}${unidade}`;
+      if (candidato === alvo) return true;
+    }
+    return false;
+  });
+}
+
+/**
+ * Rótulo completo ou nada: o corte seco em 90 caracteres publicou label
+ * terminado no meio da frase ("...dívida original era de R$ 1.000,00 e o").
+ * Corta na última palavra inteira e remove preposição/artigo pendurado; se
+ * ainda assim ficar incompleto ou curto, devolve "" e o dado não entra.
+ */
+export function rotuloCompleto(label: string): string {
+  let out = String(label ?? "").replace(/\s+/g, " ").trim();
+  if (out.length > 90) {
+    const corte = out.slice(0, 90);
+    const espaco = corte.lastIndexOf(" ");
+    out = (espaco > 40 ? corte.slice(0, espaco) : corte).trim();
+  }
+  out = out.replace(/[\s,;:—–-]+$/u, "");
+  // Remove palavra pendurada no fim (preposição, artigo, conjunção).
+  while (/\b(?:de|da|do|das|dos|para|com|em|a|o|as|os|e|que|se|por|ao|à|um|uma|no|na|nos|nas)$/iu.test(out))
+    out = out.replace(/\s+\S+$/u, "").replace(/[\s,;:—–-]+$/u, "");
+  if (out.length < 20) return "";
+  if (/[,:;]$/u.test(out)) return "";
+  return out;
+}
+
+/** Por que um dado de destaque não é sustentado pelo próprio artigo ("" = ok). */
+export function problemaDoFato(fact: HeroFact, content: string): string {
+  const value = String(fact?.value ?? "").trim();
+  const label = String(fact?.label ?? "").trim();
+  if (!value || !/\d/.test(value)) return `dado sem número: "${value}"`;
+  if (!rotuloCompleto(label) || rotuloCompleto(label) !== label.replace(/\s+/g, " ").trim())
+    return `rótulo cortado ou incompleto no dado "${value}": "${label}"`;
+  const frases = frasesComValor(value, content);
+  if (!frases.length)
+    return `dado "${value}" não aparece no corpo do próprio artigo (âncora de link não conta)`;
+  const hipotetica = frases.every((f) =>
+    /\b(?:imagine|exemplo fict[íi]cio|valores fict[íi]cios|suponha|cen[áa]rio fict[íi]cio|simula[çc][ãa]o fict[íi]cia)\b/iu.test(f),
+  );
+  const labelDeclaraExemplo =
+    /\b(?:exemplo|imaginad|fict[íi]ci|simula[çc][ãa]o|recomendad|prazo para revisar)\b/iu.test(label);
+  if (hipotetica && !labelDeclaraExemplo)
+    return `dado "${value}" vem de cena imaginada/exemplo, mas o rótulo não declara isso: "${label}"`;
+  if (
+    /\b(?:m[ée]dia|m[ée]dio|maioria|em geral|normalmente|geralmente)\b/iu.test(label) &&
+    !frases.some((f) =>
+      /\b(?:m[ée]dia|m[ée]dio|segundo|de acordo com|pesquisa|levantamento|ibge|banco central|procon|inss|receita federal|minist[ée]rio)\b/iu.test(f),
+    )
+  )
+    return `dado "${value}" apresentado como média/geral sem sustentação no texto: "${label}"`;
+  return "";
+}
+
+/** Todos os problemas de proveniência dos destaques (trava determinística). */
+export function problemasDeFatos(facts: HeroFact[], content: string): string[] {
+  return (facts ?? []).map((f) => problemaDoFato(f, content)).filter(Boolean);
+}
+
 /**
  * Só deixam de passar fatos que o próprio artigo sustenta: o número precisa aparecer no texto
  * e a fonte só fica se o órgão também for citado nele. Assim a head não exibe estatística
@@ -385,17 +489,16 @@ export interface HeroFact {
  */
 export function normalizeFacts(raw: unknown, content: string): HeroFact[] {
   if (!Array.isArray(raw)) return [];
-  const numbers = new Set(valoresLiterais(content));
-  const haystack = content.toLowerCase();
+  const corpo = textoSemLinks(content);
+  const numbers = new Set(valoresLiterais(corpo));
+  const haystack = corpo.toLowerCase();
   const out: HeroFact[] = [];
   for (const item of raw as Record<string, unknown>[]) {
     if (!item || typeof item !== "object") continue;
     const value = String(item["value"] ?? "")
       .replace(/\s+/g, " ")
       .trim();
-    const label = String(item["label"] ?? "")
-      .replace(/\s+/g, " ")
-      .trim();
+    const label = rotuloCompleto(String(item["label"] ?? ""));
     if (!value || !label || value.length > 22) continue;
     // Dado real, não preenchimento (Augusto, 2026-12-19): ano sozinho
     // ("2026"), número por extenso sem unidade ("trinta") e label genérico
@@ -407,7 +510,11 @@ export function normalizeFacts(raw: unknown, content: string): HeroFact[] {
     if (/ano de refer[êe]ncia|planejamento financeiro e taxas|guia pr[áa]tico pauta/i.test(label))
       continue;
     const nums = valoresLiterais(value);
-    if (!nums.length || !nums.every((n) => numbers.has(n))) continue;
+    // Número por extenso no corpo ("três semanas") sustenta "3 semanas";
+    // número só em âncora de link (artigo irmão) não sustenta nada.
+    if (!nums.length || (!nums.every((n) => numbers.has(n)) && !frasesComValor(value, content).length))
+      continue;
+    if (problemaDoFato({ value, label }, content)) continue;
     const source = String(item["source"] ?? "")
       .replace(/\s+/g, " ")
       .trim()
@@ -415,7 +522,7 @@ export function normalizeFacts(raw: unknown, content: string): HeroFact[] {
     const word = source.split(/[\s,;:()/]+/).find((w) => w.length > 2) ?? "";
     const keepSource = !!word && haystack.includes(word.toLowerCase());
     if (out.some((f) => f.value === value)) continue;
-    out.push({ value, label: label.slice(0, 90), ...(keepSource ? { source } : {}) });
+    out.push({ value, label, ...(keepSource ? { source } : {}) });
     if (out.length === 3) break;
   }
   return out;
@@ -429,8 +536,7 @@ export function normalizeFacts(raw: unknown, content: string): HeroFact[] {
 export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []): HeroFact[] {
   const out = [...existentes].slice(0, 3);
   const usados = new Set(out.map((f) => f.value.replace(/\s/g, "")));
-  const limpo = content
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+  const limpo = textoSemLinks(content)
     .replace(/[*_`#>]/g, "")
     // Tabelas guardam dados reais (faixas de custo etc.): manter o texto da
     // linha, só tirar os separadores e a linha de traços.
@@ -441,12 +547,15 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
   const candidatos: { value: string; label: string; peso: number }[] = [];
   for (const frase of frases) {
     if (frase.length < 35 || frase.length > 200) continue;
+    // Cena imaginada/exemplo não vira dado determinístico: o rótulo seria a
+    // frase do exemplo vestida de fato (foi o "3 semanas" de 2026-12-22).
+    if (/\b(?:imagine|exemplo fict[íi]cio|suponha|cen[áa]rio fict[íi]cio)\b/iu.test(frase)) continue;
     for (const m of frase.matchAll(padrao)) {
       const value = m[0].replace(/\s+/g, " ").trim();
       const chave = value.replace(/\s/g, "");
       if (usados.has(chave) || candidatos.some((c) => c.value.replace(/\s/g, "") === chave)) continue;
       const peso = value.includes("%") ? 3 : value.startsWith("R$") ? 2 : 1;
-      candidatos.push({ value, label: frase.slice(0, 90), peso });
+      const rotulo = rotuloCompleto(frase); if (rotulo) candidatos.push({ value, label: rotulo, peso });
     }
   }
   // Números por extenso com unidade ("trinta dias", "cem reais", "três
@@ -455,20 +564,21 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
   // fora (genérico demais). O valor vira algarismo; o label é a frase.
   const porExtenso: Record<string, number> = {
     dois: 2, duas: 2, "três": 3, tres: 3, quatro: 4, cinco: 5, seis: 6,
-    sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30,
+    sete: 7, oito: 8, nove: 9, dez: 10, doze: 12, quinze: 15, vinte: 20, trinta: 30,
     quarenta: 40, cinquenta: 50, sessenta: 60, noventa: 90, cem: 100,
   };
   const padraoExtenso =
-    /\b(dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|anos|semanas|horas|minutos|contas|passos|vezes|reais|salários)\b/gi;
+    /\b(dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|anos|semanas|horas|minutos|contas|passos|vezes|reais|salários)\b/gi;
   for (const frase of frases) {
     if (frase.length < 35 || frase.length > 200) continue;
+    if (/\b(?:imagine|exemplo fict[íi]cio|suponha|cen[áa]rio fict[íi]cio)\b/iu.test(frase)) continue;
     for (const m of frase.matchAll(padraoExtenso)) {
       const n = porExtenso[m[1]!.toLowerCase()];
       if (!n) continue;
       const value = m[2]!.toLowerCase() === "reais" ? `R$ ${n}` : `${n} ${m[2]!.toLowerCase()}`;
       const chave = value.replace(/\s/g, "");
       if (usados.has(chave) || candidatos.some((c) => c.value.replace(/\s/g, "") === chave)) continue;
-      candidatos.push({ value, label: frase.slice(0, 90), peso: 1 });
+      const rotulo = rotuloCompleto(frase); if (rotulo) candidatos.push({ value, label: rotulo, peso: 1 });
     }
   }
   candidatos.sort((a, b) => b.peso - a.peso);
@@ -1028,7 +1138,12 @@ const ANTI_MOLDE_RULES = `Anti-molde 2.0 — varie de verdade, artigo a artigo, 
 - Exemplo com cara de gente deste nicho: nomeie a situação (quem mora sozinho e paga aluguel, o casal com dois salários, quem tem TDAH e esquece vencimento), com valores declarados como exemplo fictício e conta conferível. Nada de "uma pessoa que ganha X" genérico repetido em todo artigo.
 - Proibido clichê e fecho motivacional: "é importante ressaltar", "vale destacar", "em suma", "no fim das contas", "mergulhe", "desvende", "jornada", "passo de cada vez", "você consegue", "o segredo é", "transforme sua relação com o dinheiro". Feche com a próxima ação concreta e o prazo dela, não com incentivo.
 - Revisão de palavra trocada antes de entregar: releia cada frase procurando palavra parecida com outra que muda o sentido (ex.: "idosas semanais" no lugar de "idas semanais"), concordância quebrada e substantivo que não combina com o verbo ou com o adjetivo ao lado. Erro semântico óbvio reprova o artigo.
-- Título sempre acentuado e específico; palavra sem acento no título reprova o artigo.`;
+- Título sempre acentuado e específico; palavra sem acento no título reprova o artigo.
+- Nunca abra o artigo com palavra de uma letra ("O boleto...", "A fatura..."): a capitular do site cola no substantivo ("Oboleto"). Abra com cena, número, resposta ou substantivo direto.
+- Promessa contável no título ("5 passos", "7 dicas") obriga listar exatamente esse número de itens numerados no texto.
+- Link interno entra em frase completa que o governa ("veja [título do artigo]"), nunca como fragmento solto no fim da frase.
+- Dado de destaque: número do próprio texto, fora de âncora de link, com rótulo completo; número de exemplo/cena imaginada só com o rótulo declarando o exemplo, nunca como média ou estatística.
+- Não repita o esqueleto do artigo anterior (abertura → por quê → passo a passo → FAQ → fecho): mude a ordem, tire ou acrescente tabela/FAQ/lista conforme o tema.`;
 
 /** Frases-clichê que denunciam texto de IA em massa (validação determinística). */
 const CLICHES_IA =
@@ -1189,6 +1304,132 @@ export function metaSemFormula(meta: string, excerpt: string): { meta: string; c
     .trim();
   const capitalizada = semFormula ? semFormula[0]!.toUpperCase() + semFormula.slice(1) : limpa;
   return { meta: capitalizada.slice(0, 160).trim(), corrigiu: true };
+}
+
+
+/**
+ * Defeitos mecânicos de 2026-12-22 e suas causas no código:
+ * - "Oboleto": o texto tinha "O boleto", mas a capitular do CSS
+ *   (.prose-article > p:first-of-type::first-letter, float) come o espaço
+ *   depois de palavra de uma letra e cola visualmente ("Oboleto"). Abertura
+ *   começando com "O/A/E" + substantivo reprova e pede reescrita.
+ * - Âncora solta: o modelo encaixava o link interno como fragmento de frase
+ *   ("...atenção aos limites reais [finanças para quem mora sozinho].",
+ *   "...negociar ou [como renegociar dívida pelo chat do banco em 5
+ *   passos].") e fixInternalLinks só conferia o destino, nunca a sintaxe.
+ * - Promessa contável: o título final vem da etapa de SEO, depois do texto;
+ *   ninguém contava os itens da lista contra o "5 passos" do título.
+ */
+export function errosMecanicos(title: string, excerpt: string, content: string): string[] {
+  const out: string[] = [];
+  const texto = `${title}\n${excerpt}\n${content}`;
+  const primeiro = content
+    .split(/\n{2,}/)
+    .map((x) => x.trim())
+    .find((x) => x && !x.startsWith("#") && !x.startsWith(">") && !x.startsWith("!"));
+  if (primeiro && /^(?:O|A|E)\s+[a-zà-ÿ]/u.test(primeiro))
+    out.push(
+      `abertura com palavra de uma letra ("${primeiro.slice(0, 24)}..."): a capitular cola no substantivo seguinte ("Oboleto"); reescreva a primeira frase`,
+    );
+  // Palavra colada literal (artigo + substantivo sem espaço) e camelCase no meio do português.
+  const coladas = [
+    ...new Set(
+      texto.match(
+        /\b(?:O|A)(?:boleto|banco|cartão|salário|aluguel|extrato|aplicativo|fatura|conta|dívida|mercado|casal|dinheiro)\b/gu,
+      ) ?? [],
+    ),
+  ];
+  for (const c of coladas.slice(0, 3)) out.push(`palavra colada sem espaço: "${c}"`);
+  const camel = [...new Set(textoSemLinks(content).match(/\b[a-zà-ÿ]{3,}[A-ZÀ-Ý][a-zà-ÿ]+\b/gu) ?? [])];
+  for (const c of camel.slice(0, 3)) out.push(`palavra colada sem espaço: "${c}"`);
+  // Pontuação colada na palavra seguinte ("contas.Veja").
+  const pontuacao = [...new Set(textoSemLinks(content).match(/[a-zà-ÿ][.!?][A-ZÀ-Ý][a-zà-ÿ]+/gu) ?? [])];
+  for (const c of pontuacao.slice(0, 3)) out.push(`espaço comido depois de pontuação: "${c}"`);
+  // Âncora solta: link interno fechando frase sem verbo/preposição que o governe.
+  for (const m of content.matchAll(/([^\n.!?]{0,90})\[([^\]]+)\]\(\/(?:post|nicho)\/[^)]+\)\s*[.!?]/g)) {
+    const antes = m[1]!.trim();
+    const ancora = m[2]!.trim();
+    const governada =
+      /\b(?:veja|confira|entenda|leia|consulte|conheça|em|no|na|sobre|como|para|de|do|da|está|fica|chama|intitulado)\s*$/iu.test(
+        antes,
+      ) || /:\s*$/.test(antes);
+    if (!governada && ancora.split(/\s+/).length >= 4)
+      out.push(
+        `âncora de link solta no fim da frase: "...${antes.slice(-40)} [${ancora}]" — a frase precisa governar o link (ex.: "veja [${ancora}]")`,
+      );
+  }
+  return [...new Set(out)];
+}
+
+const NUMERO_TITULO: Record<string, number> = {
+  dois: 2, duas: 2, "três": 3, tres: 3, quatro: 4, cinco: 5, seis: 6,
+  sete: 7, oito: 8, nove: 9, dez: 10, doze: 12,
+};
+
+/** "5 passos" no título exige 5 itens listados; divergiu, reescreve ou segura. */
+export function promessaContavel(title: string, content: string): string[] {
+  const m = String(title ?? "").match(
+    /\b(\d+|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze)\s+(passos|dicas|erros|formas|maneiras|itens|regras|perguntas|sinais|hábitos|habitos)\b/iu,
+  );
+  if (!m) return [];
+  const prometido = /^\d+$/.test(m[1]!) ? Number(m[1]) : NUMERO_TITULO[m[1]!.toLowerCase()]!;
+  const unidade = m[2]!.toLowerCase();
+  const numerados = (content.match(/^\d+\.\s+/gm) ?? []).length;
+  const marcadores = (content.match(/^[-*]\s+/gm) ?? []).length;
+  const subtitulos = (content.match(/^###\s+/gm) ?? []).length;
+  const listados = Math.max(numerados, unidade === "perguntas" ? subtitulos : 0, numerados ? 0 : marcadores);
+  if (listados === prometido) return [];
+  return [
+    `título promete ${prometido} ${unidade}, mas o texto lista ${listados}: corrija a lista ou o título`,
+  ];
+}
+
+/**
+ * Esqueleto do artigo: sequência de blocos estruturais, sem o assunto.
+ * Dois artigos seguidos com o mesmo esqueleto são a assinatura de IA em
+ * massa mesmo com temas diferentes (foi o par de 2026-12-22: abertura em
+ * cena → por quê → desenvolvimento → passo a passo → FAQ de 3 → fecho).
+ */
+export function esqueletoArtigo(content: string): string[] {
+  const tokens: string[] = ["abertura"];
+  let faqPerguntas = 0;
+  let dentroFaq = false;
+  for (const linha of String(content ?? "").split("\n")) {
+    const l = linha.trim();
+    if (/^##\s+/.test(l)) {
+      dentroFaq = /perguntas frequentes|d[úu]vidas frequentes|^##\s+faq\b/iu.test(l);
+      if (dentroFaq) tokens.push("faq");
+      else if (/passo a passo|como fazer|roteiro|checklist/iu.test(l)) tokens.push("passo-a-passo");
+      else if (/^##\s+por que/iu.test(l)) tokens.push("por-que");
+      else tokens.push("secao");
+    } else if (/^###\s+/.test(l)) {
+      if (dentroFaq) faqPerguntas++;
+      else tokens.push("subsecao");
+    } else if (/^\|.*\|\s*$/.test(l)) {
+      if (tokens[tokens.length - 1] !== "tabela") tokens.push("tabela");
+    } else if (/^\d+\.\s+/.test(l)) {
+      if (tokens[tokens.length - 1] !== "lista-numerada") tokens.push("lista-numerada");
+    } else if (/^[-*]\s+/.test(l)) {
+      if (tokens[tokens.length - 1] !== "lista") tokens.push("lista");
+    } else if (/^>\s+/.test(l)) {
+      if (tokens[tokens.length - 1] !== "callout") tokens.push("callout");
+    } else if (/^!\[/.test(l)) {
+      tokens.push("imagem");
+    } else if (/exemplo fict[íi]cio|valores fict[íi]cios/iu.test(l)) {
+      if (tokens[tokens.length - 1] !== "exemplo") tokens.push("exemplo");
+    }
+  }
+  if (faqPerguntas) tokens.push(`faq-${faqPerguntas}`);
+  tokens.push("fecho");
+  return tokens;
+}
+
+/** Mesmo esqueleto do artigo anterior = molde repetido (reescreve uma vez). */
+export function mesmoEsqueleto(content: string, anterior: string): boolean {
+  if (!anterior?.trim()) return false;
+  const a = esqueletoArtigo(content);
+  const b = esqueletoArtigo(anterior);
+  return a.length >= 5 && a.join(">") === b.join(">");
 }
 
 /**
@@ -1854,6 +2095,22 @@ function catalogo(ano: number): Fonte[] {
         "taxa média mensal de juros do crédito pessoal consignado para aposentados e pensionistas do INSS, em percentual ao mês (média do mercado, não é proposta de nenhum banco)",
     },
     {
+      nome: "Ministério do Trabalho e Emprego — Abono Salarial 2027",
+      tema: /abono salarial|pis\s*\/?\s*pasep/i,
+      url: "https://www.gov.br/trabalho-e-emprego/pt-br/noticias-e-conteudo/2026/dezembro/abono-salarial-2027-comeca-a-ser-pago-em-15-de-fevereiro-a-25-4-milhoes-de-trabalhadores",
+      inicio: /Abono Salarial 2027 come[çc]a a ser pago/i,
+      fim: /Calend[áa]rio de pagamento/i,
+      exige: /15 de fevereiro.*ano-base 2025.*R\$\s*2\.874/i,
+    },
+    {
+      nome: "Governo Federal — teto do MEI (LC 238/2026)",
+      tema: /\bmei\b|microempreendedor|teto de faturamento/i,
+      url: "https://www.gov.br/memp/pt-br/prospera-mei/teto-do-mei",
+      inicio: /teto de faturamento/i,
+      fim: /LEI COMPLEMENTAR/i,
+      exige: /R\$\s*110 mil em 2027.*R\$\s*140 mil em 2028.*2 empregados/i,
+    },
+    {
       // Composição do DAS: a parcela do INSS vem da tabela vigente (fonte acima);
       // aqui só os acréscimos fixos de ICMS/ISS. O total é soma determinística
       // das duas evidências — nunca número solto de memória.
@@ -2425,6 +2682,15 @@ export async function writeAndPublish(c: Ctx, sub: { id: string; title: string; 
       .order("published_at", { ascending: false })
       .limit(40),
   );
+  // Artigo anterior para comparar o esqueleto (anti-molde entre consecutivos).
+  const anterior = must<{ content: string }[]>(
+    await c.db
+      .from("posts")
+      .select("content")
+      .eq("status", "published")
+      .order("published_at", { ascending: false })
+      .limit(1),
+  )[0];
   const pesquisa = await pesquisarFontes(`${sub.title} ${sub.angle}`);
   const writePrompt = `${context(c)}
 
@@ -2521,6 +2787,11 @@ ${recent.map((r) => `- ${r.title} → /post/${r.slug}/`).join("\n") || "(nenhum)
   const defeitosEstrutura = (d: Draft) => [
     ...estruturaBloqueante(d.content),
     ...errosDePalavraTrocada(`${d.title}\n${d.excerpt}\n${d.content}`),
+    ...errosMecanicos(d.title, d.excerpt, d.content),
+    ...promessaContavel(d.title, d.content),
+    ...(mesmoEsqueleto(d.content, anterior?.content ?? "")
+      ? ["esqueleto idêntico ao artigo anterior (mesma sequência de blocos); mude ordem/formato"]
+      : []),
   ];
   let defeitos = defeitosEstrutura(draft);
   if (defeitos.length && !foreign.length) {
@@ -2528,7 +2799,7 @@ ${recent.map((r) => `- ${r.title} → /post/${r.slug}/`).join("\n") || "(nenhum)
     draft = toDraft(
       await callGemini<RawDraft>(
         c.gemini,
-        `${writePrompt}\n\nATENÇÃO: a versão anterior tinha defeito de estrutura/revisão (${defeitos.join("; ")}). Reescreva com 4 a 6 subtítulos h2 declarativos no corpo (pergunta só ocasional), sem repetir o ciclo mecanismo → exemplo fictício → consequência em todo parágrafo, e revise palavra por palavra contra troca semântica (ex.: "idas semanais", nunca "idosas semanais"):\n\n${draft.content}`,
+        `${writePrompt}\n\nATENÇÃO: a versão anterior tinha defeito de estrutura/revisão (${defeitos.join("; ")}). Reescreva com 4 a 6 subtítulos h2 declarativos no corpo (pergunta só ocasional), sem repetir o ciclo mecanismo → exemplo fictício → consequência em todo parágrafo, sem repetir o esqueleto do artigo anterior, com a promessa contável do título igual aos itens listados, links internos em frase completa, abertura sem palavra de uma letra e revise palavra por palavra contra troca semântica (ex.: "idas semanais", nunca "idosas semanais"):\n\n${draft.content}`,
         draftSchema,
       ),
     );
@@ -2544,7 +2815,7 @@ ${recent.map((r) => `- ${r.title} → /post/${r.slug}/`).join("\n") || "(nenhum)
   if (draft.blocks?.some((b) => b.type === "image")) {
     draft.content = await renderBlocks(c, draft.blocks);
   }
-  return finishPost(c, draft, { pesquisa, subtopicId: sub.id, photoKeyword: draft.photoKeyword });
+  return finishPost(c, draft, { pesquisa, subtopicId: sub.id, photoKeyword: draft.photoKeyword, anteriorConteudo: anterior?.content });
 }
 
 interface PostExtra {
@@ -2556,6 +2827,8 @@ interface PostExtra {
   photoKeyword?: string | undefined;
   reviewReason?: string | undefined;
   reviewIssues?: ProblemaAuditoria[] | undefined;
+  /** Conteúdo do artigo publicado anterior, para comparar o esqueleto. */
+  anteriorConteudo?: string | undefined;
 }
 
 /**
@@ -2847,9 +3120,12 @@ ${draftContent.slice(0, 3500)}`;
   const metaLimpa = metaSemFormula(corrigirAcentos(seo.meta_description ?? ""), draft.excerpt);
   const conteudoCorrigido = corrigirPalavrasTrocadas(content);
   content = conteudoCorrigido.texto;
+  // Resumo também sem fórmula: metaSemFormula só cuidava da meta e o
+  // "Descubra..." do resumo do artigo de TDAH (2026-12-22) passou.
+  const resumoLimpo = metaSemFormula(corrigirAcentos(draft.excerpt), "");
   const camposIniciais: CamposPendente = {
     title: safeTitle,
-    excerpt: corrigirAcentos(draft.excerpt),
+    excerpt: resumoLimpo.meta,
     meta_description: metaLimpa.meta,
     content,
     hero_facts: draft.facts?.length ? draft.facts : undefined,
@@ -2932,9 +3208,21 @@ ${draftContent.slice(0, 3500)}`;
   for (const defeito of [
     ...estruturaBloqueante(content),
     ...errosDePalavraTrocada([campos.title, campos.excerpt, campos.meta_description, content].join("\n")),
+    // Travas de 2026-12-23: espaço comido/capitular, âncora solta, promessa
+    // contável divergente, dado sem proveniência e esqueleto repetido.
+    ...errosMecanicos(campos.title, campos.excerpt, content),
+    ...promessaContavel(campos.title, content),
+    ...problemasDeFatos(heroFacts, content),
+    ...(mesmoEsqueleto(content, extra.anteriorConteudo ?? "")
+      ? ["esqueleto idêntico ao artigo anterior (mesma sequência de blocos)"]
+      : []),
   ])
     avaliacao.problemas.push({
-      tipo: defeito.startsWith("palavra trocada") ? "palavra-trocada" : "estrutura-sem-subtitulos",
+      tipo: defeito.startsWith("palavra trocada")
+        ? "palavra-trocada"
+        : defeito.startsWith("dado") || defeito.startsWith("rótulo")
+          ? "fato-sem-proveniencia"
+          : "defeito-mecanico",
       severidade: "bloqueante",
       mensagem: defeito,
     });
@@ -3090,9 +3378,10 @@ export async function reprocessarPendente(
     corrigirAcentos(post.meta_description ?? ""),
     post.excerpt ?? "",
   );
+  const resumoLimpoPendente = metaSemFormula(corrigirAcentos(post.excerpt ?? ""), "");
   const camposIniciais: CamposPendente = {
     title: corrigirAcentos(post.title ?? ""),
-    excerpt: corrigirAcentos(post.excerpt ?? ""),
+    excerpt: resumoLimpoPendente.meta,
     meta_description: metaLimpaPendente.meta,
     // Bibliografia antiga sai antes da reauditoria e volta só com o usado.
     content: corrigirPalavrasTrocadas(
@@ -3155,6 +3444,14 @@ export async function reprocessarPendente(
   // óbvia continua bloqueando — erro semântico nunca publica.
   for (const defeito of estruturaBloqueante(campos.content))
     avaliacao.avisos.push(`estrutura antiga no reprocessamento: ${defeito}`);
+  // Travas novas (2026-12-23) em pendente antigo viram aviso, não prisão
+  // perpétua: quem já estava em revisão sob regra anterior não fica preso
+  // para sempre; artigo novo, sim, é segurado por elas em finishPost.
+  for (const defeito of [
+    ...errosMecanicos(campos.title, campos.excerpt, campos.content),
+    ...promessaContavel(campos.title, campos.content),
+  ])
+    avaliacao.avisos.push(`defeito mecânico antigo no reprocessamento: ${defeito}`);
   for (const defeito of errosDePalavraTrocada(
     [campos.title, campos.excerpt, campos.meta_description, campos.content].join("\n"),
   ))
@@ -3553,6 +3850,8 @@ export async function runFromSources(c: Ctx) {
   const defeitosEstruturaFonte = (x: { content: string; r: SourceDraft }) => [
     ...estruturaBloqueante(x.content),
     ...errosDePalavraTrocada(`${x.r.title}\n${x.r.excerpt}\n${x.content}`),
+    ...errosMecanicos(x.r.title, x.r.excerpt, x.content),
+    ...promessaContavel(x.r.title, x.content),
   ];
   const ready = (x: { copied: string[]; content: string; r: SourceDraft; foreign: string[] }) =>
     !tooSimilar(x) && !tooShort(x) && !mixed(x) && !hasForeign(x) && !defeitosEstruturaFonte(x).length;
