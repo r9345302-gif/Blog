@@ -5,10 +5,9 @@
  */
 import { writeFileSync, mkdirSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { corrigirAcentos, isThinTag, latestByNiche } from "../src/lib/seo-rules.ts";
-import { edicao, temasDaEdicao } from "../src/lib/edicao.ts";
+import { corrigirAcentos, latestByNiche, metaExibicao, tituloExibicao } from "../src/lib/seo-rules.ts";
+import { edicao } from "../src/lib/edicao.ts";
 import { atomXml, rssXml } from "../src/lib/feed.ts";
-import { activeAuthorSlugs } from "./author-pages.ts";
 
 const out = process.argv[2] || "dist/client";
 if (!existsSync(join(out, "index.html"))) {
@@ -36,9 +35,7 @@ let siteTagline = "";
 let siteAbout = "";
 let niches: Row[] = [];
 let posts: Row[] = [];
-let tags: Row[] = [];
 let latest = new Map<string, string>();
-let authors: string[] = [];
 
 if (url && key) {
   try {
@@ -65,26 +62,12 @@ if (url && key) {
       db.from("niches").select("id,slug").eq("active", true),
     ]);
     for (const result of [p, n]) if (result.error) throw new Error(result.error.message);
-    const counts = new Map<string, number>();
-    posts = (p.data ?? []).map(({ post_tags, ...row }) => {
+    posts = (p.data ?? []).map(({ post_tags: _postTags, ...row }) => {
       const edit = edicao(row.slug, row.updated_at);
-      const original = post_tags.flatMap((pt: { tags: { slug: string } | null }) =>
-        pt.tags ? [pt.tags.slug] : [],
-      );
-      for (const slug of temasDaEdicao(row.slug, row.updated_at, original))
-        counts.set(slug, (counts.get(slug) ?? 0) + 1);
-      return edit
-        ? { ...row, title: edit.title, excerpt: edit.excerpt, updated_at: edit.data }
-        : row;
+      return edit ? { ...row, title: edit.title, excerpt: edit.excerpt } : row;
     });
     niches = n.data ?? [];
-    // As tags do sitemap saem das tags efetivas dos posts (com a curadoria da edição),
-    // e não da tabela antiga: assim a página gerada, o noindex e o sitemap não divergem.
-    tags = [...counts.entries()]
-      .filter(([slug, total]) => /^[a-z0-9-]+$/.test(slug) && !isThinTag(total))
-      .map(([slug]) => ({ id: slug, slug }));
     latest = latestByNiche(posts);
-    authors = await activeAuthorSlugs(db);
   } catch (e) {
     throw new Error("Falha ao consultar o banco para o sitemap", { cause: e });
   }
@@ -99,15 +82,13 @@ else if (sitePath && !base.toLowerCase().endsWith(sitePath.toLowerCase())) {
   base += sitePath;
 }
 
+// Sitemap enxuto (SEO 23/12/2026): só conteúdo e hubs. Tag e paginação do
+// arquivo são listagem duplicada (~40% das URLs) e diluíam a indexação de
+// um domínio novo; tags seguem navegáveis com noindex,follow. lastmod é a
+// data de publicação: updated_at é tocado por manutenção e não é honesto.
 const urls = [
   { loc: "/", pri: "1.0", mod: latest.get("*") },
   { loc: "/arquivo", pri: "0.6" },
-  { loc: "/ferramentas", pri: "0.8" },
-  ...(existsSync(join(out, "arquivo/pagina"))
-    ? readdirSync(join(out, "arquivo/pagina"))
-        .filter((n) => /^\d+$/.test(n))
-        .map((n) => ({ loc: `/arquivo/pagina/${n}`, pri: "0.5" }))
-    : []),
   { loc: "/assuntos", pri: "0.6" },
   { loc: "/comecar", pri: "0.7" },
   { loc: "/sobre", pri: "0.3" },
@@ -118,9 +99,7 @@ const urls = [
   ...niches
     .filter((n) => posts.some((p) => p.niche_id === n.id))
     .map((n) => ({ loc: `/nicho/${n.slug}`, pri: "0.8", mod: latest.get(n.id) })),
-  ...posts.map((p) => ({ loc: `/post/${p.slug}`, pri: "0.7", mod: p.updated_at })),
-  ...tags.map((t) => ({ loc: `/tag/${t.slug}`, pri: "0.4" })),
-  ...authors.map((slug) => ({ loc: `/autor/${slug}`, pri: "0.4" })),
+  ...posts.map((p) => ({ loc: `/post/${p.slug}`, pri: "0.7", mod: p.published_at })),
 ];
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -144,10 +123,10 @@ if (base) {
   };
   const feedPosts = posts.map((p) => ({
     slug: p.slug,
-    title: corrigirAcentos(p.title),
-    excerpt: corrigirAcentos(p.excerpt),
+    title: corrigirAcentos(tituloExibicao(p.slug, p.title)),
+    excerpt: corrigirAcentos(metaExibicao(p.slug, p.excerpt, p.excerpt)),
     published_at: p.published_at,
-    updated_at: p.updated_at,
+    updated_at: p.published_at,
   }));
   const rss = rssXml(feedSite, feedPosts);
   writeFileSync(join(out, "feed.xml"), rss);

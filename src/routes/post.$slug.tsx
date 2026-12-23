@@ -30,7 +30,7 @@ import {
 import { revisaoPorSlug } from "@/lib/edicao";
 import { useTrackView } from "@/components/blog/useTrackView";
 import { loadSite, seoHead } from "@/lib/seo";
-import { ARTICLE_ROBOTS, wasUpdated } from "@/lib/seo-rules";
+import { ARTICLE_ROBOTS } from "@/lib/seo-rules";
 import { relatedPosts } from "@/lib/related";
 
 export const Route = createFileRoute("/post/$slug")({
@@ -91,7 +91,9 @@ export const Route = createFileRoute("/post/$slug")({
     });
     const origin = d.site.origin;
     const url = origin ? `${origin}/post/${d.slug}/` : "";
-    const updated = wasUpdated(d.published, d.modified);
+    // Sem dateModified: updated_at é tocado por manutenção (bloco de dados,
+    // capa, correção pontual) e não prova mudança de conteúdo (SEO
+    // 23/12/2026). Volta quando o patch 013 limitar o gatilho a conteúdo.
     const abs = (u: string) => (/^https?:\/\//i.test(u) ? u : "");
     const image = abs(d.image);
     const logo = abs(d.site.ogImage);
@@ -106,7 +108,6 @@ export const Route = createFileRoute("/post/$slug")({
         ...(d.authorProfile && origin ? { url: `${origin}/autor/${d.authorProfile.slug}/` } : {}),
       },
       datePublished: d.published,
-      ...(updated ? { dateModified: d.modified } : {}),
       ...(image ? { image: [image] } : {}),
       inLanguage: d.site.lang,
       keywords: d.tags.join(", "),
@@ -141,9 +142,6 @@ export const Route = createFileRoute("/post/$slug")({
         ...seo.meta,
         { name: "author", content: d.author },
         { property: "article:published_time", content: d.published ?? "" },
-        ...(updated && d.modified
-          ? [{ property: "article:modified_time", content: d.modified }]
-          : []),
       ],
       // Sem preload manual da capa: o React já emite o preload a partir do
       // <img fetchPriority="high"> do hero, com o mesmo srcset. O preload
@@ -420,14 +418,6 @@ function PostPage() {
                 <>
                   Publicado em{" "}
                   <time dateTime={post.published_at}>{formatDate(post.published_at)}</time>
-                </>
-              )}
-              {wasUpdated(post.published_at, post.updated_at) && (
-                <>
-                  {" · "}Atualizado em{" "}
-                  <time dateTime={post.updated_at ?? undefined}>
-                    {formatDate(post.updated_at ?? null)}
-                  </time>
                 </>
               )}
               {" · "}

@@ -1350,7 +1350,7 @@ export function errosMecanicos(title: string, excerpt: string, content: string):
     const antes = m[1]!.trim();
     const ancora = m[2]!.trim();
     const governada =
-      /\b(?:veja|confira|entenda|leia|consulte|conheça|em|no|na|sobre|como|para|de|do|da|está|fica|chama|intitulado)\s*$/iu.test(
+      /\b(?:veja|confira|entenda|leia|consulte|conheça|explore|acesse|abra|visite|navegue|siga|em|no|na|sobre|como|para|de|do|da|está|fica|chama|intitulado)\s*$/iu.test(
         antes,
       ) || /:\s*$/.test(antes);
     if (!governada && ancora.split(/\s+/).length >= 4)

@@ -179,6 +179,12 @@ test("âncora solta no fim da frase reprova; frase que governa o link passa", ()
     `Abertura limpa.\n\nPara esse caso, veja [finanças para quem mora sozinho](/nicho/financas-para-quem-mora-sozinho/). O roteiro está em [como renegociar dívida pelo chat do banco em 5 passos](/post/como-renegociar-divida-pelo-chat-do-banco/).`,
   );
   assert.equal(governada.length, 0, governada.join(" | "));
+  const explore = errosMecanicos(
+    "Título",
+    "",
+    `Abertura limpa.\n\nSe quiser encontrar ferramentas adaptadas, explore [todos os artigos sobre Carteira em foco](/nicho/financas-para-neurodivergentes/).`,
+  );
+  assert.equal(explore.length, 0, explore.join(" | "));
 });
 
 const ESQUELETO_22 = (tema: string) => `Abertura em cena do ${tema}.

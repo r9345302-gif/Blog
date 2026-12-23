@@ -169,19 +169,19 @@ function NicheContent({
             {assunto.descricaoCurta}
           </p>
         )}
-        <details className="mt-4">
-          <summary className="inline-flex min-h-[44px] cursor-pointer items-center px-1 py-2.5 font-bold text-orange-text hover:underline">
-            Saiba mais
-          </summary>
-          <div className="max-w-[720px] border-l-2 border-border pl-4">
-            <p className="text-[15px] leading-[1.65] text-muted-foreground">
-              {assunto.descricaoLonga}
+        {/* Pilar do tema (SEO 23/12/2026): intro editorial visível, não
+            escondida atrás de "Saiba mais" — é o texto que concentra o
+            assunto e distribui para a trilha curada abaixo. */}
+        <div className="mt-5 max-w-[720px] space-y-4">
+          {assunto.descricaoLonga.split(/\n{2,}/).map((paragrafo) => (
+            <p key={paragrafo.slice(0, 40)} className="m-0 text-[16px] leading-[1.7] text-muted-foreground">
+              {paragrafo}
             </p>
-            {disclaimer && (
-              <p className="mt-3 text-[13.5px] leading-[1.6] text-muted-foreground">{disclaimer}</p>
-            )}
-          </div>
-        </details>
+          ))}
+          {disclaimer && (
+            <p className="m-0 text-[13.5px] leading-[1.6] text-muted-foreground">{disclaimer}</p>
+          )}
+        </div>
       </div>
 
       {capa && (

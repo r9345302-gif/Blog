@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/api", () => ({ settingsQuery: () => ({}) }));
 
 import { seoHead, type SiteMeta } from "@/lib/seo";
-import { buildTitle, clampText, isThinTag, wasUpdated } from "@/lib/seo-rules";
+import { buildTitle, clampText, isThinTag, latestByNiche, limparFormulaDescricao, metaExibicao, tituloExibicao, wasUpdated } from "@/lib/seo-rules";
 
 const site: SiteMeta = {
   name: "Blog",
@@ -104,5 +104,27 @@ describe("regras", () => {
   it("atualizado só após 24h", () => {
     expect(wasUpdated("2026-01-01T00:00:00Z", "2026-01-01T23:00:00Z")).toBe(false);
     expect(wasUpdated("2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z")).toBe(true);
+  });
+});
+
+describe("SEO 23/12/2026", () => {
+  it("meta com fórmula vira resumo limpo ou perde a fórmula", () => {
+    expect(limparFormulaDescricao("Descubra como guardar dinheiro.", "Guarde 10% no dia do salário.")).toBe(
+      "Guarde 10% no dia do salário.",
+    );
+    expect(limparFormulaDescricao("Aprenda a economizar no mercado.")).toBe("Economizar no mercado.");
+    expect(limparFormulaDescricao("Guarde 10% no dia do salário.")).toBe("Guarde 10% no dia do salário.");
+  });
+  it("título diferenciado e meta corrigida por slug", () => {
+    expect(tituloExibicao("como-organizar-as-contas-tdah", "x")).toContain("automação");
+    expect(tituloExibicao("outro", "Título")).toBe("Título");
+    expect(metaExibicao("conversas-dificeis-dinheiro-saude-casal", "meta errada")).toContain("casal");
+  });
+  it("lastmod usa publicação, não toque de manutenção", () => {
+    const m = latestByNiche([
+      { niche_id: "a", published_at: "2026-12-10T00:00:00Z", updated_at: "2026-12-23T00:00:00Z" },
+      { niche_id: "a", published_at: "2026-12-12T00:00:00Z", updated_at: "2026-12-12T00:00:00Z" },
+    ]);
+    expect(m.get("a")).toBe("2026-12-12T00:00:00Z");
   });
 });

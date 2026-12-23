@@ -59,7 +59,9 @@ export function indexableTagSlugs(
   return tags.filter((t) => !isThinTag(count.get(t.id) ?? 0)).map((t) => t.slug);
 }
 
-/** Data do post mais recente de cada nicho (e do site todo em "*"). */
+/** Data de publicação mais recente de cada nicho (e do site todo em "*").
+ *  Só published_at: updated_at é tocado por manutenção (bloco de dados, capa,
+ *  correção pontual) e virar lastmod ensina o Google a ignorar a data. */
 export function latestByNiche(
   posts: { niche_id?: string | null; published_at?: string | null; updated_at?: string | null }[],
 ): Map<string, string> {
@@ -69,7 +71,7 @@ export function latestByNiche(
     if (!cur || Date.parse(d) > Date.parse(cur)) out.set(k, d);
   };
   for (const p of posts) {
-    const d = p.updated_at || p.published_at;
+    const d = p.published_at;
     if (!d || !Number.isFinite(Date.parse(d))) continue;
     keep("*", d);
     if (p.niche_id) keep(p.niche_id, d);
@@ -267,4 +269,65 @@ export function corrigirAcentosConteudo(markdown: string): string {
     .split(protegido)
     .map((parte, i) => (i % 2 === 1 ? parte : corrigirAcentos(parte)))
     .join("");
+}
+
+
+/**
+ * Descrição/meta sem fórmula na leitura pública (estoque antigo, 23/12/2026):
+ * ~40 metas abriam com "Descubra/Aprenda/Confira". Mesma regra do robô
+ * (metaSemFormula em pipeline-core), aqui import-free para o site aplicar
+ * sem reescrever o banco: troca pelo resumo limpo ou remove a fórmula.
+ */
+const FORMULA_ABERTURA =
+  /^\s*(descubra|aprenda|confira|veja como|entenda|saiba)\b/iu;
+export function limparFormulaDescricao(descricao: string, resumo = ""): string {
+  const limpa = (descricao ?? "").replace(/\s+/g, " ").trim();
+  if (!FORMULA_ABERTURA.test(limpa)) return limpa;
+  const r = (resumo ?? "").replace(/\s+/g, " ").trim();
+  if (r && !FORMULA_ABERTURA.test(r)) return clampText(r, 160);
+  const sem = limpa
+    .replace(/^\s*(?:descubra|aprenda|confira|veja como|entenda|saiba)\s+(?:a\s+|como\s+)?/iu, "")
+    .trim();
+  const cap = sem ? sem[0]!.toUpperCase() + sem.slice(1) : limpa;
+  return clampText(cap, 160);
+}
+
+/**
+ * Títulos diferenciados dos artigos que canibalizavam a mesma consulta
+ * (TDAH, pró-labore, reserva, casamento — auditoria SEO 23/12/2026).
+ * Só exibição (title/SEO/feed); slug e URL intactos.
+ */
+export const TITULOS_DIFERENCIADOS: Record<string, string> = {
+  "como-organizar-as-contas-tdah":
+    "Contas com TDAH: automação para não depender da memória",
+  "como-organizar-o-dinheiro-com-tdah":
+    "Dinheiro com TDAH: um sistema simples para o mês inteiro",
+  "calcular-teto-piso-pro-labore":
+    "Pró-labore: como calcular teto e piso sem sufocar o caixa",
+  "separar-contas-casa-empresa-pro-labore":
+    "Casa e empresa separadas: o pró-labore na prática",
+  "pro-labore-autonomo-fluxo-de-caixa":
+    "Pró-labore com renda irregular: quanto tirar em mês fraco e forte",
+  "reserva-de-emergencia-morando-sozinho":
+    "Reserva morando sozinho: quanto guardar sem rede de apoio",
+  "reserva-de-emergencia-pais-idosos":
+    "Reserva para pais idosos: quanto guardar e como dividir entre irmãos",
+  "erros-ao-juntar-dinheiro-para-casar":
+    "Juntar dinheiro para casar: os erros que atrasam a festa",
+  "como-organizar-contas-automaticas":
+    "Contas no automático: débitos e reserva sem pensar todo mês",
+  "automatizar-contas-fixas-morando-sozinho":
+    "Morando sozinho: automatizar as contas fixas sem perder o controle",
+};
+
+/** Metas desencontradas do título, corrigidas na leitura (sem inventar dado). */
+export const METAS_CORRIGIDAS: Record<string, string> = {
+  "conversas-dificeis-dinheiro-saude-casal":
+    "Conversar sobre dinheiro sem virar briga: roteiro para o casal falar de contas, medo e planos com calma e acordo claro.",
+};
+export function tituloExibicao(slug: string, titulo: string): string {
+  return TITULOS_DIFERENCIADOS[slug] ?? titulo;
+}
+export function metaExibicao(slug: string, meta: string, resumo = ""): string {
+  return METAS_CORRIGIDAS[slug] ?? limparFormulaDescricao(meta, resumo);
 }

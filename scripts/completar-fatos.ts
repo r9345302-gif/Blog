@@ -138,6 +138,7 @@ export function corrigirArtigos22Dez(post: {
   meta_description?: string | null;
   content: string;
   hero_facts?: unknown;
+  niches?: { slug: string; name: string } | null;
 }): CorrecaoArtigo | null {
   const alteracoes: string[] = [];
   let content = post.content ?? "";
@@ -229,6 +230,55 @@ export function corrigirArtigos22Dez(post: {
   };
 }
 
+/**
+ * Passe de links internos (SEO 23/12/2026): artigo antigo linka 2–3
+ * páginas-alvo (cluster, INSS, pilar do tema) com âncora descritiva, para
+ * concentrar sinal nas páginas que podem ranquear. Determinístico,
+ * idempotente (marcador HTML), em lotes; nunca linka para si mesmo nem
+ * duplica link já presente no corpo.
+ */
+export const MARCADOR_LINKS_ALVO = "<!-- pauta-links-alvo -->";
+const ALVOS: { padrao: RegExp; slug: string; ancora: string }[] = [
+  { padrao: /tdah|oscilacao|neurodiverg/, slug: "financas-com-tdah-como-cuidar-do-dinheiro", ancora: "finanças com TDAH em ciclos de sete dias" },
+  { padrao: /divida|cartao|serasa|negativado|credor/, slug: "como-renegociar-divida-do-cartao-de-credito", ancora: "como renegociar a dívida do cartão sem cair em armadilha" },
+  { padrao: /divida|cartao|serasa|negativado|fatura/, slug: "como-fazer-acordo-no-serasa-sem-cair-em-golpe", ancora: "como fazer acordo no Serasa sem cair em golpe" },
+  { padrao: /pro-labore|pj|autonomo|faturamento/, slug: "inss-pro-labore-quanto-pagar", ancora: "PJ paga INSS? quanto custa no pró-labore e como recolher" },
+  { padrao: /reserva|guardar|emergencia/, slug: "guardar-cem-reais-reserva-de-emergencia", ancora: "guardar cem reais e montar a primeira reserva" },
+  { padrao: /casamento|casal|casar/, slug: "conta-conjunta-ou-separada-casamento", ancora: "conta conjunta ou separada para juntar dinheiro do casamento" },
+  { padrao: /aluguel|morar-sozinho|morando-sozinho/, slug: "aluguel-sozinho-o-que-conferir", ancora: "aluguel sozinho: o que conferir antes de assinar" },
+  { padrao: /salario|holerite|emprego/, slug: "primeiro-salario-como-organizar", ancora: "primeiro salário: como organizar o dinheiro sem gastar tudo" },
+  { padrao: /janeiro|contas-de-janeiro|supermercado/, slug: "ordem-para-pagar-contas-de-janeiro", ancora: "contas de janeiro: a ordem para pagar IPVA, IPTU e cartão" },
+];
+export function acrescentarLinksAlvo(post: {
+  slug: string;
+  content: string;
+  nicheSlug?: string | null;
+  nicheNome?: string | null;
+}): string | null {
+  const content = post.content ?? "";
+  if (content.includes(MARCADOR_LINKS_ALVO)) return null;
+  const links: { href: string; ancora: string }[] = [];
+  for (const alvo of ALVOS) {
+    if (links.length >= 2) break;
+    if (alvo.slug === post.slug) continue;
+    if (!alvo.padrao.test(post.slug)) continue;
+    const href = `/post/${alvo.slug}/`;
+    if (content.includes(href)) continue;
+    links.push({ href, ancora: alvo.ancora });
+  }
+  if (post.nicheSlug) {
+    const href = `/nicho/${post.nicheSlug}/`;
+    if (!content.includes(href))
+      links.push({ href, ancora: `todos os guias de ${post.nicheNome ?? "deste assunto"}` });
+  }
+  if (!links.length) return null;
+  const bloco = `\n\n${MARCADOR_LINKS_ALVO}\n\n## Continue por aqui\n\n${links
+    .map((l) => `- [${l.ancora}](${l.href})`)
+    .join("\n")}\n`;
+  const refs = content.search(/\n##\s+Referências/i);
+  return refs >= 0 ? content.slice(0, refs) + bloco + content.slice(refs) : content + bloco;
+}
+
 interface PostFatos {
   id: string;
   slug: string;
@@ -247,7 +297,7 @@ export async function completarFatosAntigos(
 ): Promise<{ atualizados: number; restantes: number; semSustento: string[] }> {
   const { data: posts, error } = await db
     .from("posts")
-    .select("id,slug,title,niche_id,excerpt,meta_description,content,hero_facts")
+    .select("id,slug,title,niche_id,excerpt,meta_description,content,hero_facts,niches(slug,name)")
     .eq("status", "published")
     .order("published_at", { ascending: true })
     .limit(200);
@@ -305,6 +355,51 @@ export async function completarFatosAntigos(
       `📌 CORREÇÃO: ${post.slug} corrigido (${correcao.alteracoes.join("; ")}); slug intacto.`,
     );
   }
+  // Passe de links internos em lote (12 por rodada, idempotente).
+  let linksAplicados = 0;
+  for (const post of (posts ?? []) as PostFatos[]) {
+    if (linksAplicados >= 12) break;
+    const novo = acrescentarLinksAlvo({
+      slug: post.slug,
+      content: post.content,
+      nicheSlug: post.niches?.slug,
+      nicheNome: post.niches?.name,
+    });
+    if (!novo) continue;
+    const { error: upErr } = await db
+      .from("posts")
+      .update({ content: novo })
+      .eq("id", post.id)
+      .eq("status", "published");
+    if (upErr) {
+      console.log(`📌 LINKS: erro em ${post.slug}: ${upErr.message}`);
+      continue;
+    }
+    linksAplicados++;
+    post.content = novo;
+    console.log(`📌 LINKS: ${post.slug} ganhou links para páginas-alvo/pilar.`);
+  }
+  correcoesAplicadas += linksAplicados;
+  // Meta/resumo sem fórmula no estoque (12 por rodada): a leitura pública já
+  // limpa, aqui o banco fica limpo na origem para admin/feed futuros.
+  let metasAplicadas = 0;
+  for (const post of (posts ?? []) as PostFatos[]) {
+    if (metasAplicadas >= 12) break;
+    const meta = metaSemFormula(post.meta_description ?? "", post.excerpt ?? "");
+    const resumo = metaSemFormula(post.excerpt ?? "", "");
+    if (!meta.corrigiu && !resumo.corrigiu) continue;
+    const { error: upErr } = await db
+      .from("posts")
+      .update({ meta_description: meta.meta, excerpt: resumo.meta })
+      .eq("id", post.id)
+      .eq("status", "published");
+    if (upErr) continue;
+    metasAplicadas++;
+    post.meta_description = meta.meta;
+    post.excerpt = resumo.meta;
+    console.log(`📌 META: ${post.slug} descrição sem fórmula gravada.`);
+  }
+  correcoesAplicadas += metasAplicadas;
   // Inclui quem tem 3 mas com dado fraco/genérico (ano solto, número por
   // extenso, label vazio): normalizeFacts reprova e o completador refaz.
   // Ajustes pontuais primeiro: são determinísticos e não gastam Gemini.

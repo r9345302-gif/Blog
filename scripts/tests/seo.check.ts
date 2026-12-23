@@ -16,13 +16,13 @@ test("sitemap: tag com menos de 3 posts publicados fica fora; rascunhos não con
   assert.deepEqual(indexableTagSlugs(tags, pt, ["p1", "p2", "p3"]), ["tres"]);
 });
 
-test("sitemap: lastmod do nicho e da home é o post mais recente", () => {
+test("sitemap: lastmod do nicho e da home é a publicação mais recente (updated_at de manutenção não conta)", () => {
   const m = latestByNiche([
     { niche_id: "n1", published_at: "2026-01-01T00:00:00Z" },
     { niche_id: "n1", published_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-05T00:00:00Z" },
     { niche_id: "n2", published_at: "2026-01-03T00:00:00Z" },
   ]);
-  assert.equal(m.get("n1"), "2026-01-05T00:00:00Z");
+  assert.equal(m.get("n1"), "2026-01-02T00:00:00Z");
   assert.equal(m.get("n2"), "2026-01-03T00:00:00Z");
-  assert.equal(m.get("*"), "2026-01-05T00:00:00Z");
+  assert.equal(m.get("*"), "2026-01-03T00:00:00Z");
 });

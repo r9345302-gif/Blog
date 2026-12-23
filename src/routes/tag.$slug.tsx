@@ -26,7 +26,9 @@ export const Route = createFileRoute("/tag/$slug")({
       title: loaderData.name,
       description: `Todos os artigos marcados com ${loaderData.name}: ${loaderData.total} ${loaderData.total === 1 ? "texto" : "textos"} sobre o tema.`,
       path: `/tag/${loaderData.slug}`,
-      robots: loaderData.thin ? "noindex,follow" : undefined,
+      // Tag é listagem duplicada de nicho/arquivo: fora do Google e do sitemap
+      // (SEO 23/12/2026), mas navegável e seguindo links para os artigos.
+      robots: "noindex,follow",
     });
   },
   component: TagPage,

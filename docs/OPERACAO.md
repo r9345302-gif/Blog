@@ -368,3 +368,22 @@ reescrito — e nunca toca em URL/slug nem código.
   ativar anúncios e a linha do ads.txt.
 
 **Travas dos defeitos de 2026-12-22 (2026-12-23).** Os artigos do chat do banco e do TDAH publicaram com defeitos cuja causa raiz foi investigada e consertada no código, com teste de regressão usando a redação real (`scripts/tests/defeitos-22dez.check.ts`): abertura com palavra de uma letra ("O boleto...") cola na capitular do CSS e lê "Oboleto" — `errosMecanicos` reprova abertura assim, palavra colada literal, pontuação sem espaço e âncora de link solta no fim da frase (link interno precisa de frase que o governe); promessa contável do título ("5 passos") é conferida contra os itens listados (`promessaContavel`); dado de destaque precisa de proveniência no corpo do próprio artigo, fora de âncora de link — foi assim que "5 passos" do artigo irmão entrou no bloco do TDAH —, com rótulo completo (`rotuloCompleto`, nunca corte seco em 90 caracteres), exemplo/cena imaginada só com o rótulo declarando o exemplo e nunca como média (`problemaDoFato`/`problemasDeFatos`, extração determinística pula cena imaginada); resumo também sem fórmula "Descubra/Aprenda" (`metaSemFormula` no excerpt, não só na meta); esqueleto idêntico ao artigo anterior (sequência abertura/subtítulos/tabela/exemplo/passos/FAQ/fecho, `esqueletoArtigo`/`mesmoEsqueleto`) pede reescrita uma vez e, persistindo, segura para revisão. Pendente antigo não fica preso pelas travas novas: no reprocessamento elas viram aviso. Os dois artigos publicados são corrigidos de forma determinística e idempotente em `scripts/completar-fatos.ts` (`corrigirArtigos22Dez`, log 📌 CORREÇÃO, slugs intactos, bloco de 3 dados do próprio artigo).
+
+## Plano de SEO (2026-12-23)
+
+- **Sitemap enxuto**: só home, arquivo, assuntos, comecar, institucionais, 8 nichos e
+  artigos. Tags e paginação do arquivo saíram (listagem duplicada, ~40% das URLs);
+  páginas de tag seguem navegáveis com `noindex,follow`.
+- **lastmod honesto**: sitemap e feeds usam a data de publicação. `updated_at` era
+  tocado por manutenção e não prova mudança de conteúdo; `dateModified`/"Atualizado
+  em" saíram do artigo. O patch `013-updated-at-so-conteudo.sql` limita o gatilho a
+  título/conteúdo/resumo/meta/slug/status — rodar no Supabase depois deste código.
+- **Meta sem fórmula no estoque**: leitura pública limpa "Descubra/Aprenda/Confira"
+  de meta e resumo (`limparFormulaDescricao`/`metaExibicao` em `src/lib/seo-rules.ts`)
+  e a manutenção grava a versão limpa no banco em lotes (log 📌 META).
+- **Pilar por tema**: intro editorial de 300–400 palavras visível na página do nicho
+  (`descricao_longa` em `src/data/assuntos.ts`) + trilha "Leia nesta ordem".
+- **Links internos**: manutenção acrescenta "Continue por aqui" com 2 páginas-alvo +
+  pilar do tema nos artigos antigos, em lotes e idempotente (log 📌 LINKS).
+- **Anti-canibalização**: títulos diferenciados na exibição para TDAH, pró-labore,
+  reserva e casamento (`TITULOS_DIFERENCIADOS`), slugs intactos.

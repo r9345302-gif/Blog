@@ -3,7 +3,7 @@ import { getSupabase } from "./supabase-lazy";
 import { edicao, nomeTema, normalizarBusca, temasDaEdicao } from "./edicao";
 import { ASSUNTOS } from "@/data/assuntos";
 import { corrigirLinksInternos } from "./internal-links";
-import { corrigirAcentos, corrigirAcentosConteudo } from "./seo-rules";
+import { corrigirAcentos, corrigirAcentosConteudo, limparFormulaDescricao, metaExibicao, tituloExibicao } from "./seo-rules";
 import { withBase } from "./utils";
 import { defaultSettings } from "./sample-defaults";
 import type { Author, Comment, Niche, Post, SiteSettings, Tag } from "./types";
@@ -82,9 +82,13 @@ function normalize(p: RawPost): Post {
   // corrigido nos artigos novos.
   return {
     ...base,
-    title: corrigirAcentos(base.title ?? ""),
-    excerpt: corrigirAcentos(base.excerpt ?? ""),
-    meta_description: corrigirAcentos(base.meta_description ?? ""),
+    // Título diferenciado anti-canibalização e meta/resumo sem fórmula
+    // "Descubra/Aprenda" do estoque antigo (SEO 23/12/2026), só na leitura.
+    title: corrigirAcentos(tituloExibicao(p.slug, base.title ?? "")),
+    excerpt: corrigirAcentos(limparFormulaDescricao(base.excerpt ?? "")),
+    meta_description: corrigirAcentos(
+      metaExibicao(p.slug, base.meta_description ?? "", base.excerpt ?? ""),
+    ),
     cover_alt: corrigirAcentos(base.cover_alt ?? ""),
     content: corrigirAcentosConteudo(base.content ?? ""),
   };

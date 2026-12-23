@@ -190,3 +190,20 @@ test("pendente só por falta do 3º dado: reprocessa, completa e publica na jane
     sim.close();
   }
 });
+
+import { acrescentarLinksAlvo, MARCADOR_LINKS_ALVO } from "../completar-fatos.ts";
+test("links-alvo: liga alvo e pilar, idempotente, sem auto-link", () => {
+  const out = acrescentarLinksAlvo({
+    slug: "dividas-caras-e-baratas-qual-credor-pagar-primeiro",
+    content: "Texto.\n\n## Referências\n\n- fonte",
+    nicheSlug: "sair-das-dividas",
+    nicheNome: "Adeus, dívida",
+  })!;
+  assert.ok(out.includes(MARCADOR_LINKS_ALVO));
+  assert.ok(out.includes("/post/como-renegociar-divida-do-cartao-de-credito/"));
+  assert.ok(out.includes("/nicho/sair-das-dividas/"));
+  assert.ok(out.indexOf(MARCADOR_LINKS_ALVO) < out.indexOf("## Referências"));
+  assert.equal(acrescentarLinksAlvo({ slug: "x", content: out }), null);
+  const self = acrescentarLinksAlvo({ slug: "inss-pro-labore-quanto-pagar", content: "Texto.", nicheSlug: "financas-para-autonomos", nicheNome: "PJ sem drama" })!;
+  assert.ok(!self.includes("/post/inss-pro-labore-quanto-pagar/"));
+});
