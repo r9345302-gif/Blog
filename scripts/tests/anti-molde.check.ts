@@ -223,3 +223,29 @@ test("correção do supermercado: idosas, meta e referências sem relação, ide
   );
   assert.deepEqual(limpo.removidas, []);
 });
+
+test("metaSemFormula: isca no meio/fim sai, frase informativa fica (26/12/2026)", () => {
+  const r = metaSemFormula(
+    "O primeiro salário caiu na conta? Descubra como organizar suas finanças. Clique e confira!",
+    "resumo",
+  );
+  assert.equal(r.corrigiu, true);
+  assert.doesNotMatch(r.meta, /descubra|clique/i);
+  assert.match(r.meta, /primeiro salário/);
+  const ok = metaSemFormula(
+    "Sim: quem retira pró-labore recolhe INSS. Veja quanto custa nas alíquotas de 11% e 20%, quando o MEI basta e como emitir a guia.",
+    "resumo",
+  );
+  assert.equal(ok.corrigiu, false);
+});
+
+test("problemasDeMolde: título longo e meta com isca viram aviso de busca", () => {
+  const problemas = problemasDeMolde(
+    "Cuidados com idosos e renda variável: proteção financeira para famílias brasileiras",
+    "Resumo limpo.",
+    "## Um\n\nTexto.\n\n## Dois\n\nTexto.\n\n## Três\n\nTexto.\n\n## Quatro\n\nTexto.",
+    "Descubra o passo a passo completo para cuidar dos pais idosos sem culpa. Clique e confira!",
+  );
+  assert.ok(problemas.some((x) => x.includes("título longo")));
+  assert.ok(problemas.some((x) => x.includes("isca de clique")));
+});

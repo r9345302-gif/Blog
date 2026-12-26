@@ -32,7 +32,7 @@ export const Route = createFileRoute("/comecar")({
   head: ({ loaderData }) =>
     seoHead({
       site: loaderData?.site,
-      title: "Comece por aqui",
+      title: "Comece por aqui: o primeiro guia para o seu momento",
       description:
         "Sem cadastro e sem precisar ler o blog inteiro: escolha o seu momento, siga a trilha de uma frente ou volte aos guias que você salvou para ler depois.",
       path: "/comecar",

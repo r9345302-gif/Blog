@@ -31,6 +31,10 @@ export const Route = createFileRoute("/arquivo_/pagina/$numero")({
           title: `Todos os artigos: página ${d.pagina}`,
           description: `Continue explorando os guias de finanças pessoais, em ordem de publicação. Página ${d.pagina}.`,
           path: `/arquivo/pagina/${d.pagina}`,
+          // Listagem duplicada fora do sitemap (SEO 23/12): navegável e
+          // com follow para os artigos, sem competir com /arquivo/.
+          noindex: true,
+          robots: "noindex,follow",
         })
       : {},
   component: Pagina,

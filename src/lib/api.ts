@@ -68,7 +68,9 @@ function normalize(p: RawPost): Post {
         }
       : {}),
     content: p.content ?? "",
-    meta_description: p.meta_description ?? "",
+    // A edição de lançamento manda na meta também: sem isto a linha abaixo
+    // sobrescrevia edit.excerpt e a SERP voltava à meta antiga do banco.
+    meta_description: edit ? edit.excerpt : (p.meta_description ?? ""),
     author_name: p.author_name ?? "",
     status: p.status ?? "published",
     featured: p.featured ?? false,

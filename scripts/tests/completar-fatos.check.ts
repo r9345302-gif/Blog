@@ -191,7 +191,7 @@ test("pendente só por falta do 3º dado: reprocessa, completa e publica na jane
   }
 });
 
-import { acrescentarLinksAlvo, MARCADOR_LINKS_ALVO } from "../completar-fatos.ts";
+import { acrescentarLinksAlvo, MARCADOR_LINKS_ALVO, MARCADOR_LINKS_VIRADA } from "../completar-fatos.ts";
 test("links-alvo: liga alvo e pilar, idempotente, sem auto-link", () => {
   const out = acrescentarLinksAlvo({
     slug: "dividas-caras-e-baratas-qual-credor-pagar-primeiro",
@@ -206,4 +206,24 @@ test("links-alvo: liga alvo e pilar, idempotente, sem auto-link", () => {
   assert.equal(acrescentarLinksAlvo({ slug: "x", content: out }), null);
   const self = acrescentarLinksAlvo({ slug: "inss-pro-labore-quanto-pagar", content: "Texto.", nicheSlug: "financas-para-autonomos", nicheNome: "PJ sem drama" })!;
   assert.ok(!self.includes("/post/inss-pro-labore-quanto-pagar/"));
+});
+
+test("links-virada: segunda passada liga alvo novo sem duplicar título", () => {
+  const antigo = acrescentarLinksAlvo({
+    slug: "fatura-do-cartao-estourou-em-janeiro-o-que-fazer",
+    content: "Texto.",
+    nicheSlug: "sair-das-dividas",
+    nicheNome: "Adeus, dívida",
+  })!;
+  const novo = acrescentarLinksAlvo({
+    slug: "fatura-do-cartao-estourou-em-janeiro-o-que-fazer",
+    content: antigo,
+  })!;
+  assert.ok(novo.includes(MARCADOR_LINKS_VIRADA));
+  assert.ok(novo.includes("/post/como-economizar-no-supermercado/"));
+  assert.equal((novo.match(/## Continue por aqui/g) ?? []).length, 1);
+  assert.equal(
+    acrescentarLinksAlvo({ slug: "fatura-do-cartao-estourou-em-janeiro-o-que-fazer", content: novo }),
+    null,
+  );
 });

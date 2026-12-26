@@ -26,20 +26,32 @@ export const Route = createFileRoute("/nicho/$slug")({
     ]);
     const niche = niches.find((n) => n.slug === params.slug);
     if (!niche) throw notFound();
-    const [totais] = await Promise.all([
+    const [totais, postsDoTema] = await Promise.all([
       queryClient.ensureQueryData(nicheCountsQuery(niches)),
       queryClient.ensureQueryData(postsQuery({ nicheId: niche.id, limit: 1000 })),
       queryClient.ensureQueryData(tagCountsQuery()),
       queryClient.ensureQueryData(postsQuery({ limit: 30 })),
     ]);
     const total = totais[niche.id] ?? 0;
+    const dados = ASSUNTOS_POR_SLUG.get(niche.slug);
     return {
       name: nomeCurto(niche.slug, niche.name),
-      description:
-        ASSUNTOS_POR_SLUG.get(niche.slug)?.descricao_curta ?? niche.description,
+      // Busca (26/12/2026): o hub ranqueia pela expressão que a pessoa
+      // digita, não só pelo nome criativo; o h1 continua o nome do tema.
+      seoTitle: dados?.titulo_seo ?? nomeCurto(niche.slug, niche.name),
+      description: dados?.descricao_seo ?? dados?.descricao_curta ?? niche.description,
       slug: params.slug,
       site,
       total,
+      // Trilha do schema: destaque primeiro, depois do mais antigo ao novo.
+      itens: [...postsDoTema]
+        .sort(
+          (a, b) =>
+            Number(b.featured) - Number(a.featured) ||
+            (a.published_at ?? "").localeCompare(b.published_at ?? ""),
+        )
+        .slice(0, 12)
+        .map((post) => ({ slug: post.slug, title: post.title })),
       disclaimer: settings.sensitive_disclaimer?.trim() ?? "",
     };
   },
@@ -48,14 +60,53 @@ export const Route = createFileRoute("/nicho/$slug")({
       return {
         meta: [{ title: "Assunto não encontrado" }, { name: "robots", content: "noindex" }],
       };
-    return seoHead({
+    const seo = seoHead({
       site: loaderData.site,
-      title: loaderData.name,
+      title: loaderData.seoTitle,
       description: loaderData.description || `Artigos sobre ${loaderData.name}.`,
       path: `/nicho/${loaderData.slug}`,
       // Assunto sem artigo não entra no Google; sai sozinho quando o primeiro for publicado.
       noindex: loaderData.total === 0,
     });
+    const origin = loaderData.site.origin;
+    if (!origin) return seo;
+    const url = `${origin}/nicho/${loaderData.slug}/`;
+    const ld = (o: object) => ({
+      type: "application/ld+json",
+      children: JSON.stringify({ "@context": "https://schema.org", ...o }),
+    });
+    return {
+      ...seo,
+      scripts: [
+        ld({
+          "@type": "CollectionPage",
+          "@id": url,
+          name: loaderData.seoTitle,
+          description: loaderData.description,
+          url,
+          inLanguage: loaderData.site.lang,
+          isPartOf: { "@id": `${origin}/#website` },
+          mainEntity: {
+            "@type": "ItemList",
+            numberOfItems: loaderData.total,
+            itemListElement: loaderData.itens.map((item, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: item.title,
+              url: `${origin}/post/${item.slug}/`,
+            })),
+          },
+        }),
+        ld({
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Início", item: `${origin}/` },
+            { "@type": "ListItem", position: 2, name: "Assuntos", item: `${origin}/assuntos/` },
+            { "@type": "ListItem", position: 3, name: loaderData.name, item: url },
+          ],
+        }),
+      ],
+    };
   },
   component: NichePage,
 });

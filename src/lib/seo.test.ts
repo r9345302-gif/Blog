@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/api", () => ({ settingsQuery: () => ({}) }));
 
 import { seoHead, type SiteMeta } from "@/lib/seo";
-import { buildTitle, clampText, isThinTag, latestByNiche, limparFormulaDescricao, metaExibicao, tituloExibicao, wasUpdated } from "@/lib/seo-rules";
+import { buildTitle, clampText, isThinTag, latestByNiche, limparFormulaDescricao, limparMetaBusca, metaExibicao, tituloExibicao, wasUpdated } from "@/lib/seo-rules";
 
 const site: SiteMeta = {
   name: "Blog",
@@ -119,6 +119,18 @@ describe("SEO 23/12/2026", () => {
     expect(tituloExibicao("como-organizar-as-contas-tdah", "x")).toContain("automação");
     expect(tituloExibicao("outro", "Título")).toBe("Título");
     expect(metaExibicao("conversas-dificeis-dinheiro-saude-casal", "meta errada")).toContain("casal");
+  });
+  it("meta sem isca de clique em qualquer posição (26/12/2026)", () => {
+    expect(
+      limparMetaBusca("Fazer o levantamento completo de suas dívidas. Clique e confira!"),
+    ).toBe("Fazer o levantamento completo de suas dívidas.");
+    expect(
+      limparMetaBusca("Sim: quem retira pró-labore recolhe INSS. Veja quanto custa nas alíquotas de 11% e 20%."),
+    ).toContain("11% e 20%");
+    expect(metaExibicao("primeiro-salario-como-organizar", "meta com isca. Clique e confira!")).not.toMatch(
+      /clique/i,
+    );
+    expect(tituloExibicao("primeiro-salario-como-organizar", "x")).toContain("quanto guardar");
   });
   it("lastmod usa publicação, não toque de manutenção", () => {
     const m = latestByNiche([

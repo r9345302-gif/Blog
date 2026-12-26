@@ -13,15 +13,35 @@ export const Route = createFileRoute("/sobre")({
     ]);
     return { site };
   },
-  head: ({ loaderData }) =>
-    seoHead({
+  head: ({ loaderData }) => {
+    const seo = seoHead({
       site: loaderData?.site,
-      title: "Sobre nós",
-      description: loaderData?.site
-        ? `Conheça a proposta e a equipe por trás de ${loaderData.site.name}.`
-        : "Conheça a proposta e a equipe do site.",
+      title: "Sobre nós: quem faz o Pauta e como trabalhamos",
+      description:
+        "Finanças pessoais em português claro, com fontes oficiais, exemplos conferíveis e transparência sobre o uso de IA. Sem consultoria individual e sem cadastro.",
       path: "/sobre",
-    }),
+    });
+    const origin = loaderData?.site?.origin;
+    if (!origin) return seo;
+    return {
+      ...seo,
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "AboutPage",
+            "@id": `${origin}/sobre/`,
+            name: "Sobre nós: quem faz o Pauta e como trabalhamos",
+            url: `${origin}/sobre/`,
+            inLanguage: loaderData.site.lang,
+            isPartOf: { "@id": `${origin}/#website` },
+            about: { "@id": `${origin}/#organization` },
+          }),
+        },
+      ],
+    };
+  },
   component: About,
 });
 

@@ -36,9 +36,9 @@ export const Route = createFileRoute("/arquivo")({
   head: ({ loaderData }) =>
     seoHead({
       site: loaderData?.site,
-      title: "Todos os artigos",
+      title: "Todos os artigos de finanças pessoais",
       description:
-        "Busque por palavra ou filtre pelo assunto — do mais recente ao mais antigo. Cada cartão mostra tempo de leitura e data, para você escolher sabendo quanto tempo vai levar.",
+        "Todos os guias de finanças pessoais do Pauta, do mais recente ao mais antigo: busque por palavra ou filtre pelo assunto e escolha pelo tempo de leitura.",
       path: "/arquivo",
     }),
   component: Archive,

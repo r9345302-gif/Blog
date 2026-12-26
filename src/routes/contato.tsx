@@ -4,13 +4,33 @@ import { blogConfig } from "@/data/blog.config";
 
 export const Route = createFileRoute("/contato")({
   loader: async ({ context: { queryClient } }) => ({ site: await loadSite(queryClient) }),
-  head: ({ loaderData }) =>
-    seoHead({
+  head: ({ loaderData }) => {
+    const seo = seoHead({
       site: loaderData?.site,
-      title: "Contato",
-      description: "Fale com a equipe do Pauta: correções, sugestões de pauta e privacidade.",
+      title: "Contato: correções, sugestões de pauta e privacidade",
+      description:
+        "Fale com a equipe do Pauta por e-mail: correções em artigos, sugestões de pauta, dúvidas de privacidade e pedidos sobre seus dados.",
       path: "/contato",
-    }),
+    });
+    const origin = loaderData?.site?.origin;
+    if (!origin) return seo;
+    return {
+      ...seo,
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "ContactPage",
+            "@id": `${origin}/contato/`,
+            url: `${origin}/contato/`,
+            inLanguage: loaderData.site.lang,
+            isPartOf: { "@id": `${origin}/#website` },
+          }),
+        },
+      ],
+    };
+  },
   component: Contact,
 });
 

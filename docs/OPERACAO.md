@@ -440,3 +440,41 @@ redação real (`scripts/tests/defeitos-24dez.check.ts`):
   e idempotente em `scripts/completar-fatos.ts` (log 📌 CORREÇÃO, slugs
   intactos, reauditoria completa; se não aplicar, o log diz por quê).
   Briefing do item 2 da virada atualizado: Decreto 13.219/2026 já saiu.
+
+## Maximização de busca (2026-12-26, preparado)
+
+Captura do Search Console: 0 cliques, 65 impressões, posição média 15,4
+(~13–24/12). Impressões subiram da base 15–21/12 (51, posição 9,0); a
+média piora quando consulta nova entra longe (50–90), sem que as páginas
+antigas tenham caído — medir por consulta/página em janelas de 7/28 dias.
+
+- **Meta sem isca em qualquer posição**: a limpeza de 23/12 só olhava a
+  abertura; o estoque seguiu com "Descubra o passo a passo… Clique e
+  confira!" no meio/fim da meta. `limparMetaBusca` (leitura pública) e
+  `metaSemFormula` (robô) removem a frase de isca inteira e mantêm a
+  frase informativa ("Veja quanto custa nas alíquotas de 11% e 20%" fica).
+  Metas curadas para as páginas com impressão/sem clique e títulos
+  curados para os longos/genéricos (`TITULOS_DIFERENCIADOS`/
+  `METAS_CORRIGIDAS`), slugs intactos; vencedores (INSS, contraproposta)
+  não foram mexidos.
+- **Hubs buscáveis**: página de tema tinha só o nome criativo no título
+  ("Carteira em foco") e meta curta. `titulo_seo`/`descricao_seo` em
+  `src/data/assuntos.ts` juntam nome + expressão da consulta; o h1
+  continua o nome do tema. Schema `CollectionPage` + `ItemList` (trilha)
+  + `BreadcrumbList` no nicho, `CollectionPage` em /assuntos, `AboutPage`
+  em /sobre com descrição honesta (fontes oficiais, IA transparente).
+- **Entidade**: `WebSite`/`Organization` com `@id` e `alternateName`
+  "Pauta Blog" (consulta de marca real); artigo com `isPartOf` e publisher
+  `@id`, sem `dateModified` (manutenção em lote toca `updated_at` em
+  dezenas de artigos no mesmo dia — frescor em massa é desonesto).
+- **Descoberta**: `/ferramentas/` e autores ativos entram no sitemap e
+  Ferramentas ganha link no menu/rodapé; paginação do arquivo vira
+  `noindex,follow`; `robots.txt` não bloqueia mais `/busca` (o Google
+  precisa rastrear para ler o `noindex`); bug da meta da edição de
+  lançamento corrigido em `api.ts`; feed usa a meta real.
+- **Links internos**: segunda passada idempotente liga os alvos da virada
+  (escala 6x1, material escolar, supermercado) dos artigos vizinhos que
+  já tinham o bloco de 23/12, sem duplicar o título.
+- **Robô**: prompt de SEO proíbe isca em qualquer posição da meta;
+  `problemasDeMolde` avisa título >65 caracteres, meta <110 e meta com
+  isca. Cadência, 3 dados e anti-molde intactos; sem captura de e-mail.

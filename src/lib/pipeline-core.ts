@@ -1133,7 +1133,7 @@ const ANTI_MOLDE_RULES = `Anti-molde 2.0 — varie de verdade, artigo a artigo, 
 - A estrutura sugerida acima é cardápio, não esqueleto: escolha o formato que o tema pede (passo a passo, caso acompanhado do início ao fim, comparação entre duas saídas, checklist de conferência, erro e conserto, perguntas reais do leitor) e ignore as seções que não servirem a este artigo.
 - FAQ só quando houver dúvidas reais e distintas do tema; nunca como seção automática no fim e nunca como único subtítulo do artigo. Tabela só quando comparar números ou opções lado a lado; lista só quando a ordem ou o conjunto importarem. Artigo sem tabela e sem FAQ é normal — artigo sem subtítulos, não.
 - Teto do ciclo repetido: mecanismo → exemplo fictício → consequência não pode ser o ritmo do artigo inteiro. Exemplo fictício declarado no máximo em 2 trechos; nos outros parágrafos use observação, exceção, comparação, instrução direta ou pergunta. Varie abertura, tamanho e ritmo dos parágrafos e das seções.
-- Resumo, descrição/meta e abertura nunca começam com fórmula: proibido "Descubra", "Aprenda", "Confira", "Veja como", "Entenda" e "Saiba" abrindo resumo, meta_description ou primeiro parágrafo. Abra com a resposta, um número, um erro comum ou uma cena curta do público deste tema.
+- Resumo, descrição/meta e abertura sem fórmula: proibido "Descubra", "Aprenda", "Confira", "Veja como", "Entenda", "Saiba" e "clique" em qualquer posição do resumo e da meta_description, e abrindo o primeiro parágrafo. Abra com a resposta, um número, um erro comum ou uma cena curta do público deste tema.
 - Comprimento conforme o tema: assunto simples pede artigo mais curto e direto; não estique com seção repetida para bater tamanho. Seções podem ter tamanhos bem diferentes entre si.
 - Exemplo com cara de gente deste nicho: nomeie a situação (quem mora sozinho e paga aluguel, o casal com dois salários, quem tem TDAH e esquece vencimento), com valores declarados como exemplo fictício e conta conferível. Nada de "uma pessoa que ganha X" genérico repetido em todo artigo.
 - Proibido clichê e fecho motivacional: "é importante ressaltar", "vale destacar", "em suma", "no fim das contas", "mergulhe", "desvende", "jornada", "passo de cada vez", "você consegue", "o segredo é", "transforme sua relação com o dinheiro". Feche com a próxima ação concreta e o prazo dela, não com incentivo.
@@ -1210,6 +1210,17 @@ export function problemasDeMolde(
     const [palavra, vezes] = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
     if (vezes >= 5 && vezes / aberturas.length > 0.4)
       out.push(`abertura de parágrafo repetida ("${palavra}" em ${vezes}/${aberturas.length} parágrafos)`);
+  }
+  // Busca (26/12/2026): título/meta fora do tamanho que o Google mostra
+  // inteiro, ou meta com isca de clique no meio/fim, viram aviso visível.
+  if ([...title.trim()].length > 65)
+    out.push(`título longo para a busca (${[...title.trim()].length} caracteres; alvo 40 a 65)`);
+  if (metaDescription) {
+    const meta = metaDescription.trim();
+    if ([...meta].length < 110)
+      out.push(`meta curta para a busca (${[...meta].length} caracteres; alvo 140 a 160)`);
+    if (/\bclique\s+(?:aqui|e\s+confira|e\s+veja)\b|\b(?:descubra|aprenda|confira)\b/iu.test(meta))
+      out.push("meta com isca de clique (Descubra/Aprenda/Confira/clique)");
   }
   out.push(...avisosDeTitulo(title));
   return out;
@@ -1301,8 +1312,23 @@ export function errosDePalavraTrocada(texto: string): string[] {
  * pelo resumo limpo (truncado) ou remove a fórmula inicial. Nunca publica
  * meta com fórmula só porque o modelo insistiu.
  */
+const FRASE_ISCA_META =
+  /^(?:clique\b|descubra\b|aprenda\b|confira\b|entenda\b|saiba\b|veja\s+(?:o\s+passo\s+a\s+passo|como\b|regras\b|dicas\b))/iu;
 export function metaSemFormula(meta: string, excerpt: string): { meta: string; corrigiu: boolean } {
-  const limpa = (meta ?? "").trim();
+  const limpa = (meta ?? "").replace(/\s+/g, " ").trim();
+  // Isca em qualquer posição (26/12/2026): a limpeza antiga só olhava a
+  // abertura e o estoque publicou "… Clique e confira!" no fim da meta.
+  const frases = limpa.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [limpa];
+  const mantidas = frases
+    .map((f) => f.trim())
+    .filter(
+      (f) => f && !FRASE_ISCA_META.test(f) && !/\bclique\s+(?:aqui|e\s+confira|e\s+veja)\b/iu.test(f),
+    );
+  if (mantidas.length && mantidas.join(" ") !== limpa) {
+    let out = mantidas.join(" ").replace(/!+$/u, ".").trim();
+    if (!/[.!?]$/.test(out)) out += ".";
+    return { meta: out.slice(0, 160).trim(), corrigiu: true };
+  }
   if (!FORMULA_ABERTURA.test(limpa)) return { meta: limpa, corrigiu: false };
   const resumo = (excerpt ?? "").trim();
   if (resumo && !FORMULA_ABERTURA.test(resumo))
@@ -3367,7 +3393,7 @@ async function finishPost(c: Ctx, draft: Draft, extra: PostExtra) {
 Crie os metadados do artigo abaixo, SEM reescrever o texto:
 - O título, a meta descrição e as tags saem em português brasileiro, só com o alfabeto latino e os acentos do português — nunca use caracteres de outro alfabeto no meio do português (nada de coreano, chinês, japonês, cirílico etc., nem letra trocada por número).
 - "title": título de cauda longa, de 40 a 65 caracteres, começando pela expressão que a pessoa digitaria no Google (dúvida concreta + recorte de público, situação, valor, prazo ou lugar). Mantenha o recorte específico do TÍTULO ATUAL; se ele já for específico, só ajuste tamanho e clareza. Proibido manchete vaga ("guia definitivo", "tudo sobre", "o que ninguém te conta") e dois assuntos unidos por "e".
-- "meta_description": 140 a 160 caracteres, repetindo a dúvida principal e dizendo o que o leitor leva (cálculo, passo a passo, comparação, resposta direta). Sem "clique aqui" e NUNCA abrindo com fórmula ("Descubra", "Aprenda", "Confira", "Veja como", "Entenda", "Saiba"): abra com a dúvida, um número ou a resposta.
+- "meta_description": 140 a 160 caracteres, repetindo a dúvida principal e dizendo o que o leitor leva (cálculo, passo a passo, comparação, resposta direta). Proibido em qualquer posição da meta: "clique aqui/confira", "Descubra", "Aprenda", "Confira", "Veja o passo a passo", "Entenda", "Saiba" — a meta é a resposta que o Google mostra, não isca. Abra com a dúvida, um número ou a resposta e feche com o dado concreto.
 - "slug": curto, minúsculo, com hífens, sem acentos.
 - "tags": 1 a 4 temas centrais específicos (1 a 3 palavras cada), com acentos, sem etiquetas genéricas ou assuntos apenas mencionados.
 - Ano: estamos em ${year}. Não atualize datas por substituição. Não acrescente taxas, regras, números ou informações que o texto não comprova. Prefira metadados sem ano.

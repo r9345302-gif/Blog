@@ -386,6 +386,7 @@ export function SiteHeader() {
                 ["Mente", "/assuntos", "grupo-mente"],
                 ["Bolso", "/assuntos", "grupo-bolso"],
                 ["Artigos", "/arquivo", undefined],
+                ["Ferramentas", "/ferramentas", undefined],
                 ["Assuntos", "/assuntos", undefined],
                 ["Salvos para ler depois", "/comecar", "salvos"],
                 ["Sobre", "/sobre", undefined],
@@ -507,6 +508,13 @@ export function SiteFooter() {
               className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
             >
               Sobre
+            </Link>{" "}
+            ·{" "}
+            <Link
+              to="/ferramentas"
+              className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
+            >
+              Ferramentas
             </Link>{" "}
             ·{" "}
             <Link

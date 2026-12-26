@@ -34,6 +34,7 @@ let siteName = "";
 let siteTagline = "";
 let siteAbout = "";
 let niches: Row[] = [];
+let autores: string[] = [];
 let posts: Row[] = [];
 let latest = new Map<string, string>();
 
@@ -57,7 +58,7 @@ if (url && key) {
     const [p, n] = await Promise.all([
       db
         .from("posts")
-        .select("id,slug,title,excerpt,niche_id,published_at,updated_at,post_tags(tags(slug))")
+        .select("id,slug,title,excerpt,meta_description,niche_id,published_at,updated_at,post_tags(tags(slug))")
         .eq("status", "published"),
       db.from("niches").select("id,slug").eq("active", true),
     ]);
@@ -67,6 +68,8 @@ if (url && key) {
       return edit ? { ...row, title: edit.title, excerpt: edit.excerpt } : row;
     });
     niches = n.data ?? [];
+    const { activeAuthorSlugs } = await import("./author-pages.ts");
+    autores = await activeAuthorSlugs(db);
     latest = latestByNiche(posts);
   } catch (e) {
     throw new Error("Falha ao consultar o banco para o sitemap", { cause: e });
@@ -91,6 +94,9 @@ const urls = [
   { loc: "/arquivo", pri: "0.6" },
   { loc: "/assuntos", pri: "0.6" },
   { loc: "/comecar", pri: "0.7" },
+  // Calculadoras/modelos: intenção utilitária buscável, estava fora do
+  // sitemap e quase órfã de navegação (auditoria SEO 26/12/2026).
+  { loc: "/ferramentas", pri: "0.7" },
   { loc: "/sobre", pri: "0.3" },
   { loc: "/privacidade", pri: "0.3" },
   { loc: "/contato", pri: "0.3" },
@@ -100,15 +106,20 @@ const urls = [
     .filter((n) => posts.some((p) => p.niche_id === n.id))
     .map((n) => ({ loc: `/nicho/${n.slug}`, pri: "0.8", mod: latest.get(n.id) })),
   ...posts.map((p) => ({ loc: `/post/${p.slug}`, pri: "0.7", mod: p.published_at })),
+  // Autor ativo é página de E-E-A-T indexável: entra no sitemap em vez de
+  // ficar no meio-termo (indexável, mas não descoberta).
+  ...autores.map((slug) => ({ loc: `/autor/${slug}`, pri: "0.4" })),
 ];
+const escapeXml = (t: string) =>
+  t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${base}${publicPath(u.loc)}</loc>${"mod" in u && u.mod ? `<lastmod>${u.mod}</lastmod>` : ""}<priority>${u.pri}</priority></url>`).join("\n")}
+${urls.map((u) => `  <url><loc>${escapeXml(`${base}${publicPath(u.loc)}`)}</loc>${"mod" in u && u.mod ? `<lastmod>${u.mod}</lastmod>` : ""}<priority>${u.pri}</priority></url>`).join("\n")}
 </urlset>`;
 writeFileSync(join(out, "sitemap.xml"), xml);
 writeFileSync(
   join(out, "robots.txt"),
-  `${sitePath ? "# Site em subpasta: buscadores só leem robots.txt na raiz do domínio; envie o sitemap pelo Search Console.\n" : ""}User-agent: *\nAllow: ${sitePath}/\nDisallow: ${sitePath}/admin\nDisallow: ${sitePath}/busca\n${base ? `Sitemap: ${base}/sitemap.xml\n` : ""}`,
+  `${sitePath ? "# Site em subpasta: buscadores só leem robots.txt na raiz do domínio; envie o sitemap pelo Search Console.\n" : ""}User-agent: *\nAllow: ${sitePath}/\nDisallow: ${sitePath}/admin\n${base ? `Sitemap: ${base}/sitemap.xml\n` : ""}`,
 );
 console.log(`sitemap: ${urls.length} URLs em ${out}`);
 
@@ -124,7 +135,7 @@ if (base) {
   const feedPosts = posts.map((p) => ({
     slug: p.slug,
     title: corrigirAcentos(tituloExibicao(p.slug, p.title)),
-    excerpt: corrigirAcentos(metaExibicao(p.slug, p.excerpt, p.excerpt)),
+    excerpt: corrigirAcentos(metaExibicao(p.slug, p.meta_description || p.excerpt, p.excerpt)),
     published_at: p.published_at,
     updated_at: p.published_at,
   }));

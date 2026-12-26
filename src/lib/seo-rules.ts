@@ -215,6 +215,22 @@ const ACENTOS_INEQUIVOCOS: Record<string, string> = {
   vitorias: "vitórias",
   comecar: "começar",
   silencio: "silêncio",
+  fisica: "física",
+  praticas: "práticas",
+  auxilios: "auxílios",
+  auxilio: "auxílio",
+  basica: "básica",
+  basicas: "básicas",
+  estrategias: "estratégias",
+  tres: "três",
+  formulas: "fórmulas",
+  magicas: "mágicas",
+  magica: "mágica",
+  email: "e-mail",
+  dossie: "dossiê",
+  neurocompativeis: "neurocompatíveis",
+  compativel: "compatível",
+  compativeis: "compatíveis",
 };
 
 /**
@@ -303,6 +319,30 @@ export function limparFormulaDescricao(descricao: string, resumo = ""): string {
 }
 
 /**
+ * Meta de busca sem isca de clique em qualquer posição (26/12/2026): a
+ * limpeza de 23/12 só pegava a abertura, e o estoque seguiu com
+ * "Descubra o passo a passo… Clique e confira!" no meio/fim da meta —
+ * exatamente o texto que o Google mostra para quem ainda não clicou.
+ * Remove a frase de isca inteira e mantém as frases informativas;
+ * "Veja quanto custa nas alíquotas de 11% e 20%" fica, porque informa.
+ */
+const FRASE_ISCA =
+  /^(?:clique\b|descubra\b|aprenda\b|confira\b|entenda\b|saiba\b|veja\s+(?:o\s+passo\s+a\s+passo|como\b|regras\b|dicas\b))/iu;
+export function limparMetaBusca(descricao: string): string {
+  const limpa = (descricao ?? "").replace(/\s+/g, " ").trim();
+  if (!limpa) return limpa;
+  const frases = limpa.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [limpa];
+  const mantidas = frases
+    .map((f) => f.trim())
+    .filter((f) => f && !FRASE_ISCA.test(f) && !/\bclique\s+(?:aqui|e\s+confira|e\s+veja)\b/iu.test(f));
+  if (!mantidas.length) return limparFormulaDescricao(limpa);
+  let out = mantidas.join(" ").replace(/\s+/g, " ").trim();
+  out = out.replace(/!+$/u, ".");
+  if (!/[.!?]$/.test(out)) out += ".";
+  return clampText(out, DESCRIPTION_MAX);
+}
+
+/**
  * Títulos diferenciados dos artigos que canibalizavam a mesma consulta
  * (TDAH, pró-labore, reserva, casamento — auditoria SEO 23/12/2026).
  * Só exibição (title/SEO/feed); slug e URL intactos.
@@ -328,16 +368,72 @@ export const TITULOS_DIFERENCIADOS: Record<string, string> = {
     "Contas no automático: débitos e reserva sem pensar todo mês",
   "automatizar-contas-fixas-morando-sozinho":
     "Morando sozinho: automatizar as contas fixas sem perder o controle",
+  // Busca 26/12/2026: título longo/genérico ou sem a expressão da consulta.
+  // Vencedores com impressão em posição boa (INSS, contraproposta) ficam.
+  "como-organizar-financas-sem-planilhas":
+    "Organizar o dinheiro sem planilha: rotina visual de 15 minutos",
+  "renda-variavel-e-cuidados-com-idosos":
+    "Cuidar de pais idosos com renda variável: o plano do mês fraco",
+  "primeiro-salario-como-organizar":
+    "Primeiro salário: como organizar e quanto guardar",
+  "desconto-no-holerite-salario-liquido":
+    "Desconto no holerite: o que sai do salário e por quê",
+  "guardar-cem-reais-reserva-de-emergencia":
+    "Guardar R$ 100 por mês: a primeira reserva de emergência",
+  "como-abrir-primeira-conta-corrente-gratuita":
+    "Primeira conta corrente gratuita: como abrir sem tarifa",
+  "menor-preco-lista-material-escolar":
+    "Material escolar 2027: como pagar o menor preço na lista",
+  "escala-6x1-acabou-o-que-conferir":
+    "Escala 6x1 acabou: o que muda na jornada e no holerite",
+  "como-fazer-acordo-no-serasa-sem-cair-em-golpe":
+    "Acordo no Serasa: como negociar a dívida sem cair em golpe",
+  "orcamento-minimo-morar-sozinho-salario":
+    "Morar sozinho ganhando um salário: o orçamento mínimo",
+  "aluguel-sozinho-o-que-conferir":
+    "Aluguel para morar sozinho: o que conferir antes de assinar",
 };
 
 /** Metas desencontradas do título, corrigidas na leitura (sem inventar dado). */
 export const METAS_CORRIGIDAS: Record<string, string> = {
   "conversas-dificeis-dinheiro-saude-casal":
     "Conversar sobre dinheiro sem virar briga: roteiro para o casal falar de contas, medo e planos com calma e acordo claro.",
+  // Metas das páginas com impressão/sem clique e das iscas de clique do
+  // estoque (26/12/2026): resposta/dado concreto, sem inventar número.
+  "primeiro-salario-como-organizar":
+    "O primeiro salário rende mais com ordem: contas e transporte primeiro, uma parte guardada no dia do pagamento e o resto livre sem culpa.",
+  "desconto-no-holerite-salario-liquido":
+    "INSS, Imposto de Renda e benefícios explicam a diferença entre salário bruto e líquido. Confira cada desconto do holerite e o que pode ser questionado.",
+  "levantamento-de-dividas":
+    "Liste cada dívida com credor, saldo, juros e vencimento, cruze com extratos e faturas e confira o valor atualizado antes de negociar.",
+  "reserva-de-emergencia-pais-idosos":
+    "Separe remédios e cuidados recorrentes dos imprevistos, some o custo mensal dos pais idosos e divida a reserva entre irmãos com combinado claro.",
+  "pro-labore-autonomo-fluxo-de-caixa":
+    "Pró-labore é o salário do sócio; lucro é o resultado da empresa. Tirar o saldo livre da PJ sem essa separação quebra o caixa no mês fraco.",
+  "como-calcular-reserva-mes-fraco-pj":
+    "Some três meses do seu custo fixo pessoal e guarde esse valor fora da conta da PJ: é a reserva que atravessa o mês fraco sem dívida.",
+  "fatura-do-cartao-estourou-em-janeiro-o-que-fazer":
+    "Nos primeiros 7 dias: pare de usar o cartão, some o saldo real, compare o CET do parcelamento e negocie antes de entrar no rotativo.",
+  "ordem-para-pagar-contas-de-janeiro":
+    "Em janeiro, pague primeiro o que gera multa e corte, depois IPVA e IPTU com desconto à vista e por último a fatura negociada do cartão.",
+  "como-organizar-o-dinheiro-com-tdah":
+    "Contas no débito automático, reserva separada no dia do salário e revisão semanal curta: um sistema de dinheiro com TDAH que não depende da memória.",
+  "como-abrir-primeira-conta-corrente-gratuita":
+    "Serviços essenciais gratuitos, limites do pacote e tarifas avulsas: o que conferir antes de abrir a primeira conta corrente sem pagar mensalidade.",
+  "reserva-de-emergencia-morando-sozinho":
+    "Some os gastos que continuam sem salário, escolha quantos meses quer cobrir e monte a reserva morando sozinho mesmo ganhando pouco.",
+  "como-organizar-contas-sem-emocao":
+    "Separe o gasto que já passou do que ainda dá para mudar e revise uma conta por vez: organizar as contas sem culpa e sem planilha complexa.",
+  "negociar-beneficios-e-folga-por-escrito":
+    "Se o aumento foi negado, folga, home office e benefícios podem ser negociados por escrito, com proposta concreta e data para rever.",
+  "dossie-de-resultados-sem-reunioes":
+    "Um resumo de uma página com entregas, números e o pedido de decisão substitui a reunião de defesa e deixa seu trabalho registrado.",
+  "renda-variavel-e-cuidados-com-idosos":
+    "Com renda variável, o cuidado com pais idosos se planeja pelo mês fraco: gastos fixos mapeados, divisão entre irmãos e reserva para atraso de cliente.",
 };
 export function tituloExibicao(slug: string, titulo: string): string {
   return TITULOS_DIFERENCIADOS[slug] ?? titulo;
 }
 export function metaExibicao(slug: string, meta: string, resumo = ""): string {
-  return METAS_CORRIGIDAS[slug] ?? limparFormulaDescricao(meta, resumo);
+  return METAS_CORRIGIDAS[slug] ?? limparMetaBusca(limparFormulaDescricao(meta, resumo));
 }

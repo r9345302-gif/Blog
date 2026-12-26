@@ -91,9 +91,9 @@ export const Route = createFileRoute("/post/$slug")({
     });
     const origin = d.site.origin;
     const url = origin ? `${origin}/post/${d.slug}/` : "";
-    // Sem dateModified: updated_at é tocado por manutenção (bloco de dados,
-    // capa, correção pontual) e não prova mudança de conteúdo (SEO
-    // 23/12/2026). Volta quando o patch 013 limitar o gatilho a conteúdo.
+    // Sem dateModified: mesmo com o patch 013, a manutenção em lote
+    // (links-alvo, meta, correções) toca updated_at em dezenas de artigos
+    // no mesmo dia — frescor em massa é sinal desonesto (SEO 26/12/2026).
     const abs = (u: string) => (/^https?:\/\//i.test(u) ? u : "");
     const image = abs(d.image);
     const logo = abs(d.site.ogImage);
@@ -110,10 +110,12 @@ export const Route = createFileRoute("/post/$slug")({
       datePublished: d.published,
       ...(image ? { image: [image] } : {}),
       inLanguage: d.site.lang,
-      keywords: d.tags.join(", "),
+      ...(d.tags.length ? { keywords: d.tags.join(", ") } : {}),
       ...(d.nicheName ? { articleSection: d.nicheName } : {}),
+      ...(origin ? { isPartOf: { "@id": `${origin}/#website` } } : {}),
       publisher: {
         "@type": "Organization",
+        ...(origin ? { "@id": `${origin}/#organization` } : {}),
         name: d.site.name,
         ...(origin ? { url: `${origin}/` } : {}),
         ...(logo ? { logo: { "@type": "ImageObject", url: logo } } : {}),

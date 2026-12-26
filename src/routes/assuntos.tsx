@@ -16,12 +16,31 @@ export const Route = createFileRoute("/assuntos")({
   },
   head: ({ loaderData }) => {
     const name = loaderData?.site?.name ?? "Blog";
-    return seoHead({
+    const seo = seoHead({
       site: loaderData?.site,
-      title: "Assuntos",
+      title: "Assuntos: dinheiro, casa e mente por tema",
       description: `Todos os assuntos do ${name}, do aluguel à saída das dívidas: escolha o que mais parece com a sua vida e comece por ali.`,
       path: "/assuntos",
     });
+    const origin = loaderData?.site?.origin;
+    if (!origin) return seo;
+    return {
+      ...seo,
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            "@id": `${origin}/assuntos/`,
+            name: "Assuntos: dinheiro, casa e mente por tema",
+            url: `${origin}/assuntos/`,
+            inLanguage: loaderData.site.lang,
+            isPartOf: { "@id": `${origin}/#website` },
+          }),
+        },
+      ],
+    };
   },
   component: AssuntosPage,
 });

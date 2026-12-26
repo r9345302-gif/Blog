@@ -98,7 +98,7 @@ export function seoHead(i: SeoInput): {
     );
   if (i.articleSection) meta.push({ property: "article:section", content: i.articleSection });
   for (const t of i.articleTags ?? []) if (t) meta.push({ property: "article:tag", content: t });
-  if (i.noindex) meta.push({ name: "robots", content: "noindex" });
+  if (i.noindex) meta.push({ name: "robots", content: i.robots ?? "noindex" });
   else if (i.robots) meta.push({ name: "robots", content: i.robots });
   const links: { rel: string; href: string; type?: string; title?: string }[] = [];
   if (url) links.push({ rel: "canonical", href: url });

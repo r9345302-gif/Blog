@@ -439,6 +439,12 @@ export function corrigirArtigos23e24Dez(post: {
  * duplica link já presente no corpo.
  */
 export const MARCADOR_LINKS_ALVO = "<!-- pauta-links-alvo -->";
+export const MARCADOR_LINKS_VIRADA = "<!-- pauta-links-virada -->";
+const ALVOS_VIRADA = new Set([
+  "escala-6x1-acabou-o-que-conferir",
+  "menor-preco-lista-material-escolar",
+  "como-economizar-no-supermercado",
+]);
 const ALVOS: { padrao: RegExp; slug: string; ancora: string }[] = [
   { padrao: /tdah|oscilacao|neurodiverg/, slug: "financas-com-tdah-como-cuidar-do-dinheiro", ancora: "finanças com TDAH em ciclos de sete dias" },
   { padrao: /divida|cartao|serasa|negativado|credor/, slug: "como-renegociar-divida-do-cartao-de-credito", ancora: "como renegociar a dívida do cartão sem cair em armadilha" },
@@ -449,6 +455,11 @@ const ALVOS: { padrao: RegExp; slug: string; ancora: string }[] = [
   { padrao: /aluguel|morar-sozinho|morando-sozinho/, slug: "aluguel-sozinho-o-que-conferir", ancora: "aluguel sozinho: o que conferir antes de assinar" },
   { padrao: /salario|holerite|emprego/, slug: "primeiro-salario-como-organizar", ancora: "primeiro salário: como organizar o dinheiro sem gastar tudo" },
   { padrao: /janeiro|contas-de-janeiro|supermercado/, slug: "ordem-para-pagar-contas-de-janeiro", ancora: "contas de janeiro: a ordem para pagar IPVA, IPTU e cartão" },
+  // Alvos da virada (SEO 26/12/2026): páginas novas com consulta sazonal
+  // recebem link contextual dos artigos vizinhos já publicados.
+  { padrao: /salario|holerite|emprego|reajuste/, slug: "escala-6x1-acabou-o-que-conferir", ancora: "escala 6x1 acabou: o que muda na jornada e no holerite" },
+  { padrao: /supermercado|familia|casamento|orcamento/, slug: "menor-preco-lista-material-escolar", ancora: "material escolar: como pagar o menor preço na lista" },
+  { padrao: /supermercado|janeiro|fatura|cartao/, slug: "como-economizar-no-supermercado", ancora: "como economizar no supermercado sem passar aperto" },
 ];
 export function acrescentarLinksAlvo(post: {
   slug: string;
@@ -457,7 +468,24 @@ export function acrescentarLinksAlvo(post: {
   nicheNome?: string | null;
 }): string | null {
   const content = post.content ?? "";
-  if (content.includes(MARCADOR_LINKS_ALVO)) return null;
+  // Segunda passada (26/12/2026): quem já tem o bloco de 23/12 recebe só
+  // os alvos novos da virada, sem duplicar o título "Continue por aqui".
+  if (content.includes(MARCADOR_LINKS_ALVO)) {
+    if (content.includes(MARCADOR_LINKS_VIRADA)) return null;
+    const novos = ALVOS.filter(
+      (a) =>
+        ALVOS_VIRADA.has(a.slug) &&
+        a.slug !== post.slug &&
+        a.padrao.test(post.slug) &&
+        !content.includes(`/post/${a.slug}/`),
+    ).slice(0, 2);
+    if (!novos.length) return null;
+    const itens = `\n${MARCADOR_LINKS_VIRADA}\n${novos
+      .map((a) => `- [${a.ancora}](/post/${a.slug}/)`)
+      .join("\n")}\n`;
+    const refs = content.search(/\n##\s+Referências/i);
+    return refs >= 0 ? content.slice(0, refs) + itens + content.slice(refs) : content + itens;
+  }
   const links: { href: string; ancora: string }[] = [];
   for (const alvo of ALVOS) {
     if (links.length >= 2) break;

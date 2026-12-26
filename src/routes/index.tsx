@@ -63,12 +63,24 @@ export const Route = createFileRoute("/")({
     return {
       ...seo,
       scripts: [
-        ld({ "@type": "WebSite", name: site.name, ...(url ? { url } : {}), inLanguage: site.lang }),
+        ld({
+          "@type": "WebSite",
+          ...(url ? { "@id": `${url}#website`, url } : {}),
+          name: site.name,
+          alternateName: `${site.name} Blog`,
+          inLanguage: site.lang,
+          ...(url
+            ? {
+                publisher: { "@id": `${url}#organization` },
+              }
+            : {}),
+        }),
         ld({
           "@type": "Organization",
+          ...(url ? { "@id": `${url}#organization`, url } : {}),
           name: site.name,
-          ...(url ? { url } : {}),
-          ...(logo ? { logo } : {}),
+          alternateName: `${site.name} Blog`,
+          ...(logo ? { logo: { "@type": "ImageObject", url: logo } } : {}),
         }),
       ],
     };
