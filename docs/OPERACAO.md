@@ -138,7 +138,7 @@ Desde 2026-12-17 o robô publica **no máximo 2 artigos por dia, um às 9h e um 
 - Janela perdida não vira compensação: dia com 2 publicados (ou mais, como numa manutenção) não recebe artigo novo; o próximo sai às 9h do dia seguinte.
 - A elegibilidade de cada nicho continua sendo a agenda dele ("publicar a cada X dias" + horário); a cadência só decide **quando** o primeiro da fila pode sair. Saúde do robô mostra publicados hoje, próxima janela e próximo nicho, e marca pendente que só espera a janela como "aguardando janela de publicação", separado de revisão.
 - **O agendamento do GitHub não é pontual nem garantido:** o evento `schedule` é "melhor esforço" — o GitHub atrasa e, sob carga, descarta rodadas agendadas sem criar execução nem erro (documentado pelo GitHub). Foi o que aconteceu em 18/12/2026 (nenhuma rodada entre 5h09 e 11h56 de Brasília) e em 19/12/2026 (nenhuma rodada depois das 9h, janela perdida até a conferência das 9h40). O cron de 5 em 5 minutos e o auto-encadeamento (até 6 rodadas) só ajudam quando alguma rodada começa; se o GitHub não cria nenhuma, nada roda. Por isso a janela **não depende só do `schedule`**: o workflow mantém um **heartbeat auto-perpétuo dentro do próprio GitHub** — cada rodada, ao terminar (mesmo com falha, via `if: always()`), dorme o tempo calculado por `heartbeatSleepSeconds` (`src/lib/cadencia.ts`, emitido como `heartbeat_sleep_seconds`: até a próxima janela, teto de 10 min por rodada; janela livre sem publicar tenta de novo em 5 min) e despacha a próxima via `workflow_dispatch`, formando uma corrente contínua. O `schedule` de 5 em 5 minutos vira só bootstrap/reserva: se a corrente morrer, a próxima rodada agendada que o GitHub entregar recomeça a corrente. Guarda contra corrente duplicada: antes de despachar, a rodada confere se já existe outra rodada enfileirada do mesmo workflow; se existe, ela não despacha — quem está na fila continua a corrente (o `concurrency: group: generate` serializa as rodadas, então a guarda não tem corrida). Teto de segurança de 2000 elos (~2 semanas); ao atingir, a corrente para de propósito e o `schedule` recomeça. Custo: repositório público, rodadas curtas com sono de no máximo 10 min. Bootstrap depois de editar o workflow: disparar **uma** rodada manual (Actions → Robô de posts (IA) → Run workflow, chain 0) e conferir no log `Heartbeat: próxima rodada em ~Xs` e `Heartbeat: despachando a rodada N`. Corrente viva = sempre existe uma rodada recente ou enfileirada do workflow, e o log de cada uma termina despachando a seguinte. Se o dispatch falhar repetidamente a corrente pode morrer; a conferência pós-janela (9h40/15h40) só avisa, não dispara nada.
-- **Cluster da virada (temporário, aprovado em 2026-12-23):** 8 artigos da pauta da virada 2026→2027 em ordem fixa (`scripts/cluster-virada.ts`, mesmo motor `prepararCluster` do cluster de dívidas), um por janela com horário variável, registrados um por vez. Só entra quando o cluster de dívidas não está segurando a sequência; os itens 5 (bets) e 8 (dívida em casal) de dívidas, pendentes fora da sequência, reprocessam antes da geração sem bloquear a virada (se publicarem, ocupam a janela e a ordem segue na próxima). "Primeiros passos" pode publicar duas vezes no mesmo dia (itens 1 e 2) — teto de 2/dia intacto. Log começa com `📌 CLUSTER VIRADA:`. Número sem fonte oficial só entra com atribuição (salário mínimo confirmado, não oficial, sem decreto; projeção de INSS rotulada; média de pesquisa atribuída). Quando os 8 publicarem, o log avisa e o gancho deve ser removido.
+- **Cluster da virada (temporário, aprovado em 2026-12-23):** 8 artigos da pauta da virada 2026→2027 em ordem fixa (`scripts/cluster-virada.ts`, mesmo motor `prepararCluster` do cluster de dívidas), um por janela com horário variável, registrados um por vez. Só entra quando o cluster de dívidas não está segurando a sequência; os itens 5 (bets) e 8 (dívida em casal) de dívidas, pendentes fora da sequência, só reprocessam sem cluster ativo — com cluster ativo eles não tomam a janela do item aprovado (conserto de 2026-12-26). "Primeiros passos" pode publicar duas vezes no mesmo dia (itens 1 e 2) — teto de 2/dia intacto. Log começa com `📌 CLUSTER VIRADA:`. Número sem fonte oficial só entra com atribuição (salário mínimo de 2027 pelo Decreto 13.219/2026; projeção de INSS rotulada; média de pesquisa atribuída). Quando os 8 publicarem, o log avisa e o gancho deve ser removido.
 - **Cluster de dívidas (temporário, aprovado em 2026-12-19):** 8 artigos em ordem fixa entre nichos (`scripts/cluster-dividas.ts`), um por janela, registrados um por vez como subtema mais antigo do nicho da vez. Enquanto o cluster está ativo, a janela é reservada ao item da vez (reprocessamento de pendente de outro tema espera) e "Sair das dívidas" pode publicar duas vezes no mesmo dia (itens 3 e 4) — o teto de 2/dia não muda. Log de cada passo começa com `📌 CLUSTER DÍVIDAS:`. Quando os 8 publicarem, o log avisa e o gancho deve ser removido (arquivo, chamada em `scripts/generate.ts` e teste).
 - **Nomes dos temas (2026-12-19):** temas renomeados com nomes criativos, slug/URL intactos — Meu canto, minhas contas; Carteira em foco; Dois bolsos, um plano; Família no azul; PJ sem drama; Adeus, dívida; Dinheiro do zero; Bolso sem plateia. Nome de exibição em `src/data/assuntos.ts` e em `niches.name/description` no banco (renomeados por slug em 2026-12-20, gancho temporário já removido).
 
@@ -389,3 +389,54 @@ reescrito — e nunca toca em URL/slug nem código.
   pilar do tema nos artigos antigos, em lotes e idempotente (log 📌 LINKS).
 - **Anti-canibalização**: títulos diferenciados na exibição para TDAH, pró-labore,
   reserva e casamento (`TITULOS_DIFERENCIADOS`), slugs intactos.
+
+## Travas dos defeitos de 2026-12-23/24 (2026-12-26)
+
+Material escolar (23/12) e body doubling (24/12) escaparam das travas de
+23/12; causas provadas no código e consertadas na origem, com regressão da
+redação real (`scripts/tests/defeitos-24dez.check.ts`):
+
+- **Aviso do DAS disparado pela palavra "das":** o gatilho era
+  `/\bDAS\b/i`, que casa com "gestão **das** suas contas", e a revalidação
+  usava o mesmo regex, então o aviso se considerava "no tema". Sigla
+  DAS/MEI agora só em maiúsculas (sem flag `i`) no aviso, no saneamento de
+  valor oficial, no tema da fonte do DAS e nos motivos editoriais. Valor
+  perto de "das contas de R$ …" não é mais apagado.
+- **Lei citada como "de 2013":** `citacaoLegalSemFontes` exigia
+  "Lei 12.886/2013"; o artigo escreveu "Lei 12.886 de 2013" e passou. O
+  padrão aceita "de YYYY" e data por extenso (lei, decreto, MP). Catálogo
+  ganhou Planalto (Decreto 13.219/2026, salário mínimo de 2027) e
+  Presidência (Lei 12.886/2013).
+- **Tabela vazia, placeholder e exemplo fantasma:** `tabelaSemLinhas`
+  reprova cabeçalho sem linhas e "Deslize a tabela" sem tabela;
+  `placeholderDeFonte` reprova "Fontes consultadas: Referência 1" (o modo
+  fontes gerava `[Referência N](url)`; agora rotula com título/hostname);
+  `exemploPendente` reprova "esse exemplo do Rio demonstra" sem o exemplo
+  antes no texto. Todos em `errosMecanicos` e bloqueantes no
+  reprocessamento.
+- **Palavra repetida e verbo acentuado:** repetição exatamente dupla
+  ("cada item item por item", "de de") reprova em
+  `errosDePalavraTrocada`; `corrigirAcentos` não acentua mais o imperativo
+  "Divida o pagamento" como substantivo, e o dicionário ganhou
+  vitória(s)/começar/silêncio. Palavra conhecida sem acento no corpo
+  reprova em `errosMecanicos`.
+- **Sem subtítulos pelo reprocessamento:** pendente recente (gerado a
+  partir de 2026-12-22) não publica com estrutura/defeito mecânico
+  rebaixado a aviso — era esse o caminho dos dois artigos sem h2. Antes,
+  `repararEstruturaPendente` pede só os subtítulos ao modelo e valida
+  deterministicamente (sem número/link novo, comprimento preservado);
+  abertura "O/A …" vira "Um/Uma …". Pendente anterior ao anti-molde 2.0
+  mantém aviso para não virar prisão perpétua.
+- **Janela consumida sem publicar:** geração que cai em revisão não fecha
+  mais a janela na rodada (segue para o próximo nicho; no cluster, a
+  próxima rodada reprocessa e destrava em 2 tentativas). Com cluster
+  ativo, pendente antigo fora da sequência não reprocessa antes do item
+  aprovado — ele ocupava a janela e o item nunca gerava (24–25/12).
+  Tentativas do cluster são contadas por post (`like 'post <id>:%'`),
+  não varrendo os últimos 500 logs.
+- **Correções dos publicados:** escala 6x1 (a correção anterior voltava
+  `null` em silêncio pela abertura "O aviso…", que a reauditoria reprova),
+  material escolar e body doubling são corrigidos de forma determinística
+  e idempotente em `scripts/completar-fatos.ts` (log 📌 CORREÇÃO, slugs
+  intactos, reauditoria completa; se não aplicar, o log diz por quê).
+  Briefing do item 2 da virada atualizado: Decreto 13.219/2026 já saiu.

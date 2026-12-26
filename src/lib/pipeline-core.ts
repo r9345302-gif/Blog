@@ -1256,10 +1256,6 @@ const TROCAS_SUSPEITAS: { padrao: RegExp; rotulo: string }[] = [
     rotulo: "substantivo não combina com o adjetivo ao lado (ex.: idosas/idas)",
   },
   {
-    padrao: /\b(de|para|com|em|a|o|que|por)\s+\1\b/giu,
-    rotulo: "palavra repetida em sequência",
-  },
-  {
     padrao: /\b(pre[çc]o|valor|custo)\s+(do|da|de)\s+(aluguel|sal[áa]rio|mercado)\s+(mensalmente|semanalmente|diariamente)\b/giu,
     rotulo: "advérbio de frequência colado em substantivo (palavra trocada?)",
   },
@@ -1287,6 +1283,15 @@ export function errosDePalavraTrocada(texto: string): string[] {
     const achados = [...new Set(corrigido.match(t.padrao) ?? [])];
     for (const a of achados.slice(0, 3))
       out.push(`palavra trocada provável: "${a.trim()}" — ${t.rotulo}`);
+  }
+  // "cada item item por item" (material escolar, 2026-12-23) e "de de":
+  // qualquer palavra repetida exatamente duas vezes em sequência. Três ou
+  // mais é texto de preenchimento/ênfase deliberada, não o defeito.
+  for (const m of corrigido.matchAll(/\b([A-Za-zÀ-ÿ]{2,})((?:[ \t]+\1\b)+)/giu)) {
+    const vezes = 1 + (m[2]!.match(/[ \t]+/g)?.length ?? 0);
+    if (vezes === 2)
+      out.push(`palavra trocada provável: "${m[0].trim()}" — palavra repetida em sequência`);
+    if (out.length >= 6) break;
   }
   return out;
 }
@@ -1379,7 +1384,7 @@ export function exemploSemConta(content: string): string[] {
 export function citacaoLegalSemFontes(content: string): string[] {
   const texto = String(content ?? "");
   const cita =
-    /\bEC\s*\d+\/\d{4}\b|emenda constitucional\s*(?:n[ºo.]\s*)?\d+|\blei\s+(?:complementar\s+)?(?:n[ºo.]\s*)?\d[\d.]*\/\d{4}\b|\bLC\s*\d+\/\d{4}\b|\bdecreto\s+(?:n[ºo.]\s*)?\d[\d.]*\/\d{4}\b|decis[ãa]o do (?:STF|Supremo)|\bSTF\b[^.!?]{0,60}(?:decidiu|manteve|julgou|determinou)/iu.test(
+    /\bEC\s*\d+\/\d{4}\b|emenda constitucional\s*(?:n[ºo.]\s*)?\d+|\blei\s+(?:complementar\s+)?(?:n[ºo.]\s*)?\d[\d.]*(?:\/\d{4}|,\s*de\s+\d{1,2}\s+de\s+\w+\s+de\s+\d{4}|\s+de\s+\d{4})\b|\bLC\s*\d+\/\d{4}\b|\bMP\s*\d[\d.]*\/\d{4}\b|medida provis[óo]ria\s*(?:n[ºo.]\s*)?\d[\d.]*(?:\/\d{4}|\s+de\s+\d{4})|\bdecreto\s+(?:n[ºo.]\s*)?\d[\d.]*(?:\/\d{4}|,\s*de\s+\d{1,2}\s+de\s+\w+\s+de\s+\d{4}|\s+de\s+\d{4})\b|decis[ãa]o do (?:STF|Supremo)|\bSTF\b[^.!?]{0,60}(?:decidiu|manteve|julgou|determinou)/iu.test(
       texto,
     );
   if (!cita) return [];
@@ -1390,6 +1395,80 @@ export function citacaoLegalSemFontes(content: string): string[] {
   return [
     "artigo cita lei/emenda/decreto/decisão de tribunal sem seção de fontes oficiais com link: sem fonte oficial usada, não publica",
   ];
+}
+
+/**
+ * Tabela só com cabeçalho (material escolar, 2026-12-23: "Deslize a tabela"
+ * seguida de cabeçalho e nenhuma linha) e placeholder de fonte (body
+ * doubling, 2026-12-24: "Fontes consultadas: Referência 1") e referência a
+ * exemplo que não aparece ("Esse exemplo do Rio demonstra…" sem o exemplo
+ * do Procon-RJ no texto). Determinístico e bloqueante.
+ */
+export function tabelaSemLinhas(content: string): string[] {
+  const linhas = String(content ?? "").split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < linhas.length - 1; i++) {
+    const cabecalho = linhas[i]!.trim();
+    const separador = linhas[i + 1]!.trim();
+    if (!/^\|.*\|$/.test(cabecalho)) continue;
+    if (!/^\|[\s:|-]+\|$/.test(separador) || !separador.includes("-")) continue;
+    let dados = 0;
+    for (let j = i + 2; j < linhas.length; j++) {
+      const linha = linhas[j]!.trim();
+      if (!/^\|.*\|$/.test(linha)) break;
+      if (linha.replace(/[|\s-]/g, "")) dados++;
+    }
+    if (!dados)
+      out.push(
+        `tabela sem linhas de dados (só o cabeçalho "${cabecalho.slice(0, 60)}"): preencha as linhas ou tire a tabela`,
+      );
+  }
+  if (/deslize a tabela/iu.test(content ?? "") && !out.length) {
+    const temTabelaComDados = linhas.some(
+      (l, i) =>
+        /^\|.*\|$/.test(l.trim()) &&
+        i >= 2 &&
+        !/^[\s:|-]+$/.test(l.replace(/\|/g, "")),
+    );
+    if (!temTabelaComDados)
+      out.push('"Deslize a tabela" sem tabela com linhas de dados no texto');
+  }
+  return out;
+}
+
+export function placeholderDeFonte(content: string): string[] {
+  const texto = String(content ?? "");
+  const out: string[] = [];
+  if (/\[Refer[êe]ncia\s*\d+\]\(https?:\/\//iu.test(texto))
+    out.push(
+      'placeholder de fonte ("Referência 1") no lugar do nome da fonte: nomeie a fonte consultada',
+    );
+  const secao = texto.match(/(?:fontes consultadas|refer[êe]ncias oficiais)[^\n]*/iu)?.[0] ?? "";
+  if (secao && /Refer[êe]ncia\s*\d+/iu.test(secao) && !/\]\(https?:\/\//.test(secao))
+    out.push(
+      'seção de fontes só com placeholder ("Referência 1") e sem link: fonte de verdade ou nenhuma seção',
+    );
+  return out;
+}
+
+export function exemploPendente(content: string): string[] {
+  const texto = String(content ?? "");
+  const out: string[] = [];
+  for (const m of texto.matchAll(
+    /\b(?:esse|este|aquele)\s+exemplo\s+(?:do|da|de)\s+([A-ZÀ-Ý][\wÀ-ÿ-]*|\w+)\s+(?:demonstra|mostra|prova|evidencia)\b/giu,
+  )) {
+    const antes = texto.slice(0, m.index);
+    const lugar = m[1]!;
+    const apresentou =
+      /R\$\s*[\d.]+/.test(antes) ||
+      /\bexemplo\b/iu.test(antes) ||
+      new RegExp(`\\b${lugar}\\b`, "iu").test(antes);
+    if (!apresentou)
+      out.push(
+        `referência a exemplo que não aparece no texto ("${m[0]}"): apresente o exemplo com os dados ou tire a referência`,
+      );
+  }
+  return out;
 }
 
 /**
@@ -1411,6 +1490,22 @@ export function errosMecanicos(title: string, excerpt: string, content: string):
   out.push(...frasesDeBastidor(texto));
   out.push(...exemploSemConta(content));
   out.push(...avisosForaDeTema(content));
+  out.push(...tabelaSemLinhas(content));
+  out.push(...placeholderDeFonte(content));
+  out.push(...exemploPendente(content));
+  // Palavra conhecida sem acento no corpo (tabela do body doubling saiu com
+  // "vitorias/comecar/silencio"): a correção determinística deveria ter
+  // pegado; se restou, é defeito, não estilo. "divida" fica fora: pode ser
+  // o verbo dividir no imperativo.
+  const semAcento = [
+    ...new Set(
+      (textoSemLinks(content).match(/[a-zà-ÿ]{3,}/g) ?? []).filter(
+        (w) => w !== "divida" && corrigirAcentos(w) !== w,
+      ),
+    ),
+  ];
+  for (const w of semAcento.slice(0, 3))
+    out.push(`palavra sem acento no corpo: "${w}" (o certo é "${corrigirAcentos(w)}")`);
   const primeiro = content
     .split(/\n{2,}/)
     .map((x) => x.trim())
@@ -1803,15 +1898,26 @@ function operacoesGenericasSaneamento(valoresConfirmados: Set<string>): Operacao
         a,
       ),
     // DAS/salário mínimo: valor oficial específico só fica com fonte confirmada.
-    (t, c, a) =>
-      t.replace(
-        /\b(DAS(?:-MEI)?|MEI|sal[áa]rio\s+m[íi]nimo)\b([^.!?\n]{0,40}?)(R\$\s*[\d.]+(?:[,.]\d{2})?)/gi,
-        (inteiro, termo: string, _meio: string, valor: string) => {
+    (t, c, a) => {
+      // Sigla DAS/MEI só em maiúsculas: com /i, "das contas de R$ 500"
+      // apagava valor legítimo do texto (mesma raiz do aviso fora de tema).
+      const semSigla = t.replace(
+        /(?<![A-Za-zÀ-ÿ])(DAS(?:-MEI)?|MEI)(?![A-Za-zÀ-ÿ])([^.!?\n]{0,40}?)(R\$\s*[\d.]+(?:[,.]\d{2})?)/g,
+        (inteiro, _termo: string, _meio: string, valor: string) => {
           if (confirmado(valor)) return inteiro;
           a.push(`${c}: valor oficial específico sem fonte removido (${valor.trim()})`);
-          return /sal/i.test(termo) ? "salário mínimo vigente" : "DAS do mês, pelo valor oficial vigente";
+          return "DAS do mês, pelo valor oficial vigente";
         },
-      ),
+      );
+      return semSigla.replace(
+        /\b(sal[áa]rio\s+m[íi]nimo)\b([^.!?\n]{0,40}?)(R\$\s*[\d.]+(?:[,.]\d{2})?)/gi,
+        (inteiro, _termo: string, _meio: string, valor: string) => {
+          if (confirmado(valor)) return inteiro;
+          a.push(`${c}: valor oficial específico sem fonte removido (${valor.trim()})`);
+          return "salário mínimo vigente";
+        },
+      );
+    },
   ];
 }
 
@@ -1858,7 +1964,11 @@ const NOTAS_SANEAMENTO: { id: string; quando: RegExp; nota: string; descricao: s
     id: "das-mei",
     // Só DAS/MEI de verdade: "salário mínimo" sozinho NÃO puxa aviso de DAS
     // (foi o defeito do artigo da escala 6x1, 2026-12-23).
-    quando: /\bDAS(?:-MEI)?\b|\bMEI\b|microempreendedor/i,
+    // Sigla é maiúscula: /\bDAS\b/i casava com a palavra "das" ("gestão
+    // das suas contas") e o aviso do MEI entrou em material escolar e
+    // body doubling (2026-12-23/24), com a revalidação usando o mesmo
+    // regex e se considerando "no tema". Nunca voltar o flag i aqui.
+    quando: /(?<![A-Za-zÀ-ÿ])(?:DAS(?:-MEI)?|MEI)(?![A-Za-zÀ-ÿ])|[Mm]icroempreendedor/,
     nota: "> **Confira antes de pagar:** o valor do DAS do MEI muda com o salário mínimo e com os acréscimos de ICMS/ISS. Consulte a guia oficial vigente no mês do pagamento em vez de usar um valor citado em artigo.",
     descricao: "aviso para conferir a guia oficial do DAS vigente",
   },
@@ -2283,11 +2393,31 @@ function catalogo(ano: number): Fonte[] {
       exige: /42 horas[\s\S]*dois dias de repouso[\s\S]*8 horas e 24 minutos/i,
     },
     {
+      // Decreto publicado em 23/12/2026 (edição extra do DOU): sem esta
+      // fonte, o valor R$ 1.743 não era confirmado e o saneamento apagava
+      // o número perto de "salário mínimo" — inclusive do título do item 2
+      // do cluster da virada, que ficou preso sem publicar.
+      nome: "Planalto — Decreto 13.219/2026 (salário mínimo de 2027)",
+      tema: /sal[áa]rio m[íi]nimo|piso (?:salarial|nacional)|decreto 13\.219/i,
+      url: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d13219.htm",
+      inicio: /DECRETO Nº 13\.219/i,
+      fim: /Brasília, 23 de dezembro de 2026/i,
+      exige: /valor mensal do salário mínimo será de R\$ 1\.743,00[\s\S]*valor diário[\s\S]*R\$ 58,10[\s\S]*R\$ 8,30/i,
+    },
+    {
+      nome: "Presidência — Lei 12.886/2013 (material escolar de uso coletivo)",
+      tema: /material escolar|lista de material|uso coletivo/i,
+      url: "https://portaldalegislacao.presidencia.gov.br/ccivil_03/_ato2011-2014/2013/lei/l12886.htm",
+      inicio: /LEI Nº 12\.886/i,
+      fim: /Brasília, 26 de novembro de 2013/i,
+      exige: /nula cláusula contratual[\s\S]*material escolar de uso coletivo/i,
+    },
+    {
       // Composição do DAS: a parcela do INSS vem da tabela vigente (fonte acima);
       // aqui só os acréscimos fixos de ICMS/ISS. O total é soma determinística
       // das duas evidências — nunca número solto de memória.
       nome: "INSS — acréscimos de ICMS e ISS no DAS do MEI",
-      tema: /\b(?:mei|das-mei|das)\b/i,
+      tema: /(?<![A-Za-zÀ-ÿ])(?:MEI|DAS-MEI|DAS)(?![A-Za-zÀ-ÿ])|[Mm]icroempreendedor/,
       url: "https://www.gov.br/inss/pt-br/noticias/recolhimento-do-mei-passou-de-r-70-60-para-r-75-90",
       inicio: /Os MEIs que exercem atividades sujeitas ao ICMS/i,
       fim: /contribui[çc][ãa]o mensal/i,
@@ -3011,9 +3141,9 @@ interface PostExtra {
 export function motivosEditoriais(title: string, body: string) {
   const reasons: string[] = [];
   if (
-    /\b(?:inss|mei|irpf|iof|fgts|cet|previdência|alíquota|isenção|imposto|tributação|legislação)\b|cheque especial|juros.{0,60}(?:%|por cento)|(?:%|por cento).{0,60}juros/iu.test(
+    /\b(?:inss|irpf|iof|fgts|cet|previdência|alíquota|isenção|imposto|tributação|legislação)\b|cheque especial|juros.{0,60}(?:%|por cento)|(?:%|por cento).{0,60}juros/iu.test(
       `${title}\n${body}`,
-    )
+    ) || /(?<![A-Za-zÀ-ÿ])MEI(?![A-Za-zÀ-ÿ])/.test(`${title}\n${body}`)
   )
     reasons.push("conferir regra financeira, público, vigência e fonte oficial");
   reasons.push(...avisosDeTitulo(title));
@@ -3542,6 +3672,54 @@ export interface PostPendente {
 }
 
 /**
+ * Valida um reparo de estrutura: só subtítulos novos entram; nenhum número
+ * ou link novo, comprimento preservado. Sem isso, o modelo poderia
+ * "consertar" o artigo inventando fato no caminho.
+ */
+export function validarReparoEstrutura(original: string, reparado: string): boolean {
+  if (!reparado.trim() || estruturaBloqueante(reparado).length) return false;
+  const antes = wordCount(original);
+  const depois = wordCount(reparado);
+  if (antes > 0 && (depois < antes * 0.9 || depois > antes * 1.15)) return false;
+  const numeros = (t: string) =>
+    new Set((t.replace(/\]\([^)]+\)/g, "]").match(/\d+(?:[.,]\d+)*/g) ?? []));
+  const originais = numeros(original);
+  for (const n of numeros(reparado)) if (!originais.has(n)) return false;
+  const links = (t: string) => new Set(t.match(/\]\(([^)]+)\)/g) ?? []);
+  const linksOriginais = links(original);
+  for (const l of links(reparado)) if (!linksOriginais.has(l)) return false;
+  return true;
+}
+
+/**
+ * Pendente recente sem subtítulos: em vez de publicar com aviso (foi assim
+ * que material escolar e body doubling saíram sem h2 em 2026-12-23/24) ou
+ * ficar preso, pede ao modelo só os subtítulos e valida deterministicamente.
+ */
+export async function repararEstruturaPendente(
+  g: Gemini,
+  title: string,
+  content: string,
+): Promise<string | null> {
+  try {
+    const r = await callGemini<{ content: string }>(
+      g,
+      `REPARO DE ESTRUTURA. O artigo abaixo está sem subtítulos no corpo. Devolva o MESMO artigo em Markdown, com o mesmo texto, na mesma ordem, acrescentando apenas de 4 a 6 subtítulos "## " declarativos e específicos do tema, distribuídos entre os parágrafos. Não acrescente, apague nem reescreva frases; não invente número, fato, link nem fonte; não mude título, listas, tabelas nem links existentes.\n\nTÍTULO: ${title}\n\nARTIGO:\n${content}`,
+      {
+        type: "object",
+        properties: { content: { type: "string" } },
+        required: ["content"],
+      },
+      0.2,
+    );
+    const reparado = corrigirAcentosConteudo(String(r.content ?? ""));
+    return validarReparoEstrutura(content, reparado) ? reparado : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Reprocessa um post preso em revisão: saneamento + reauditoria com as regras
  * atuais. Publica só se passar pelas mesmas barreiras de um post novo
  * (idioma, nicho sensível/revisão obrigatória, texto incompleto, regra
@@ -3569,6 +3747,30 @@ export async function reprocessarPendente(
     ).texto,
     hero_facts: post.hero_facts,
   };
+  // Pendente gerado já sob o anti-molde 2.0 (2026-12-22) não publica com
+  // defeito de estrutura/mecânico rebaixado a aviso: esse rebaixamento foi
+  // o caminho de material escolar e body doubling sem subtítulos. Pendente
+  // anterior a isso mantém o aviso para não virar prisão perpétua.
+  const pendenteRecente =
+    !post.created_at || post.created_at >= "2026-12-22";
+  // Abertura com palavra de uma letra tem conserto determinístico
+  // (O/A -> Um/Uma, mesmo gênero do artigo definido).
+  camposIniciais.content = camposIniciais.content.replace(
+    /^O\s+(?=[a-zà-ÿ])/u,
+    "Um ",
+  ).replace(/^A\s+(?=[a-zà-ÿ])/u, "Uma ");
+  let estruturaReparada = false;
+  if (pendenteRecente && estruturaBloqueante(camposIniciais.content).length) {
+    const reparado = await repararEstruturaPendente(
+      c.gemini,
+      camposIniciais.title,
+      camposIniciais.content,
+    );
+    if (reparado) {
+      camposIniciais.content = reparado;
+      estruturaReparada = true;
+    }
+  }
   const problemasExtra: ProblemaAuditoria[] = [];
   const foreignInitial = foreignChars(
     [camposIniciais.title, camposIniciais.excerpt, camposIniciais.content, camposIniciais.meta_description].join("\n"),
@@ -3619,18 +3821,29 @@ export async function reprocessarPendente(
       severidade: "bloqueante",
       mensagem: tituloSemAcento.join("; "),
     });
-  // Pendente gerado sob regra anterior: estrutura sem subtítulos vira aviso
-  // (não prende para sempre quem já estava em revisão); palavra trocada
-  // óbvia continua bloqueando — erro semântico nunca publica.
+  if (estruturaReparada)
+    avaliacao.avisos.push("estrutura reparada no reprocessamento (subtítulos acrescentados, texto preservado)");
+  // Pendente anterior ao anti-molde 2.0: estrutura vira aviso (não prende
+  // para sempre quem já estava em revisão). Pendente recente: bloqueia —
+  // publicar com aviso repetia o defeito (material escolar/body doubling).
   for (const defeito of estruturaBloqueante(campos.content))
-    avaliacao.avisos.push(`estrutura antiga no reprocessamento: ${defeito}`);
-  // Travas novas (2026-12-23) em pendente antigo viram aviso, não prisão
-  // perpétua: quem já estava em revisão sob regra anterior não fica preso
-  // para sempre; artigo novo, sim, é segurado por elas em finishPost.
-  for (const defeito of [
-    ...errosMecanicos(campos.title, campos.excerpt, campos.content),
-    ...promessaContavel(campos.title, campos.content),
-  ])
+    if (pendenteRecente)
+      avaliacao.problemas.push({
+        tipo: "estrutura-sem-subtitulos",
+        severidade: "bloqueante",
+        mensagem: defeito,
+      });
+    else avaliacao.avisos.push(`estrutura antiga no reprocessamento: ${defeito}`);
+  for (const defeito of errosMecanicos(campos.title, campos.excerpt, campos.content))
+    if (pendenteRecente)
+      avaliacao.problemas.push({
+        tipo: "defeito-mecanico",
+        severidade: "bloqueante",
+        mensagem: defeito,
+      });
+    else
+      avaliacao.avisos.push(`defeito mecânico antigo no reprocessamento: ${defeito}`);
+  for (const defeito of promessaContavel(campos.title, campos.content))
     avaliacao.avisos.push(`defeito mecânico antigo no reprocessamento: ${defeito}`);
   for (const defeito of errosDePalavraTrocada(
     [campos.title, campos.excerpt, campos.meta_description, campos.content].join("\n"),
@@ -3655,6 +3868,9 @@ export async function reprocessarPendente(
     ...avisosForaDeTema(campos.content),
     ...exemploSemConta(campos.content),
     ...citacaoLegalSemFontes(campos.content),
+    ...tabelaSemLinhas(campos.content),
+    ...placeholderDeFonte(campos.content),
+    ...exemploPendente(campos.content),
   ])
     avaliacao.problemas.push({
       tipo: "defeito-23dez",
@@ -4138,10 +4354,21 @@ export async function runFromSources(c: Ctx) {
   }
   let content = out.content;
   if (out.r.blocks?.some((b) => b.type === "image")) content = await renderBlocks(c, out.r.blocks);
+  // Nome da fonte, nunca placeholder: "Referência 1" foi ao ar no artigo
+  // de body doubling (2026-12-24) porque o rótulo era genérico por código.
+  const nomeFonte = (u: SourceItem) => {
+    const titulo = (u.title ?? "").replace(/[\[\]]/g, "").trim().slice(0, 90);
+    if (titulo) return titulo;
+    try {
+      return new URL(u.url).hostname.replace(/^www\./, "");
+    } catch {
+      return "fonte consultada";
+    }
+  };
   const referencias =
     c.niche.cite_sources === false
       ? ""
-      : `\n\n**Fontes consultadas:** ${out.used.map((u, i) => `[Referência ${i + 1}](${u.url})`).join(" · ")}`;
+      : `\n\n**Fontes consultadas:** ${out.used.map((u) => `[${nomeFonte(u)}](${u.url})`).join(" · ")}`;
   await log(
     c,
     "write",

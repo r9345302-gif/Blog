@@ -35,7 +35,7 @@ test("pauta da virada: 8 itens na ordem aprovada, com links e riscos no ângulo"
     assert.doesNotMatch(item.angulo, /com atribuição|risco editorial|ângulo aprovado|título aprovado|links internos obrigatórios/i);
   }
   // Número sem fonte oficial não entra como fato: atribuição/ressalva no ângulo.
-  assert.match(CLUSTER_VIRADA[1]!.angulo, /não oficial/);
+  assert.match(CLUSTER_VIRADA[1]!.angulo, /Decreto 13\.219/);
   assert.match(CLUSTER_VIRADA[3]!.angulo, /LC 238\/2026/);
   assert.match(CLUSTER_VIRADA[5]!.angulo, /projeção/);
   assert.match(CLUSTER_VIRADA[7]!.angulo, /média de pesquisa/);

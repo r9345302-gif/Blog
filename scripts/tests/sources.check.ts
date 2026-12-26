@@ -356,7 +356,7 @@ test("modo fontes: reescreve, cita a fonte, guarda a palavra-chave da foto e nã
     const post = w.st.db.posts[0];
     assert.match(
       post.content,
-      /\*\*Fontes consultadas:\*\* \[Referência 1\]\(https:\/\/b\.com\/p0\)/,
+      /\*\*Fontes consultadas:\*\* \[Original 0\]\(https:\/\/b\.com\/p0\)/,
     );
     assert.deepEqual(post.source_urls, ["https://b.com/p0"]);
     assert.equal(post.photo_keyword, "laptop");

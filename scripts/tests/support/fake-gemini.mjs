@@ -117,7 +117,9 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
                 ? "heal"
                 : prompt.includes("Escreva um artigo de blog completo")
                   ? "write"
-                  : prompt.startsWith("REFORÇO DE DADOS")
+                  : prompt.startsWith("REPARO DE ESTRUTURA")
+        ? "reparo-estrutura"
+        : prompt.startsWith("REFORÇO DE DADOS")
                     ? "reforco"
                     : prompt.startsWith("Extraia EXATAMENTE 3 dados")
                       ? "facts"
@@ -140,6 +142,24 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
       if (n % 2 === 1) return reply(503, '{"error":"The model is overloaded"}');
     }
     let obj;
+    if (step === "reparo-estrutura") {
+      const artigo = prompt.split("\n\nARTIGO:\n")[1] ?? "";
+      const paragrafos = artigo.split(/\n{2,}/);
+      const titulos = ["Primeira parte do plano", "O que conferir na prática", "Onde o plano costuma travar", "Como fechar o mês sem susto"];
+      const saida = [];
+      paragrafos.forEach((par, i) => {
+        if (i > 0 && i % 2 === 0 && titulos.length) saida.push("## " + titulos.shift());
+        saida.push(par);
+      });
+      while (titulos.length) saida.push("## " + titulos.shift(), "Texto de apoio do reparo.");
+      obj = { content: saida.join("\n\n") };
+      return reply(
+        200,
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] }, finishReason: "STOP" }],
+        }),
+      );
+    }
     if (step === "reforco") {
       obj =
         b === "reforco-falha"

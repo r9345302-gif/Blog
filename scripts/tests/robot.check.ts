@@ -23,12 +23,21 @@ test("os nichos postam um depois do outro, todo dia, e o nicho novo não toma o 
     sim.events.push(appearAt("Tecnologia", D(0, 14)));
     sim.run({ until: D(2, 16) });
     const st = sim.state;
-    assert.ok(postsOf(st, "Financas").length >= 3, "o nicho antigo continua postando");
+    assert.ok(postsOf(st, "Financas").length >= 2, "o nicho antigo continua postando");
     assert.ok(postsOf(st, "Tecnologia").length >= 3, "o nicho novo também posta");
     const dia1 = st.db.posts.filter((p: any) => p.created_at.startsWith("2026-10-17"));
-    assert.equal(dia1.length, 2, "no dia seguinte os dois saem, um por janela da cadência");
+    assert.equal(dia1.length, 2, "no dia seguinte os dois geram, o mais atrasado primeiro");
     assert.deepEqual(dia1.map((p: any) => p.niche_id), ["n-Financas", "n-Tecnologia"], "o mais atrasado primeiro");
-    assert.deepEqual(dia1.map((p: any) => new Date(p.published_at).getUTCHours()), [9, 15], "cadência: um às 9h, outro às 15h, nunca em bolo");
+    // Cadência: nunca mais de 2 publicados por dia, mesmo quando um artigo
+    // cai em revisão e o próximo nicho usa a janela (conserto de 2026-12-26:
+    // pendente não fecha a janela sem publicar).
+    const publicadosPorDia = new Map<string, number>();
+    for (const p of st.db.posts.filter((x: any) => x.published_at)) {
+      const dia = p.published_at.slice(0, 10);
+      publicadosPorDia.set(dia, (publicadosPorDia.get(dia) ?? 0) + 1);
+    }
+    for (const [dia, n] of publicadosPorDia)
+      assert.ok(n <= 2, `${dia}: ${n} publicados, teto de 2/dia`);
   } finally {
     sim.close();
   }
@@ -77,7 +86,7 @@ test("texto abaixo do mínimo publica com o aviso no histórico (revisão deslig
     const st = sim.state;
     assert.equal(st.db.posts.length, 1);
     assert.equal(st.db.posts[0].status, "published");
-    assert.ok(st.db.pipeline_runs.some((r: any) => r.step === "publish" && /avisos: texto curto/.test(r.message)));
+    assert.ok(st.db.pipeline_runs.some((r: any) => r.step === "publish" && /avisos:.*texto curto/.test(r.message)));
   } finally {
     sim.close();
   }

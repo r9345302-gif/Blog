@@ -211,6 +211,10 @@ const ACENTOS_INEQUIVOCOS: Record<string, string> = {
   farmacia: "farmácia",
   audiencia: "audiência",
   seguranca: "segurança",
+  vitoria: "vitória",
+  vitorias: "vitórias",
+  comecar: "começar",
+  silencio: "silêncio",
 };
 
 /**
@@ -251,10 +255,16 @@ function corrigirPalavra(palavra: string): string {
 }
 
 export function corrigirAcentos(texto: string): string {
-  return String(texto ?? "").replace(
-    /[A-Za-zÀ-ÖØ-öø-ÿ]+(?:-[A-Za-zÀ-ÖØ-öø-ÿ]+)*/g,
-    corrigirPalavra,
+  // "Divida o pagamento" é verbo (imperativo de dividir), não o substantivo
+  // "dívida": acentuar trocava o sentido e publicou "Dívida o pagamento"
+  // (material escolar, 2026-12-23). O verbo em início de frase/item fica.
+  const protegido = String(texto ?? "").replace(
+    /(^|[\n.!?;:]\s+|\d+\.\s+)([Dd])ivida(?=\s+(?:o|a|os|as|esse|essa|este|esta)\s)/g,
+    "$1$2\uE000ivida",
   );
+  return protegido
+    .replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:-[A-Za-zÀ-ÖØ-öø-ÿ]+)*/g, corrigirPalavra)
+    .replace(/\uE000/g, "");
 }
 
 /**

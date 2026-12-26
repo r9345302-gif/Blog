@@ -41,9 +41,9 @@ Cuidado: regras de transição e categorias específicas variam; citar EC 141/20
     nichoSlug: "primeiros-passos",
     nichoNome: "Primeiros passos",
     angulo: `${instrucaoTitulo("Salário mínimo de 2027 é R$ 1.743: quando cai e o que sobe junto?")}
-Fatos e recorte: R$ 1.743 confirmados pelo Ministério do Planejamento e Orçamento e no Orçamento de 2027 aprovado pelo Congresso, +R$ 122 sobre os R$ 1.621 de 2026 (cerca de 7,5%); vale de 1º/01/2027 mas só aparece no salário pago em fevereiro; o que acompanha o piso (INSS, BPC, DAS do MEI, abono) e o que não acompanha (quem ganha acima do mínimo).
+Fatos e recorte: R$ 1.743 fixados pelo Decreto 13.219, de 23/12/2026, +R$ 122 sobre os R$ 1.621 de 2026 (cerca de 7,5%); vale de 1º/01/2027 mas só aparece no salário pago em fevereiro; valor diário R$ 58,10 e horário R$ 8,30 com divisor 210; o que acompanha o piso (INSS, BPC, DAS do MEI, abono) e o que não acompanha (quem ganha acima do mínimo).
 Inclua no texto, em frases completas, estes links: [primeiro salário: como organizar](/post/primeiro-salario-como-organizar/), [guardar R$ 100 por mês: primeira reserva](/post/guardar-cem-reais-reserva-de-emergencia/).
-Cuidado: em 23/12/2026 o decreto ainda era esperado; tratar R$ 1.743 como valor confirmado, não oficial, se o decreto não tiver saído na data da publicação — nunca afirmar vigência oficial sem decreto.`,
+Cuidado: citar o Decreto 13.219/2026 nomeando a fonte oficial; o valor novo vale para o trabalho de janeiro, pago em fevereiro — não prometer o dinheiro já em janeiro.`,
   },
   {
     ordem: 3,

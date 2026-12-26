@@ -17,6 +17,7 @@ import {
   corrigirPalavrasTrocadas,
   errosDePalavraTrocada,
   errosMecanicos,
+  estruturaBloqueante,
   exemploSemConta,
   frasesDeBastidor,
   limparReferenciasSemRelacao,
@@ -265,6 +266,14 @@ export function corrigirArtigoEscala6x1(post: {
     content = content.replace(padrao, para);
     alteracoes.push(rotulo);
   };
+  // Abertura real "O aviso de mudança…": a reauditoria reprova palavra de
+  // uma letra (capitular cola) e a correção inteira voltava null em
+  // silêncio — foi por isso que ela nunca entrou ao vivo.
+  trocar(
+    /^O aviso de mudança na escala de trabalho chegou/,
+    "Um aviso de mudança na escala de trabalho chegou",
+    "abertura sem palavra de uma letra (capitular colava)",
+  );
   trocar(
     /, com atribui[çc][ãa]o(?=[.!?])/giu,
     "",
@@ -300,6 +309,123 @@ export function corrigirArtigoEscala6x1(post: {
     citacaoLegalSemFontes(content).length ||
     exemploSemConta(content).length ||
     errosMecanicos(post.title ?? "", post.excerpt ?? "", content).length
+  )
+    return null;
+  return { content, alteracoes };
+}
+
+/**
+ * Correções pontuais de material escolar (23/12) e body doubling (24/12),
+ * aprovadas pelo Augusto em 2026-12-26. Determinísticas, idempotentes, só
+ * nestes slugs, reauditoria completa antes de gravar. Causas no código:
+ * aviso do DAS disparado pela palavra "das", lei citada como "de 2013" fora
+ * do regex, tabela sem linhas sem gate, placeholder "Referência 1" gerado
+ * pelo modo fontes e estrutura rebaixada a aviso no reprocessamento.
+ */
+export const CORRECAO_MATERIAL_ESCOLAR_SLUG = "menor-preco-lista-material-escolar";
+export const CORRECAO_BODY_DOUBLING_SLUG = "como-destravar-contas-body-doubling";
+
+function inserirH2(
+  content: string,
+  ancora: string,
+  titulo: string,
+  alteracoes: string[],
+): string {
+  if (content.includes(`## ${titulo}`) || !content.includes(ancora)) return content;
+  alteracoes.push(`subtítulo acrescentado: ${titulo}`);
+  return content.replace(ancora, `## ${titulo}\n\n${ancora}`);
+}
+
+export function corrigirArtigos23e24Dez(post: {
+  slug: string;
+  title?: string;
+  excerpt?: string | null;
+  content: string;
+}): { content: string; alteracoes: string[] } | null {
+  const alteracoes: string[] = [];
+  let content = post.content ?? "";
+  const trocar = (de: string | RegExp, para: string, rotulo: string) => {
+    const antes = content;
+    content = content.replace(de as never, para as never);
+    if (content !== antes) alteracoes.push(rotulo);
+  };
+
+  if (post.slug === CORRECAO_MATERIAL_ESCOLAR_SLUG) {
+    trocar(
+      /^O boleto da escola chegou/,
+      "Um boleto da escola chegou",
+      "abertura sem palavra de uma letra (capitular colava)",
+    );
+    trocar(
+      "comparar cada item item por item",
+      "comparar cada item por item",
+      'palavra repetida removida ("item item")',
+    );
+    trocar(
+      "Esse exemplo do Rio demonstra que nenhuma loja vence em todas as categorias de produtos de papelaria ou didáticos.",
+      "Na pesquisa do Procon-RJ de 10 e 11 de dezembro de 2026, a mesma lista de 23 itens variou de R$ 247,32 a R$ 631,25 conforme a loja: nenhuma loja venceu em todas as categorias de produtos de papelaria ou didáticos.",
+      "exemplo do Rio apresentado com os dados da pesquisa do Procon-RJ",
+    );
+    trocar(
+      /\| Opção de compra \| Custo simulado \| Para quem serve \|\n\| --- \| --- \| --- \|(?!\n\|)/,
+      "| Opção de compra | Custo simulado | Para quem serve |\n| --- | --- | --- |\n| Cadernos básicos no comércio de bairro | R$ 45 no exemplo fictício deste artigo | Quem compra item avulso perto de casa |\n| Mesmo pacote em uma grande rede | R$ 30 no exemplo fictício deste artigo | Quem concentra a compra num lugar só |\n| Diferença entre as duas opções | R$ 15 no exemplo fictício deste artigo | Quem compara antes de fechar o pedido |",
+      "tabela preenchida com as linhas do exemplo fictício do próprio artigo",
+    );
+    trocar(
+      "4. Dívida o pagamento remanescente",
+      "4. Divida o pagamento remanescente",
+      '"Dívida o pagamento" corrigido para o verbo "Divida"',
+    );
+    content = inserirH2(content, "A variação de preços em uma mesma cidade", "Por que o preço muda tanto de loja para loja", alteracoes);
+    content = inserirH2(content, "A legislação brasileira proíbe expressamente", "O que a escola não pode pedir na lista", alteracoes);
+    content = inserirH2(content, "Comprar tudo no mesmo pacote fechado", "Onde a economia aparece de verdade", alteracoes);
+    content = inserirH2(content, "1. Separe a lista oficial", "Roteiro para pagar o menor preço", alteracoes);
+    content = inserirH2(content, "### A escola pode obrigar", "Dúvidas frequentes sobre a lista", alteracoes);
+    if (!/fontes consultadas|referências oficiais/iu.test(content)) {
+      content =
+        content.trimEnd() +
+        "\n\n**Fontes consultadas:** [Presidência da República — Lei 12.886/2013](https://portaldalegislacao.presidencia.gov.br/ccivil_03/_ato2011-2014/2013/lei/l12886.htm)\n";
+      alteracoes.push("fonte oficial da Lei 12.886/2013 acrescentada");
+    }
+  } else if (post.slug === CORRECAO_BODY_DOUBLING_SLUG) {
+    trocar(
+      /^A aba do aplicativo do banco está aberta/,
+      "Uma aba do aplicativo do banco está aberta",
+      "abertura sem palavra de uma letra (capitular colava)",
+    );
+    const acentuado = corrigirAcentosConteudo(content);
+    if (acentuado !== content) {
+      content = acentuado;
+      alteracoes.push("acentuação da tabela (vitorias/comecar/silencio)");
+    }
+    trocar(
+      /\*\*Fontes consultadas:\*\* Referência 1\n?/,
+      "",
+      'placeholder de fonte removido ("Referência 1" sem fonte nomeada)',
+    );
+    content = inserirH2(content, "Nenhum conselho não solicitado", "As regras da sessão de 15 minutos", alteracoes);
+    content = inserirH2(content, "| Tipo de parceiro |", "Quem pode fazer esse papel", alteracoes);
+    content = inserirH2(content, "Extratos, saldos, senhas", "O que continua só seu", alteracoes);
+    content = inserirH2(content, "### Preciso contar quanto ganho", "Dúvidas frequentes sobre pedir ajuda", alteracoes);
+    content = inserirH2(content, "No exemplo fictício, a divisão", "Um exemplo de sessão na prática", alteracoes);
+  } else {
+    return null;
+  }
+
+  // Aviso do DAS fora de tema nos dois (disparado pela palavra "das").
+  trocar(
+    /> \*\*Confira antes de pagar:\*\* o valor do DAS do MEI[^\n]*\n?/g,
+    "",
+    "aviso do DAS do MEI fora de tema removido",
+  );
+  content = content.replace(/\n{3,}/g, "\n\n").trim();
+  if (!alteracoes.length) return null;
+  // Reauditoria determinística completa: nenhum defeito pode restar.
+  if (
+    estruturaBloqueante(content).length ||
+    errosDePalavraTrocada(content).length ||
+    errosMecanicos(post.title ?? "", post.excerpt ?? "", content).length ||
+    citacaoLegalSemFontes(content).length
   )
     return null;
   return { content, alteracoes };
@@ -381,7 +507,40 @@ export async function completarFatosAntigos(
   // conta como atualização para o site reconstruir na mesma rodada.
   let correcoesAplicadas = 0;
   for (const post of (posts ?? []) as PostFatos[]) {
+    const correcao23e24 = corrigirArtigos23e24Dez(post);
+    if (correcao23e24) {
+      const { error: upErr } = await db
+        .from("posts")
+        .update({
+          content: correcao23e24.content,
+          word_count: correcao23e24.content.split(/\s+/).filter(Boolean).length,
+        })
+        .eq("id", post.id)
+        .eq("status", "published");
+      if (upErr) {
+        console.log(`📌 CORREÇÃO: erro ao corrigir ${post.slug}: ${upErr.message}`);
+      } else {
+        correcoesAplicadas++;
+        post.content = correcao23e24.content;
+        console.log(
+          `📌 CORREÇÃO: ${post.slug} corrigido (${correcao23e24.alteracoes.join("; ")}); slug intacto.`,
+        );
+      }
+      continue;
+    }
+    if (
+      (post.slug === CORRECAO_MATERIAL_ESCOLAR_SLUG ||
+        post.slug === CORRECAO_BODY_DOUBLING_SLUG) &&
+      /Confira antes de pagar|Referência 1|item item/.test(post.content)
+    )
+      console.log(
+        `📌 CORREÇÃO: ${post.slug} ainda tem defeito conhecido mas a correção não passou na reauditoria; nada gravado.`,
+      );
     const correcaoEscala = corrigirArtigoEscala6x1(post);
+    if (!correcaoEscala && post.slug === CORRECAO_ESCALA_6X1_SLUG && /com atribuição/.test(post.content))
+      console.log(
+        `📌 CORREÇÃO: ${post.slug} ainda tem "com atribuição" mas a correção não passou na reauditoria; nada gravado.`,
+      );
     if (correcaoEscala) {
       const { error: upErr } = await db
         .from("posts")

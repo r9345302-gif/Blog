@@ -252,19 +252,16 @@ export async function prepararCluster(
   // destrava sozinho não pode pausar a sequência para sempre.
   const tentativasPorPost = new Map<string, number>();
   const pendentesIds = postsDoCluster.filter((p) => p.status !== "published").map((p) => p.id);
-  if (pendentesIds.length) {
-    const { data: reprocessos } = await db
+  // Contagem exata por post: varrer só os últimos 500 logs de reprocesso
+  // subcontava quando o heartbeat gerava muitos registros e a sequência
+  // podia pausar sem destravar (item preso sem motivo visível).
+  for (const id of pendentesIds) {
+    const { count } = await db
       .from("pipeline_runs")
-      .select("message")
+      .select("id", { count: "exact", head: true })
       .eq("step", "reprocess")
-      .order("created_at", { ascending: false })
-      .limit(500);
-    for (const r of reprocessos ?? []) {
-      const msg = String((r as { message?: string }).message ?? "");
-      for (const id of pendentesIds)
-        if (msg.startsWith(`post ${id}:`))
-          tentativasPorPost.set(id, (tentativasPorPost.get(id) ?? 0) + 1);
-    }
+      .like("message", `post ${id}:%`);
+    tentativasPorPost.set(id, count ?? 0);
   }
   const pulados: string[] = [];
 

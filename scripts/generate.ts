@@ -57,7 +57,7 @@ if (!url || !key) {
 }
 const db = createClient(url, key, { auth: { persistSession: false } });
 const maxNiches = Number(process.env.MAX_POSTS_PER_RUN) || 2;
-// Cadência escolhida pelo Robert: 2 artigos por dia, um às 9h e um às 15h
+// Cadência escolhida pelo Augusto: 2 artigos por dia, um às 9h e um às 15h
 // (fuso configurado do site). MAX_POSTS_PER_DAY só pode baixar esse teto,
 // nunca subir: o workflow antigo trazia 3 e isso não pode furar a cadência.
 const maxPerDay = Math.min(Number(process.env.MAX_POSTS_PER_DAY) || 2, 2);
@@ -560,16 +560,19 @@ async function main() {
     let windowUsed = false;
     try {
       // Item da vez pendente: só ele reprocessa (a sequência espera).
-      // Cluster ativo sem pendente da vez: pendente antigo fora da sequência
-      // (ex.: itens 5/8 de dívidas durante a virada) reprocessa antes da
-      // geração — se publicar, é o artigo da janela e a ordem do cluster
-      // segue intacta na próxima; se não publicar, a geração acontece na
-      // mesma rodada. Nada fica preso nem bloqueia a fila aprovada.
-      const reprocessado = await reprocessOldestPending(
-        keysByNiche,
-        settings ?? {},
-        cluster.pendentePostId,
-      );
+      // Cluster ativo sem pendente da vez: pendente antigo fora da
+      // sequência NÃO reprocessa antes da geração. Ele publicava, ocupava
+      // a janela e o item aprovado nunca gerava (24-25/12: débito
+      // automático e body doubling tomaram as janelas do cluster da
+      // virada). Fora da sequência só reprocessa sem cluster ativo.
+      const reprocessado =
+        cluster.ativo && !cluster.pendentePostId
+          ? { published: 0, pending: 0 }
+          : await reprocessOldestPending(
+              keysByNiche,
+              settings ?? {},
+              cluster.pendentePostId,
+            );
       if (reprocessado.published) {
         published += reprocessado.published;
         windowUsed = true;
@@ -712,8 +715,17 @@ async function main() {
           .update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) })
           .eq("id", niche.id);
         console.log(`  ✓ ${r.status}: ${r.slug}`);
-        // Um artigo por janela: gerou (publicado ou em revisão), a janela
-        // fecha. Os outros nichos esperam a próxima janela, na ordem da fila.
+        if (r.status !== "published") {
+          // Artigo em revisão NÃO usa a janela: nada publicou. Segue para
+          // o próximo nicho da fila nesta rodada e, no cluster, a próxima
+          // rodada reprocessa o item (destrava em 2 tentativas). Fechar a
+          // janela com pendente foi o que esvaziou 25/12 sem motivo visível.
+          console.log(
+            `  ↻ ${r.slug} ficou em revisão (${r.motivo || "motivo no log publish"}); janela das ${cadence.currentWindow}h continua livre.`,
+          );
+          continue;
+        }
+        // Um artigo publicado por janela: os outros nichos esperam a próxima.
         console.log(
           `Janela das ${cadence.currentWindow}h usada; os outros nichos ficam para a próxima janela.`,
         );
