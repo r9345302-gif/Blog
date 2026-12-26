@@ -107,24 +107,33 @@ test("dívidas 5/8 pendentes fora da sequência não bloqueiam a virada", () => 
   }
 });
 
-test("virada: itens 1 e 2 (mesmo nicho) nas duas janelas do dia, teto intacto", () => {
+test("virada: itens 1 e 2 tentados pelo subtema exato nas duas janelas, teto intacto", () => {
   const sim = new Sim(mundoVirada(false));
   try {
-    sim.tick(D(0, 8, 30));
+    // Dia 70 = 25/12/2026, contexto real da pauta. O Gemini falso não
+    // sustenta os números dos títulos do cluster, então os itens caem em
+    // revisão — e a janela é preenchida pelo próximo candidato, sem
+    // publicar incompleto (conserto de 2026-12-26; antes este teste
+    // passava gerando outro subtema do nicho, não o item aprovado).
+    sim.tick(D(70, 8, 30));
     const antes = sim.state.db.posts.length;
-    sim.tick(D(0, 9, 50)); // item 1 — Primeiros passos
-    assert.equal(sim.state.db.posts.length, antes + 1);
-    sim.tick(D(0, 12)); // janela usada
-    assert.equal(sim.state.db.posts.length, antes + 1);
-    const r = sim.tick(D(0, 15, 50)); // item 2 — Primeiros passos de novo
-    assert.equal(sim.state.db.posts.length, antes + 2, "item 2 sai na janela das 15h");
+    const publicados = () =>
+      sim.state.db.posts.slice(antes).filter((p: any) => p.status === "published").length;
+    const r1 = sim.tick(D(70, 9, 50)); // item 1 — Primeiros passos
+    assert.match(r1.stdout, /📌 CLUSTER VIRADA: janela reservada ao item 1\/8/);
+    assert.equal(publicados(), 1, "janela das 9h preenchida");
+    sim.tick(D(70, 12)); // janela usada
+    assert.equal(publicados(), 1);
+    const r = sim.tick(D(70, 15, 50)); // item 2 — Primeiros passos de novo
     assert.match(r.stdout, /📌 CLUSTER VIRADA: janela reservada ao item 2\/8/);
-    sim.tick(D(0, 16)); // teto do dia: nada além de 2
-    assert.equal(sim.state.db.posts.length, antes + 2);
+    assert.equal(publicados(), 2, "janela das 15h preenchida, teto de 2/dia");
+    sim.tick(D(70, 16)); // teto do dia: nada além de 2
+    assert.equal(publicados(), 2);
     const usados = sim.state.db.subtopics
       .filter((s: any) => s.status === "used")
       .map((s: any) => s.title);
-    assert.deepEqual(usados.sort(), CLUSTER_VIRADA.slice(0, 2).map((i) => i.titulo).sort());
+    for (const item of CLUSTER_VIRADA.slice(0, 2))
+      assert.ok(usados.includes(item.titulo), `item ${item.ordem} tentado pelo subtema exato`);
   } finally {
     sim.close();
   }

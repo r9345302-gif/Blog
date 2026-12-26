@@ -185,8 +185,9 @@ export const CLUSTER_DIVIDAS_CONFIG: ClusterConfig = {
 export async function prepararClusterDividas(
   db: Db,
   log: (msg: string) => void = console.log,
+  excluirOrdens: ReadonlySet<number> = new Set(),
 ): Promise<ClusterEstado> {
-  return prepararCluster(db, CLUSTER_DIVIDAS_CONFIG, log);
+  return prepararCluster(db, CLUSTER_DIVIDAS_CONFIG, log, excluirOrdens);
 }
 
 /**
@@ -198,6 +199,7 @@ export async function prepararCluster(
   db: Db,
   config: ClusterConfig,
   log: (msg: string) => void = console.log,
+  excluirOrdens: ReadonlySet<number> = new Set(),
 ): Promise<ClusterEstado> {
   const itens = config.itens;
   const rotulo = config.rotulo;
@@ -266,6 +268,15 @@ export async function prepararCluster(
   const pulados: string[] = [];
 
   for (const item of itens) {
+    if (excluirOrdens.has(item.ordem)) {
+      // Item já tentado NESTA rodada e não publicou (cota/erro/revisão):
+      // a janela não fica vazia esperando ele — o próximo item tenta na
+      // mesma rodada e o excluído volta a ser prioridade na próxima.
+      log(
+        `${rotulo}: item ${item.ordem}/8 já tentado nesta rodada sem publicar; tentando o próximo item na mesma janela (ele volta na próxima rodada).`,
+      );
+      continue;
+    }
     const niche = acharNicho(item)!;
     const sub = subPorTitulo.get(item.titulo);
     const post =

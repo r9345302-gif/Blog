@@ -307,9 +307,12 @@ async function reprocessOldestPending(
   keysByNiche: Map<string, { apiKey: string; model: string }>,
   settings: Record<string, unknown>,
   onlyPostId?: string,
-): Promise<{ published: number; pending: number }> {
-  const fila = (await pendingQueue()).filter((p) => !onlyPostId || p.id === onlyPostId);
-  if (!fila.length) return { published: 0, pending: 0 };
+  excluirSlugs: ReadonlySet<string> = new Set(),
+): Promise<{ published: number; pending: number; motivo: string }> {
+  const fila = (await pendingQueue()).filter(
+    (p) => (!onlyPostId || p.id === onlyPostId) && !excluirSlugs.has(p.slug),
+  );
+  if (!fila.length) return { published: 0, pending: 0, motivo: "nenhum pendente na fila" };
   const { data: niches } = await db.from("niches").select("*");
   const nicheById = new Map(((niches ?? []) as PipelineNiche[]).map((n) => [n.id, n]));
   const desde24h = new Date(Date.now() - 24 * 60 * MIN).toISOString();
@@ -324,13 +327,28 @@ async function reprocessOldestPending(
     (tentativas ?? []).filter((r: { message?: string }) =>
       String(r.message ?? "").startsWith(`post ${postId}:`),
     ).length;
+  let motivoPulo = "";
   for (const post of fila) {
     const niche = nicheById.get(post.niche_id);
-    if (!niche || niche.require_review || niche.sensitive) continue;
+    // Pulo silencioso aqui prendia o item do cluster: a rodada concluía
+    // "com sucesso", nada publicava e nenhuma tentativa era contada.
+    if (!niche || niche.require_review || niche.sensitive) {
+      motivoPulo = `${post.slug}: nicho ${!niche ? "não encontrado" : niche.require_review ? "com revisão obrigatória" : "sensível"} — reprocessamento automático não publica`;
+      console.log(`  ↻ pendente pulado: ${motivoPulo}`);
+      continue;
+    }
     const gemini = keysByNiche.get(post.niche_id);
-    if (!gemini) continue;
+    if (!gemini) {
+      motivoPulo = `${post.slug}: nicho ${niche.name} sem chave do Gemini cadastrada`;
+      console.log(`  ↻ pendente pulado: ${motivoPulo}`);
+      continue;
+    }
     const attempts = countAttempts(post.id);
-    if (attempts >= MAX_REPROCESS_ATTEMPTS) continue;
+    if (attempts >= MAX_REPROCESS_ATTEMPTS) {
+      motivoPulo = `${post.slug}: teto de ${MAX_REPROCESS_ATTEMPTS} reprocessamentos nas últimas 24 h atingido`;
+      console.log(`  ↻ pendente pulado: ${motivoPulo}`);
+      continue;
+    }
     const { data: logs } = await db
       .from("pipeline_runs")
       .select("message")
@@ -340,8 +358,13 @@ async function reprocessOldestPending(
     const motivoAnterior =
       (logs ?? []).find((r: { message?: string }) => String(r.message ?? "").includes(post.slug))
         ?.message ?? "";
+    const { count: totalTentativas } = await db
+      .from("pipeline_runs")
+      .select("id", { count: "exact", head: true })
+      .eq("step", "reprocess")
+      .like("message", `post ${post.id}:%`);
     console.log(
-      `↻ Reprocessando pendente mais antigo: ${post.slug} (tentativa ${attempts + 1} de ${MAX_REPROCESS_ATTEMPTS} nas últimas 24 h)`,
+      `↻ Reprocessando pendente mais antigo: ${post.slug} (tentativa ${(totalTentativas ?? attempts) + 1} no total, ${attempts + 1} de ${MAX_REPROCESS_ATTEMPTS} nas últimas 24 h)`,
     );
     const r = await reprocessarPendente(
       {
@@ -352,16 +375,33 @@ async function reprocessOldestPending(
         source: "robot" as const,
       },
       post,
-      attempts + 1,
+      (totalTentativas ?? attempts) + 1,
       String(motivoAnterior),
     );
     console.log(`  ↻ ${r.status}: ${r.slug}${r.motivo ? ` — ${r.motivo}` : ""}`);
+    if (r.status !== "published" && (totalTentativas ?? attempts) + 1 >= 6) {
+      // Pendente preso há muitas tentativas: motivo visível e alerta
+      // deduplicado, em vez de reprocessar em silêncio para sempre.
+      const chave = `pendente-preso:${post.slug}`;
+      const { data: ja } = await db
+        .from("pipeline_runs").select("id").eq("step", "alert")
+        .like("message", `%${chave}%`).limit(1);
+      if (!ja?.length) {
+        const msg = `Pendente preso no Pauta: "${post.title}" (${post.slug}) segue em revisão após ${(totalTentativas ?? attempts) + 1} tentativas automáticas. Motivo: ${r.motivo || "ver Saúde do robô"}. A reescrita automática já foi tentada; precisa de olho humano no Admin → Saúde do robô.`;
+        await db.from("pipeline_runs").insert({
+          niche_id: post.niche_id, step: "alert", status: "error",
+          message: `${chave} — ${msg}`.slice(0, 2000), source: "robot",
+        });
+        await alert(msg);
+      }
+    }
     return {
       published: r.status === "published" ? 1 : 0,
       pending: r.status === "published" ? 0 : 1,
+      motivo: r.motivo || (r.status === "published" ? "" : `${r.slug} continua em revisão`),
     };
   }
-  return { published: 0, pending: 0 };
+  return { published: 0, pending: 0, motivo: motivoPulo || "nenhum pendente elegível" };
 }
 
 async function main() {
@@ -398,13 +438,16 @@ async function main() {
       ? { ...clusterDividas, rotulo: "📌 CLUSTER DÍVIDAS" }
       : { ...clusterVirada, rotulo: "📌 CLUSTER VIRADA" };
     // Gancho temporário (2026-12-19): completar "O tema em números" dos
-    // artigos antigos com menos de 3 dados, em lotes, sem publicar nada
-    // novo. Falha aqui não pode derrubar a rodada nem a cadência.
-    try {
-      fatosAtualizados = (await completarFatosAntigos(db)).atualizados;
-    } catch (e) {
-      console.warn(`📌 FATOS: manutenção falhou nesta rodada: ${e instanceof Error ? e.message : e}`);
-    }
+    // artigos antigos, em lotes. Roda só fora da janela livre ou depois da
+    // tentativa de publicação: manutenção antes da geração podia consumir
+    // o orçamento da rodada e a janela ficava vazia sem motivo visível.
+    const completarAgora = async () => {
+      try {
+        fatosAtualizados = (await completarFatosAntigos(db)).atualizados;
+      } catch (e) {
+        console.warn(`📌 FATOS: manutenção falhou nesta rodada: ${e instanceof Error ? e.message : e}`);
+      }
+    };
     // Cadência (2/dia, 9h e 15h no fuso do site): a trava vem ANTES de gerar
     // ou reprocessar qualquer coisa. Fora da janela, janela já usada ou teto
     // do dia atingido (publicação manual conta), a rodada só faz manutenção
@@ -432,6 +475,7 @@ async function main() {
         .not("paused_reason", "is", null)
         .lte("next_run_at", new Date().toISOString());
       await alertPendingQueue();
+      await completarAgora();
       summary = `Cadência: ${describeCadence(cadence)}. Nada novo nesta rodada.`;
       console.log(summary);
       return;
@@ -554,141 +598,55 @@ async function main() {
       }
     };
 
-    // Pendente antigo não fica preso: dentro de uma janela livre, 1 por rodada
-    // passa por saneamento + reauditoria. Se publicar, ele É o artigo da
-    // janela — nenhum nicho gera outro na mesma janela.
-    let windowUsed = false;
-    try {
-      // Item da vez pendente: só ele reprocessa (a sequência espera).
-      // Cluster ativo sem pendente da vez: pendente antigo fora da
-      // sequência NÃO reprocessa antes da geração. Ele publicava, ocupava
-      // a janela e o item aprovado nunca gerava (24-25/12: débito
-      // automático e body doubling tomaram as janelas do cluster da
-      // virada). Fora da sequência só reprocessa sem cluster ativo.
-      const reprocessado =
-        cluster.ativo && !cluster.pendentePostId
-          ? { published: 0, pending: 0 }
-          : await reprocessOldestPending(
-              keysByNiche,
-              settings ?? {},
-              cluster.pendentePostId,
-            );
-      if (reprocessado.published) {
-        published += reprocessado.published;
-        windowUsed = true;
-        summary += ` ${reprocessado.published} pendente(s) publicado(s) após reprocessamento.`;
-      }
-    } catch (e) {
-      console.warn(
-        "Reprocessamento de pendente falhou nesta rodada:",
-        e instanceof Error ? e.message : e,
-      );
-    }
-    await alertPendingQueue();
-    if (windowUsed) {
-      summary = summary.trim() || "Janela usada pelo reprocessamento de pendente.";
-      await housekeeping();
-      return;
-    }
-    if (cluster.ativo && cluster.pendentePostId) {
-      // Item da vez já gerado e ainda em revisão: a sequência espera ele.
-      // Nenhum outro artigo toma a janela no lugar.
-      summary = `${cluster.rotulo}: item ${cluster.item?.ordem}/8 aguardando revisão (${cluster.pendenteSlug}); sequência pausada nesta janela.`;
-      console.log(summary);
-      await housekeeping();
-      return;
-    }
+    // JANELA LIVRE NÃO FICA VAZIA EM SILÊNCIO (defeito de 23–26/12): o
+    // item do cluster é tentado primeiro, pelo subtema exato; QUALQUER
+    // desfecho sem publicar — cota, erro, revisão, sem chave, reprocesso
+    // que pula ou falha — registra o motivo e cai, NA MESMA RODADA, para
+    // o próximo item do cluster e depois para os outros nichos vencidos.
+    // Antes, a fila era só o nicho do cluster e o destrave só contava
+    // post já gerado: geração que falhava antes de criar o post (cota/
+    // erro) bloqueava a sequência para sempre, com a rodada "com sucesso".
+    const motivos: string[] = [];
+    const nichosTentados = new Set<string>();
 
-    // Nichos pausados cuja hora de voltar já chegou entram de novo na fila.
-    await db
-      .from("niches")
-      .update({ paused_reason: null })
-      .not("paused_reason", "is", null)
-      .lte("next_run_at", new Date().toISOString());
+    const registrarTentativaCluster = async (
+      rotulo: string,
+      ordem: number,
+      nicheId: string | undefined,
+      resultado: string,
+      motivo: string,
+    ) => {
+      console.log(`${rotulo}: item ${ordem}/8 ${resultado}${motivo ? ` — ${motivo}` : ""}`);
+      try {
+        await db.from("pipeline_runs").insert({
+          niche_id: nicheId ?? null,
+          step: "cluster",
+          status: resultado === "publicado" ? "ok" : "error",
+          message: `${rotulo} item ${ordem}/8: ${resultado}${motivo ? ` — ${motivo}` : ""}`.slice(0, 2000),
+          source: "robot",
+        });
+      } catch { /* log de tentativa nunca derruba a rodada */ }
+    };
 
-    // Resumo no log: o que cada nicho está esperando (deixa claro por que um nicho não entrou na fila).
-    const { data: overview } = await db
-      .from("niches")
-      .select("name,active,paused_reason,next_run_at")
-      .order("created_at");
-    console.log("Nichos:");
-    for (const n of overview ?? []) {
-      const when = new Date(n.next_run_at);
-      const state = !n.active
-        ? "desativado"
-        : n.paused_reason
-          ? `pausado — ${String(n.paused_reason).slice(0, 80)}`
-          : when.getTime() <= Date.now()
-            ? "vencido (entra na fila)"
-            : `aguardando a hora — próxima publicação em ${when.toISOString().slice(0, 16).replace("T", " ")} UTC`;
-      console.log(`  • ${n.name}: ${state}`);
-    }
-
-    // Fila: nichos vencidos, do mais atrasado para o mais novo. Com cluster
-    // aprovado ativo, a fila é só o nicho do item da vez, na ordem aprovada.
-    const filaQuery = cluster.ativo
-      ? db.from("niches").select("*").eq("id", cluster.nicheId)
-      : db
-          .from("niches")
-          .select("*")
-          .eq("active", true)
-          .is("paused_reason", null)
-          .lte("next_run_at", new Date().toISOString())
-          .order("next_run_at")
-          .order("created_at")
-          .limit(maxNiches);
-    const { data: niches, error } = await filaQuery;
-    if (error) throw error;
-    if (cluster.ativo)
-      console.log(
-        `${cluster.rotulo}: janela reservada ao item ${cluster.item?.ordem}/8 "${cluster.item?.titulo}".`,
-      );
-    if (!niches?.length) {
-      console.log("Nenhum nicho com publicação pendente.");
-      summary = "Nenhum nicho vencido.";
-      await housekeeping();
-      return;
-    }
-    console.log(`Fila desta rodada: ${(niches as PipelineNiche[]).map((n) => n.name).join(" → ")}`);
-
-    let quotaHits = 0;
-    for (const niche of niches as PipelineNiche[]) {
-      if (Date.now() - startedAt > budgetMs) {
-        console.log("Tempo da rodada esgotado; os nichos restantes ficam para a próxima rodada.");
-        break;
-      }
-      // Um artigo por nicho por dia: se este nicho já publicou hoje, ele espera a janela de amanhã.
-      // Exceção: cluster aprovado pode repetir o nicho no mesmo dia
-      // (dívidas itens 3/4; virada itens 1/2 em Primeiros passos); a
-      // cadência de 2/dia continua intacta.
+    type Tentativa = { publicou: boolean; motivo: string; slug?: string };
+    const tentarNicho = async (
+      niche: PipelineNiche,
+      opcoes: { subtopicId?: string; clusterNicheId?: string } = {},
+    ): Promise<Tentativa> => {
+      nichosTentados.add(niche.id);
       const mineToday = await publishedByNicheToday(niche.id, settings?.timezone);
-      if (mineToday >= maxPerNicheDay && !(cluster.ativo && niche.id === cluster.nicheId)) {
-        await db
-          .from("niches")
-          .update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) })
-          .eq("id", niche.id);
-        console.log(
-          `  · ${niche.name}: já publicou ${mineToday}x hoje; fica para a próxima janela.`,
-        );
-        continue;
+      if (mineToday >= maxPerNicheDay && niche.id !== opcoes.clusterNicheId) {
+        const motivo = `${niche.name} já publicou ${mineToday}x hoje`;
+        console.log(`  · ${motivo}; fica para a próxima janela.`);
+        return { publicou: false, motivo };
       }
       const gemini = keysByNiche.get(niche.id);
       if (!gemini) {
-        // Sem chave própria: não usa a de outro assunto (misturaria as cotas e esconderia a falta).
-        console.log(
-          `  · ${niche.name}: sem chave do Gemini cadastrada; confere de novo em ${NOTHING_NEW_RETRY_MIN / 60} h.`,
-        );
-        await db
-          .from("niches")
-          .update({ next_run_at: inMinutes(NOTHING_NEW_RETRY_MIN) })
-          .eq("id", niche.id);
-        continue;
+        const motivo = `${niche.name} sem chave do Gemini cadastrada`;
+        console.log(`  · ${motivo}; tentando o próximo candidato da janela.`);
+        return { publicou: false, motivo };
       }
-      // Reserva o nicho: se esta execução travar ou for cancelada, ele volta sozinho e não bloqueia os outros.
-      await db
-        .from("niches")
-        .update({ next_run_at: inMinutes(LEASE_MIN) })
-        .eq("id", niche.id);
+      await db.from("niches").update({ next_run_at: inMinutes(LEASE_MIN) }).eq("id", niche.id);
       const ctx = {
         db,
         gemini,
@@ -702,81 +660,215 @@ async function main() {
       attempted++;
       try {
         console.log(`▶ ${niche.name}`);
-        const r = await runNiche(ctx);
-        if (r.status === "published") published++;
-        else {
-          pending++;
-          await alert(
-            `Post caiu em revisão no Pauta: "${r.slug}" (nicho ${niche.name})${r.motivo ? ` — ${r.motivo.slice(0, 300)}` : ""}. Veja Admin → Saúde do robô.`,
-          );
-        }
+        const r = await runNiche(ctx, opcoes.subtopicId);
         await db
           .from("niches")
           .update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) })
           .eq("id", niche.id);
         console.log(`  ✓ ${r.status}: ${r.slug}`);
-        if (r.status !== "published") {
-          // Artigo em revisão NÃO usa a janela: nada publicou. Segue para
-          // o próximo nicho da fila nesta rodada e, no cluster, a próxima
-          // rodada reprocessa o item (destrava em 2 tentativas). Fechar a
-          // janela com pendente foi o que esvaziou 25/12 sem motivo visível.
+        if (r.status === "published") {
+          published++;
           console.log(
-            `  ↻ ${r.slug} ficou em revisão (${r.motivo || "motivo no log publish"}); janela das ${cadence.currentWindow}h continua livre.`,
+            `Janela das ${cadence.currentWindow}h usada; os outros nichos ficam para a próxima janela.`,
           );
-          continue;
+          return { publicou: true, motivo: "" };
         }
-        // Um artigo publicado por janela: os outros nichos esperam a próxima.
-        console.log(
-          `Janela das ${cadence.currentWindow}h usada; os outros nichos ficam para a próxima janela.`,
+        pending++;
+        const motivo = `${r.slug} ficou em revisão${r.motivo ? `: ${r.motivo}` : ""}`;
+        await alert(
+          `Post caiu em revisão no Pauta: "${r.slug}" (nicho ${niche.name})${r.motivo ? ` — ${r.motivo.slice(0, 300)}` : ""}. Veja Admin → Saúde do robô.`,
         );
-        break;
+        console.log(`  ↻ ${motivo}; janela das ${cadence.currentWindow}h continua livre.`);
+        return { publicou: false, motivo, slug: r.slug };
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (e instanceof NothingNewError) {
-          // Não é falha: as fontes só não têm página nova ainda.
           attempted--;
           await db.from("pipeline_runs").insert({
-            niche_id: niche.id,
-            step: "run",
-            status: "skipped",
-            message: msg,
-            source: "robot",
+            niche_id: niche.id, step: "run", status: "skipped", message: msg, source: "robot",
           });
-          await db
-            .from("niches")
-            .update({ next_run_at: inMinutes(NOTHING_NEW_RETRY_MIN) })
-            .eq("id", niche.id);
-          console.log(`  · ${msg} Confere de novo em ${NOTHING_NEW_RETRY_MIN / 60} h.`);
-          continue;
+          if (!opcoes.subtopicId)
+            await db.from("niches").update({ next_run_at: inMinutes(NOTHING_NEW_RETRY_MIN) }).eq("id", niche.id);
+          console.log(`  · ${niche.name}: ${msg} Tentando o próximo candidato da janela.`);
+          return { publicou: false, motivo: `${niche.name}: ${msg}` };
         }
         failed++;
         lastError = `${niche.name}: ${msg}`;
-        console.error(`  ✗ ${msg}`);
+        console.error(`  ✗ ${niche.name}: ${msg}`);
         await db.from("pipeline_runs").insert({
-          niche_id: niche.id,
-          step: "run",
-          status: "error",
-          message: msg.slice(0, 2000),
-          source: "robot",
+          niche_id: niche.id, step: "run", status: "error",
+          message: msg.slice(0, 2000), source: "robot",
         });
         if (e instanceof QuotaError) {
-          // Limite de uso é da chave deste nicho: reagenda só ele e segue para o próximo,
-          // que tem a própria chave e a própria cota.
-          await db
-            .from("niches")
-            .update({ next_run_at: inMinutes(QUOTA_RETRY_MIN) })
-            .eq("id", niche.id);
-          if (++quotaHits >= 3) {
-            console.log("Três nichos com o limite da própria chave atingido; encerrando a rodada.");
-            break;
-          }
-          console.log("  Limite do Gemini nesta chave: nicho reagendado; seguindo para o próximo.");
-          continue;
+          await db.from("niches").update({ next_run_at: inMinutes(QUOTA_RETRY_MIN) }).eq("id", niche.id);
+          console.log(`  Limite do Gemini na chave de ${niche.name}: tentando o próximo candidato da janela.`);
+          return { publicou: false, motivo: `${niche.name}: limite de uso do Gemini (cota da chave)` };
         }
         await handleFailure(niche, msg);
+        return { publicou: false, motivo: `${niche.name}: ${msg}` };
+      }
+    };
+
+    // 1) Cluster aprovado primeiro, item a item, até publicar ou esgotar
+    //    os itens tentáveis nesta rodada (máx. 3 para caber no orçamento).
+    const excluidosDividas = new Set<number>();
+    const excluidosVirada = new Set<number>();
+    const pendentesTentados = new Set<string>();
+    for (let t = 0; t < 2 && !published; t++) {
+      if (Date.now() - startedAt > budgetMs) {
+        motivos.push("tempo da rodada esgotado antes de tentar o próximo item do cluster");
+        break;
+      }
+      const dividas = await prepararClusterDividas(db, console.log, excluidosDividas);
+      const atual: ClusterEstado & { rotulo: string; excluidos: Set<number> } = dividas.ativo
+        ? { ...dividas, rotulo: "📌 CLUSTER DÍVIDAS", excluidos: excluidosDividas }
+        : {
+            ...(await prepararClusterVirada(db, console.log, excluidosVirada)),
+            rotulo: "📌 CLUSTER VIRADA",
+            excluidos: excluidosVirada,
+          };
+      if (!atual.ativo || !atual.item) break;
+      const ordem = atual.item.ordem;
+      if (atual.pendentePostId) {
+        if (atual.pendenteSlug) pendentesTentados.add(atual.pendenteSlug);
+        try {
+          const r = await reprocessOldestPending(keysByNiche, settings ?? {}, atual.pendentePostId);
+          if (r.published) {
+            published += r.published;
+            summary += ` ${r.published} pendente(s) publicado(s) após reprocessamento.`;
+            await registrarTentativaCluster(atual.rotulo, ordem, atual.nicheId, "publicado", atual.pendenteSlug ?? "");
+            break;
+          }
+          const motivo = r.motivo || `${atual.pendenteSlug} continua em revisão`;
+          motivos.push(`${atual.rotulo} item ${ordem}/8: ${motivo}`);
+          await registrarTentativaCluster(atual.rotulo, ordem, atual.nicheId, "não publicou no reprocessamento", motivo);
+        } catch (e) {
+          const motivo = `reprocessamento falhou: ${e instanceof Error ? e.message : e}`;
+          motivos.push(`${atual.rotulo} item ${ordem}/8: ${motivo}`);
+          await registrarTentativaCluster(atual.rotulo, ordem, atual.nicheId, "não publicou no reprocessamento", motivo);
+        }
+        atual.excluidos.add(ordem);
+        continue;
+      }
+      const { data: nicheRows } = await db.from("niches").select("*").eq("id", atual.nicheId);
+      const niche = (nicheRows ?? [])[0] as PipelineNiche | undefined;
+      if (!niche) {
+        const motivo = `nicho do item não encontrado (${atual.nicheId})`;
+        motivos.push(`${atual.rotulo} item ${ordem}/8: ${motivo}`);
+        await registrarTentativaCluster(atual.rotulo, ordem, atual.nicheId, "não publicou", motivo);
+        atual.excluidos.add(ordem);
+        continue;
+      }
+      console.log(`${atual.rotulo}: janela reservada ao item ${ordem}/8 "${atual.item.titulo}".`);
+      const r = await tentarNicho(niche, { subtopicId: atual.subtopicId, clusterNicheId: atual.nicheId });
+      await registrarTentativaCluster(
+        atual.rotulo, ordem, atual.nicheId,
+        r.publicou ? "publicado" : "não publicou", r.motivo,
+      );
+      if (!r.publicou) {
+        if (r.slug) pendentesTentados.add(r.slug);
+        motivos.push(`${atual.rotulo} item ${ordem}/8: ${r.motivo}`);
+        atual.excluidos.add(ordem);
       }
     }
-    summary = `${attempted} nicho(s) na fila: ${published} publicado(s), ${pending} em revisão, ${failed} com falha.`;
+
+    // 2) Cluster não publicou nesta rodada: pendente antigo pode preencher
+    //    a janela (o cluster já teve a vez dele nesta rodada) e, depois,
+    //    os outros nichos vencidos, um a um, até alguém publicar.
+    if (!published && Date.now() - startedAt <= budgetMs) {
+      try {
+        const r = await reprocessOldestPending(keysByNiche, settings ?? {}, undefined, pendentesTentados);
+        if (r.published) {
+          published += r.published;
+          summary += ` ${r.published} pendente(s) publicado(s) após reprocessamento.`;
+        } else if (r.motivo && r.motivo !== "nenhum pendente na fila") {
+          motivos.push(`pendente antigo: ${r.motivo}`);
+        }
+      } catch (e) {
+        motivos.push(`reprocessamento de pendente antigo falhou: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    await alertPendingQueue();
+
+    if (!published) {
+      await db
+        .from("niches")
+        .update({ paused_reason: null })
+        .not("paused_reason", "is", null)
+        .lte("next_run_at", new Date().toISOString());
+      const { data: overview } = await db
+        .from("niches")
+        .select("name,active,paused_reason,next_run_at")
+        .order("created_at");
+      console.log("Nichos:");
+      for (const n of overview ?? []) {
+        const when = new Date(n.next_run_at);
+        const state = !n.active
+          ? "desativado"
+          : n.paused_reason
+            ? `pausado — ${String(n.paused_reason).slice(0, 80)}`
+            : when.getTime() <= Date.now()
+              ? "vencido (entra na fila)"
+              : `aguardando a hora — próxima publicação em ${when.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+        console.log(`  • ${n.name}: ${state}`);
+      }
+      const { data: niches, error } = await db
+        .from("niches")
+        .select("*")
+        .eq("active", true)
+        .is("paused_reason", null)
+        .lte("next_run_at", new Date().toISOString())
+        .order("next_run_at")
+        .order("created_at")
+        .limit(8);
+      if (error) throw error;
+      const fila = ((niches ?? []) as PipelineNiche[]).filter((n) => !nichosTentados.has(n.id));
+      if (!fila.length) motivos.push("nenhum outro nicho vencido para preencher a janela");
+      else console.log(`Fila de preenchimento da janela: ${fila.map((n) => n.name).join(" → ")}`);
+      for (const niche of fila) {
+        if (published) break;
+        if (Date.now() - startedAt > budgetMs) {
+          motivos.push("tempo da rodada esgotado antes de tentar todos os nichos vencidos");
+          break;
+        }
+        const r = await tentarNicho(niche);
+        if (!r.publicou) motivos.push(r.motivo);
+      }
+    }
+
+    // 3) Janela livre terminou sem publicar: motivo VISÍVEL (log, Saúde do
+    //    robô via last_result e alerta deduplicado por janela), nunca
+    //    silêncio com a rodada "com sucesso".
+    if (!published) {
+      const chave = `janela-livre-sem-publicar:${(cadence.windowStartedAt ?? "").slice(0, 10)}:${cadence.currentWindow}h`;
+      const msg = `Janela das ${cadence.currentWindow}h livre e nada publicou nesta rodada. Motivos: ${motivos.join(" | ") || "nenhum candidato tentado"}. O heartbeat tenta de novo em ~5 min.`;
+      console.error(`⚠️ ${msg}`);
+      try {
+        const { data: ja } = await db
+          .from("pipeline_runs")
+          .select("id")
+          .eq("step", "alert")
+          .like("message", `%${chave}%`)
+          .limit(1);
+        if (!ja?.length) {
+          await db.from("pipeline_runs").insert({
+            niche_id: null, step: "alert", status: "error",
+            message: `${chave} — ${msg}`.slice(0, 2000), source: "robot",
+          });
+          await alert(msg);
+        }
+      } catch (e) {
+        console.warn("Não foi possível registrar o alerta de janela vazia:", e instanceof Error ? e.message : e);
+      }
+      summary = msg.slice(0, 500);
+    } else {
+      summary =
+        `${attempted} nicho(s) tentado(s): ${published} publicado(s), ${pending} em revisão, ${failed} com falha.` +
+        (motivos.length ? ` Antes de publicar: ${motivos.join(" | ")}` : "") +
+        summary;
+    }
+    await alertPendingQueue();
+    if (Date.now() - startedAt <= budgetMs) await completarAgora();
     await alertPendingQueue();
     await housekeeping();
   } catch (e) {

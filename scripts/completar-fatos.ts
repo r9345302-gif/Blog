@@ -709,11 +709,11 @@ export async function completarFatosAntigos(
       keys.set(k.niche_id, { apiKey, model: String(k.model ?? "").trim() || "gemini-2.5-flash" });
   }
   const qualquerChave = [...keys.values()][0];
-  let atualizados = correcoesAplicadas;
+  let fatosCompletados = 0;
   const semSustento: string[] = [];
   let tentativas = 0;
   for (const post of pendentes) {
-    if (atualizados >= LOTE || tentativas >= pendentes.length) break;
+    if (fatosCompletados >= LOTE || tentativas >= pendentes.length) break;
     tentativas++;
     if (precisaAjusteDados(post.slug, post.hero_facts)) {
       const ajuste = AJUSTES_DADOS_FRACOS[post.slug]!;
@@ -733,7 +733,7 @@ export async function completarFatosAntigos(
         console.log(`📌 FATOS: erro ao ajustar dados de ${post.slug}: ${upErr.message}`);
         continue;
       }
-      atualizados++;
+      fatosCompletados++;
       console.log(
         `📌 FATOS: ${post.slug} bloco refeito com dados do trecho enriquecido (${validados.map((f) => f.value).join(" · ")}).`,
       );
@@ -751,6 +751,22 @@ export async function completarFatosAntigos(
       console.log(`📌 FATOS: falha ao completar ${post.slug}: ${e instanceof Error ? e.message : e}`);
       continue;
     }
+    // Idempotência de verdade: só grava/conta se os 3 dados sobrevivem à
+    // revalidação contra o texto E diferem do que já está no banco. Sem
+    // isto, os mesmos artigos eram "completados" toda rodada, pedindo
+    // rebuild à toa sem persistir (26/12: mesmos 2, restam 5).
+    const revalidados = normalizeFacts(fatos, post.content ?? "");
+    if (fatos.length >= 3 && revalidados.length < 3) {
+      semSustento.push(post.slug);
+      console.log(
+        `📌 FATOS: ${post.slug} dados extraídos não sobrevivem à revalidação (${revalidados.length}/3); nada gravado.`,
+      );
+      continue;
+    }
+    if (fatos.length >= 3 && JSON.stringify(revalidados) === JSON.stringify(post.hero_facts ?? [])) {
+      console.log(`📌 FATOS: ${post.slug} já está com os 3 dados no banco; nada a gravar.`);
+      continue;
+    }
     if (fatos.length < 3) {
       semSustento.push(post.slug);
       console.log(
@@ -760,21 +776,22 @@ export async function completarFatosAntigos(
     }
     const { error: upErr } = await db
       .from("posts")
-      .update({ hero_facts: fatos })
+      .update({ hero_facts: revalidados })
       .eq("id", post.id)
       .eq("status", "published");
     if (upErr) {
       console.log(`📌 FATOS: erro ao gravar ${post.slug}: ${upErr.message}`);
       continue;
     }
-    atualizados++;
+    fatosCompletados++;
+    post.hero_facts = revalidados;
     console.log(
-      `📌 FATOS: ${post.slug} completado para 3 dados (${fatos.map((f) => f.value).join(" · ")}).`,
+      `📌 FATOS: ${post.slug} completado para 3 dados (${revalidados.map((f) => f.value).join(" · ")}).`,
     );
   }
-  const restantes = pendentes.length - atualizados;
+  const restantes = Math.max(0, pendentes.length - fatosCompletados);
   console.log(
-    `📌 FATOS: ${atualizados} artigo(s) completado(s) nesta rodada; restam ${restantes} com menos de 3 dados.`,
+    `📌 FATOS: ${fatosCompletados} artigo(s) completado(s) nesta rodada; restam ${restantes} com menos de 3 dados.`,
   );
-  return { atualizados, restantes, semSustento };
+  return { atualizados: correcoesAplicadas + fatosCompletados, restantes, semSustento };
 }

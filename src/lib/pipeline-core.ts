@@ -3823,6 +3823,73 @@ export async function reprocessarPendente(
     facts: JSON.stringify(camposIniciais.hero_facts ?? []),
     problemasExtra,
   });
+  // Pendente antigo não fica reprocessando o mesmo texto para sempre
+  // (26/12: salário mínimo 8 tentativas/69 h, MEI 8/51 h, dívidas 24/124 h
+  // e 14/99 h sem avançar). Da 3ª tentativa em diante, se ainda houver
+  // bloqueio, o artigo é REESCRITO corrigindo o motivo e reauditado por
+  // inteiro — caminho real de saída, sem publicar incompleto. Slug e
+  // título ficam; só o corpo/resumo/dados são refeitos.
+  const bloqueiosReescrita = [
+    ...seguramPublicacao(avaliacao.problemas).map((x) => x.mensagem),
+    ...(pendenteRecente ? estruturaBloqueante(camposIniciais.content) : []),
+    ...(pendenteRecente
+      ? errosMecanicos(camposIniciais.title, camposIniciais.excerpt, camposIniciais.content)
+      : []),
+    ...(normalizeFacts(camposIniciais.hero_facts, camposIniciais.content).length < 3
+      ? ['bloco "O tema em números" sem 3 dados sustentáveis no texto']
+      : []),
+  ];
+  if (tentativa >= 3 && bloqueiosReescrita.length) {
+    const motivoReescrita = bloqueiosReescrita.join("; ");
+    try {
+      const out = await callGemini<{
+        title: string; excerpt: string; blocks: Block[]; facts: unknown;
+      }>(
+        c.gemini,
+        `Escreva um artigo de blog completo e original em ${c.settings.language}.
+Tópico: "${camposIniciais.title}"
+Ângulo: reescrever o artigo que está em revisão corrigindo estes bloqueios: ${motivoReescrita}. Mantenha o título exatamente como está. Não invente número, taxa, prazo ou regra: número só com evidência oficial nomeada ou em exemplo fictício declarado com conta conferível. Se um dado não tiver fonte, retire a afirmação em vez de repetir.
+Regras: 4 a 6 subtítulos h2 declarativos; parágrafos curtos; "excerpt" de 1 a 2 frases sem Descubra/Aprenda/Confira/Veja como; "facts" com EXATAMENTE 3 dados literais do próprio texto, com unidade e label específico; blocos "h2"/"h3"/"p"/"ul"/"ol"/"quote"/"table", sem o título nos blocos e sem frase de bastidor.
+${instrucoesFontes(pesquisa)}
+TEXTO ATUAL EM REVISÃO:
+${camposIniciais.content.slice(0, 12000)}`,
+        {
+          type: "object",
+          properties: {
+            title: { type: "string" },
+            excerpt: { type: "string" },
+            blocks: blocksSchema,
+            facts: factsSchema,
+          },
+          required: ["title", "excerpt", "blocks", "facts"],
+        },
+      );
+      const conteudoNovo = blocksToMarkdown(out.blocks ?? []);
+      if (conteudoNovo && wordCount(conteudoNovo) >= c.niche.min_words * 0.4) {
+        const camposNovos: CamposPendente = {
+          title: camposIniciais.title,
+          excerpt: metaSemFormula(corrigirAcentos(out.excerpt ?? ""), "").meta,
+          meta_description: camposIniciais.meta_description,
+          content: conteudoNovo,
+          hero_facts: normalizeFacts(out.facts, conteudoNovo),
+        };
+        const reavaliacao = await avaliarESanear(c, camposNovos, pesquisa, {
+          slug: post.slug,
+          facts: JSON.stringify(camposNovos.hero_facts ?? []),
+          problemasExtra,
+        });
+        reavaliacao.avisos.push(
+          `artigo reescrito no reprocessamento (tentativa ${tentativa}) corrigindo: ${motivoReescrita.slice(0, 300)}`,
+        );
+        avaliacao = reavaliacao;
+      }
+    } catch (e) {
+      if (e instanceof QuotaError) throw e;
+      avaliacao.avisos.push(
+        `reescrita do pendente falhou: ${e instanceof Error ? e.message : e}`,
+      );
+    }
+  }
   // Pendente por falta do 3º dado não fica preso: mesmo reforço do artigo
   // novo (trecho prático + reauditoria) antes de decidir que continua.
   const garantia = await garantirTresDados(c, avaliacao, pesquisa, {
@@ -4027,16 +4094,28 @@ export function nextRun(n: PipelineNiche, from = new Date(), timeZone = "UTC") {
 }
 
 /** Próximo tópico: o mais antigo pendente; sem nenhum, usa uma ideia pendente (ou gera 5 ideias novas) e a destrincha em 5 tópicos. */
-async function nextSubtopic(c: Ctx) {
+async function nextSubtopic(c: Ctx, subtopicId?: string) {
+  // Subtema forçado (item de cluster aprovado): gera EXATAMENTE ele, não o
+  // mais antigo do nicho — outro subtema antigo na frente fazia o item
+  // aprovado nunca ser tentado e a janela esvaziar sem motivo visível.
   let sub = must<{ id: string; title: string; angle: string }[]>(
-    await c.db
-      .from("subtopics")
-      .select("id,title,angle")
-      .eq("niche_id", c.niche.id)
-      .eq("status", "new")
-      .order("created_at")
-      .limit(1),
+    subtopicId
+      ? await c.db
+          .from("subtopics")
+          .select("id,title,angle")
+          .eq("id", subtopicId)
+          .eq("niche_id", c.niche.id)
+          .limit(1)
+      : await c.db
+          .from("subtopics")
+          .select("id,title,angle")
+          .eq("niche_id", c.niche.id)
+          .eq("status", "new")
+          .order("created_at")
+          .limit(1),
   )[0];
+  if (subtopicId && !sub)
+    throw new Error(`Subtema do item aprovado não encontrado neste nicho (${subtopicId}).`);
   if (!sub) {
     let idea = must<{ id: string; title: string; summary: string }[]>(
       await c.db
@@ -4056,10 +4135,10 @@ async function nextSubtopic(c: Ctx) {
 }
 
 /** Full automatic cycle for one niche. */
-export async function runNiche(c: Ctx) {
-  if (c.niche.source_mode) return runFromSources(c);
+export async function runNiche(c: Ctx, subtopicId?: string) {
+  if (c.niche.source_mode && !subtopicId) return runFromSources(c);
   for (let i = 0; i < 10; i++) {
-    const sub = await nextSubtopic(c);
+    const sub = await nextSubtopic(c, subtopicId);
     // Se uma execução anterior caiu depois de salvar o post, o tópico já tem post: só marca como usado e segue.
     const already = must<{ id: string }[]>(
       await c.db.from("posts").select("id").eq("subtopic_id", sub.id).limit(1),

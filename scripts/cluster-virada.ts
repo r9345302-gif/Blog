@@ -122,6 +122,7 @@ export async function prepararClusterVirada(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any,
   log: (msg: string) => void = console.log,
+  excluirOrdens: ReadonlySet<number> = new Set(),
 ): Promise<ClusterEstado> {
-  return prepararCluster(db, CLUSTER_VIRADA_CONFIG, log);
+  return prepararCluster(db, CLUSTER_VIRADA_CONFIG, log, excluirOrdens);
 }

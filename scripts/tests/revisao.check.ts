@@ -427,9 +427,19 @@ test("fila de revisão grande e antiga gera alerta registrado (sem repetir a cad
   try {
     sim.tick(D(0, 9, 50));
     sim.tick(D(0, 10));
-    const alertas = sim.state.db.pipeline_runs.filter((r: any) => r.step === "alert");
-    assert.equal(alertas.length, 1, "alerta deduplicado em 24 h");
+    const alertas = sim.state.db.pipeline_runs.filter(
+      (r: any) => r.step === "alert" && /fila-revisao:/.test(r.message),
+    );
+    assert.equal(alertas.length, 1, "alerta da fila deduplicado em 24 h");
     assert.match(alertas[0].message, /Fila de revisão/);
+    // A janela livre vazia gera o alerta próprio dela (2026-12-26), também
+    // deduplicado por janela — não é repetição do alerta da fila.
+    assert.equal(
+      sim.state.db.pipeline_runs.filter(
+        (r: any) => r.step === "alert" && /janela-livre-sem-publicar:/.test(r.message),
+      ).length,
+      1,
+    );
     assert.ok(sim.state.db.posts.every((p: any) => p.status === "pending"));
   } finally {
     sim.close();
