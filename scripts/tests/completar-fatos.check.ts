@@ -7,8 +7,8 @@ import {
 } from "../../src/lib/pipeline-core.ts";
 
 const TEXTO =
-  "Exemplo fictício: quem separa 30% da renda todo mês monta a reserva sem aperto. " +
-  "Guardar R$ 500 por mês, com calma e constância, já muda o jogo em casa. " +
+  "O método tem 4 etapas para organizar as contas sem aperto em casa. " +
+  "A revisão do plano acontece em 30 dias, com calma e constância. " +
   "A meta inicial é juntar 6 meses de contas essenciais antes de investir.";
 
 test("normalizeFacts: ano sozinho não é dado; número fora do texto não passa; teto de 3", () => {
@@ -16,8 +16,8 @@ test("normalizeFacts: ano sozinho não é dado; número fora do texto não passa
     [
       { value: "2026", label: "Ano de referência para planejamento" },
       { value: "99%", label: "número inventado" },
-      { value: "30%", label: "da renda separada no exemplo fictício" },
-      { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+      { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+      { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
       { value: "6 meses", label: "de contas essenciais na reserva inicial" },
       { value: "30%", label: "duplicado" },
       { value: "trinta", label: "Minutos de reunião evitados com o roteiro" },
@@ -28,12 +28,12 @@ test("normalizeFacts: ano sozinho não é dado; número fora do texto não passa
   );
   assert.deepEqual(
     fatos.map((f) => f.value),
-    ["30%", "R$ 500", "6 meses"],
+    ["4 etapas", "30 dias", "6 meses"],
   );
 });
 
 test("extrairFatosDoTexto: completa do próprio texto sem inventar", () => {
-  const fatos = extrairFatosDoTexto(TEXTO, [{ value: "30%", label: "da renda" }]);
+  const fatos = extrairFatosDoTexto(TEXTO, [{ value: "4 etapas", label: "Etapas do método" }]);
   assert.equal(fatos.length, 3);
   assert.ok(fatos.every((f) => TEXTO.includes(f.value)));
   assert.equal(extrairFatosDoTexto("Texto sem número nenhum, só orientação prática e calma.").length, 0);
@@ -55,9 +55,9 @@ test("completarHeroFacts: extração do modelo validada fecha os 3; sem sustento
                     text: JSON.stringify({
                       facts: [
                         { value: "2026", label: "ano sozinho" },
-                        { value: "30%", label: "da renda no exemplo fictício" },
-                        { value: "R$ 500", label: "por mês no exemplo fictício" },
-                        { value: "6 meses", label: "de reserva no exemplo fictício" },
+                        { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+                        { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
+                        { value: "6 meses", label: "de reserva montada pelo método do artigo" },
                       ],
                     }),
                   },
@@ -91,7 +91,7 @@ import { D, Sim, freshDb, iso, niche } from "./support/sim.ts";
 test("reforcarTresDados: insere trecho prático e fecha os 3; trecho inválido não altera", async () => {
   const original = globalThis.fetch;
   const dois =
-    "Exemplo fictício: separar 30% da renda e guardar R$ 500 por mês, com calma.\n\n## Fechamento\nRevise o plano.";
+    "O método tem 4 etapas, com revisão em 30 dias, com calma.\n\n## Fechamento\nRevise o plano.";
   const responder = (obj: unknown) =>
     (async () =>
       ({
@@ -105,25 +105,25 @@ test("reforcarTresDados: insere trecho prático e fecha os 3; trecho inválido n
   try {
     globalThis.fetch = responder({
       trecho:
-        "Exemplo fictício: se sobrarem R$ 300 no fim do mês, guardar R$ 100 monta uma mini-reserva e usar R$ 200 na dívida mais cara reduz o saldo sem deixar a casa descoberta. Exemplo fictício: repetindo por 6 meses, a mini-reserva chega a R$ 600 e a revisão mensal mostra se a dívida está caindo de verdade.",
+        "O método tem 4 etapas, com revisão em 30 dias, sem deixar a casa descoberta e usando o restante na dívida mais cara para reduzir o saldo. Repetindo por 6 meses, a mini-reserva cresce e a revisão mensal mostra se a dívida está caindo de verdade.",
       facts: [
-        { value: "30%", label: "da renda no exemplo fictício do texto" },
-        { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
-        { value: "6 meses", label: "de mini-reserva no exemplo fictício inserido" },
+        { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+        { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
+        { value: "6 meses", label: "de mini-reserva montada pelo método inserido" },
       ],
     });
     const r = await reforcarTresDados({ apiKey: "x", model: "m" }, "Título", dois, [
-      { value: "30%", label: "da renda no exemplo fictício do texto" },
-      { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+      { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+      { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
     ]);
     assert.equal(r.heroFacts.length, 3);
-    assert.match(r.content, /mini-reserva chega a R\$ 600/);
+    assert.match(r.content, /mini-reserva cresce/);
     assert.ok(r.content.indexOf("mini-reserva") < r.content.indexOf("## Fechamento"));
 
     globalThis.fetch = responder({ trecho: "Curto demais.", facts: [] });
     const sem = await reforcarTresDados({ apiKey: "x", model: "m" }, "Título", dois, [
-      { value: "30%", label: "da renda no exemplo fictício do texto" },
-      { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+      { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+      { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
     ]);
     assert.equal(sem.content, dois);
     assert.equal(sem.heroFacts.length, 2);
@@ -166,14 +166,14 @@ test("pendente só por falta do 3º dado: reprocessa, completa e publica na jane
     word_count: 320,
     content: [
       "## Comece pelo básico",
-      "Exemplo fictício: separar 30% da renda e guardar R$ 500 por mês, com calma e constância, revisando o plano todo mês.",
+      "O método tem 4 etapas, com revisão em 30 dias, com calma e constância.",
       "palavra ".repeat(300).trim(),
       "## Fechamento",
       "Revise o plano com calma.",
     ].join("\n\n"),
     hero_facts: [
-      { value: "30%", label: "da renda no exemplo fictício do texto" },
-      { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+      { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+      { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
     ],
     published_at: null,
     created_at: iso(D(0, 9)),
@@ -191,7 +191,7 @@ test("pendente só por falta do 3º dado: reprocessa, completa e publica na jane
   }
 });
 
-import { acrescentarLinksAlvo, MARCADOR_LINKS_ALVO, MARCADOR_LINKS_VIRADA } from "../completar-fatos.ts";
+import { acrescentarLinksAlvo } from "../completar-fatos.ts";
 test("links-alvo: liga alvo e pilar, idempotente, sem auto-link", () => {
   const out = acrescentarLinksAlvo({
     slug: "dividas-caras-e-baratas-qual-credor-pagar-primeiro",
@@ -199,10 +199,10 @@ test("links-alvo: liga alvo e pilar, idempotente, sem auto-link", () => {
     nicheSlug: "sair-das-dividas",
     nicheNome: "Adeus, dívida",
   })!;
-  assert.ok(out.includes(MARCADOR_LINKS_ALVO));
+  assert.ok(!out.includes("<!--"), "sem marcador visível");
   assert.ok(out.includes("/post/como-renegociar-divida-do-cartao-de-credito/"));
   assert.ok(out.includes("/nicho/sair-das-dividas/"));
-  assert.ok(out.indexOf(MARCADOR_LINKS_ALVO) < out.indexOf("## Referências"));
+  assert.ok(out.indexOf("## Continue por aqui") < out.indexOf("## Referências"));
   assert.equal(acrescentarLinksAlvo({ slug: "x", content: out }), null);
   const self = acrescentarLinksAlvo({ slug: "inss-pro-labore-quanto-pagar", content: "Texto.", nicheSlug: "financas-para-autonomos", nicheNome: "PJ sem drama" })!;
   assert.ok(!self.includes("/post/inss-pro-labore-quanto-pagar/"));
@@ -219,7 +219,7 @@ test("links-virada: segunda passada liga alvo novo sem duplicar título", () => 
     slug: "fatura-do-cartao-estourou-em-janeiro-o-que-fazer",
     content: antigo,
   })!;
-  assert.ok(novo.includes(MARCADOR_LINKS_VIRADA));
+  assert.ok(!novo.includes("<!--"), "sem marcador visível");
   assert.ok(novo.includes("/post/como-economizar-no-supermercado/"));
   assert.equal((novo.match(/## Continue por aqui/g) ?? []).length, 1);
   assert.equal(

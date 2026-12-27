@@ -166,7 +166,7 @@ test("reprocessamento de pendente respeita a janela e conta como o artigo dela",
     status: "pending",
     word_count: 1500,
     content:
-      "## Introdução\n\nTexto limpo. Exemplo fictício: separar 30% da renda, guardar R$ 500 por mês e montar 6 meses de reserva, com calma.\n\n" +
+      "## Introdução\n\nTexto limpo. O método tem 4 etapas, com revisão em 30 dias e meta inicial de 6 meses de reserva, com calma e constância.\n\n" +
       "palavra ".repeat(300).trim() +
       "\n\n## Fechamento\n\nFim.",
     hero_facts: [],

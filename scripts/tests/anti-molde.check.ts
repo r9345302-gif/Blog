@@ -113,7 +113,9 @@ test("ajuste de dados fracos: só age com marcador fraco e valida no trecho", ()
       slug === "como-organizar-financas-sem-planilhas"
         ? "renda de R$ 2.800, contas fixas R$ 1.540, reserva R$ 420, conferência em 15 minutos"
         : "dívida de R$ 2.000 a 15% gera R$ 300; a 3% gera R$ 60; diferença de R$ 240";
-    assert.equal(normalizeFacts(ajuste.fatos, trecho).length, 3, slug);
+    // Ajustes antigos eram dados de exemplo fictício: desde 27/12/2026
+    // não validam mais como destaque (completador refaz com dados reais).
+    assert.ok(normalizeFacts(ajuste.fatos, trecho).length < 3, slug);
   }
   assert.equal(precisaAjusteDados("outro-artigo", [{ value: "300%" }]), false);
 });

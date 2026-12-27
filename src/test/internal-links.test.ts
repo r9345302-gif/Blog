@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { corrigirLinksInternos } from "@/lib/internal-links";
+import { corrigirLinksInternos, removerComentariosHtml } from "@/lib/internal-links";
 
 const nichos = ["financas-para-neurodivergentes", "sair-das-dividas", "primeiros-passos"];
 
@@ -32,5 +32,13 @@ describe("corrigirLinksInternos", () => {
   it("link externo e texto sem link não mudam", () => {
     const md = "Veja [fonte](https://example.com/nicho/qualquer) e texto puro.";
     expect(corrigirLinksInternos(md, nichos)).toBe(md);
+  });
+});
+
+describe("removerComentariosHtml", () => {
+  it("marcador interno não chega ao leitor (26/12/2026)", () => {
+    const md = "Texto.\n\n<!-- pauta-links-alvo -->\n\n- [guia](/post/guia/)";
+    expect(removerComentariosHtml(md)).not.toContain("pauta-links-alvo");
+    expect(removerComentariosHtml(md)).toContain("[guia](/post/guia/)");
   });
 });

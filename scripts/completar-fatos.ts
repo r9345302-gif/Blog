@@ -213,8 +213,16 @@ export function corrigirArtigos22Dez(post: {
   }
   const fatosAtuais = JSON.stringify(post.hero_facts ?? []);
   const fatosValidados = normalizeFacts(fatos, content);
-  if (fatosValidados.length < 3) return null; // não grava correção sem 3 dados sustentados
-  if (JSON.stringify(fatosValidados) !== fatosAtuais)
+  // Dados antigos de exemplo fictício não validam mais (27/12/2026) e não
+  // podem travar a correção de texto: mantém o bloco atual e o completador
+  // de fatos refaz com dados reais do método.
+  const fatosFinais =
+    fatosValidados.length === 3
+      ? fatosValidados
+      : Array.isArray(post.hero_facts)
+        ? (post.hero_facts as HeroFact[])
+        : [];
+  if (fatosValidados.length === 3 && JSON.stringify(fatosValidados) !== fatosAtuais)
     alteracoes.push(
       `bloco de dados refeito com dados do próprio artigo (${fatosValidados.map((f) => f.value).join(" · ")})`,
     );
@@ -230,7 +238,7 @@ export function corrigirArtigos22Dez(post: {
     content,
     excerpt,
     meta_description: meta,
-    hero_facts: fatosValidados,
+    hero_facts: fatosFinais,
     alteracoes,
   };
 }
@@ -435,7 +443,7 @@ export function corrigirArtigos23e24Dez(post: {
  * Passe de links internos (SEO 23/12/2026): artigo antigo linka 2–3
  * páginas-alvo (cluster, INSS, pilar do tema) com âncora descritiva, para
  * concentrar sinal nas páginas que podem ranquear. Determinístico,
- * idempotente (marcador HTML), em lotes; nunca linka para si mesmo nem
+ * idempotente (título do bloco + links presentes), em lotes; nunca linka para si mesmo nem
  * duplica link já presente no corpo.
  */
 export const MARCADOR_LINKS_ALVO = "<!-- pauta-links-alvo -->";
@@ -467,11 +475,18 @@ export function acrescentarLinksAlvo(post: {
   nicheSlug?: string | null;
   nicheNome?: string | null;
 }): string | null {
-  const content = post.content ?? "";
-  // Segunda passada (26/12/2026): quem já tem o bloco de 23/12 recebe só
-  // os alvos novos da virada, sem duplicar o título "Continue por aqui".
-  if (content.includes(MARCADOR_LINKS_ALVO)) {
-    if (content.includes(MARCADOR_LINKS_VIRADA)) return null;
+  // Sem marcador em comentário HTML (27/12/2026): "<!-- pauta-links-alvo -->"
+  // vazou como texto visível ao leitor. Idempotência pelo título
+  // "## Continue por aqui" e pelos links já presentes; marcador legado no
+  // banco é removido nesta passada.
+  const original = post.content ?? "";
+  const content = original
+    .replace(/<!--\s*pauta-links-(?:alvo|virada)\s*-->\n?/g, "")
+    .replace(/\n{3,}/g, "\n\n");
+  const temBloco = /^##\s+Continue por aqui\s*$/m.test(content);
+  if (temBloco) {
+    // Segunda passada (26/12/2026): quem já tem o bloco recebe só os alvos
+    // novos da virada, sem duplicar o título "Continue por aqui".
     const novos = ALVOS.filter(
       (a) =>
         ALVOS_VIRADA.has(a.slug) &&
@@ -479,12 +494,10 @@ export function acrescentarLinksAlvo(post: {
         a.padrao.test(post.slug) &&
         !content.includes(`/post/${a.slug}/`),
     ).slice(0, 2);
-    if (!novos.length) return null;
-    const itens = `\n${MARCADOR_LINKS_VIRADA}\n${novos
-      .map((a) => `- [${a.ancora}](/post/${a.slug}/)`)
-      .join("\n")}\n`;
+    if (!novos.length) return content !== original ? content : null;
+    const itens = `\n${novos.map((a) => `- [${a.ancora}](/post/${a.slug}/)`).join("\n")}\n`;
     const refs = content.search(/\n##\s+Referências/i);
-    return refs >= 0 ? content.slice(0, refs) + itens + content.slice(refs) : content + itens;
+    return (refs >= 0 ? content.slice(0, refs) + itens + content.slice(refs) : content + itens).replace(/\n{3,}/g, "\n\n");
   }
   const links: { href: string; ancora: string }[] = [];
   for (const alvo of ALVOS) {
@@ -500,12 +513,157 @@ export function acrescentarLinksAlvo(post: {
     if (!content.includes(href))
       links.push({ href, ancora: `todos os guias de ${post.nicheNome ?? "deste assunto"}` });
   }
-  if (!links.length) return null;
-  const bloco = `\n\n${MARCADOR_LINKS_ALVO}\n\n## Continue por aqui\n\n${links
+  if (!links.length) return content !== original ? content : null;
+  const bloco = `\n\n## Continue por aqui\n\n${links
     .map((l) => `- [${l.ancora}](${l.href})`)
     .join("\n")}\n`;
   const refs = content.search(/\n##\s+Referências/i);
-  return refs >= 0 ? content.slice(0, refs) + bloco + content.slice(refs) : content + bloco;
+  return (refs >= 0 ? content.slice(0, refs) + bloco + content.slice(refs) : content + bloco).replace(/\n{3,}/g, "\n\n");
+}
+
+/**
+ * Correções pontuais dos artigos de 26/12/2026 (preparadas em 27/12/2026,
+ * aguardando aprovação do Augusto). Determinísticas, idempotentes, só
+ * nestes slugs, reauditoria completa antes de gravar, slugs intactos:
+ * - bets: "vência" no fecho e marcador "<!-- pauta-links-alvo -->" visível.
+ * - dívida em casal: aviso do DAS fora de tema em redação variante (sem o
+ *   prefixo que a trava reconhecia), marcador visível, "ficticio"/"Alem"/
+ *   "renda e de R$" sem acento, sem subtítulos nem fecho editorial e bloco
+ *   de dados com números do exemplo fictício + "prazo de revisao
+ *   recomendada" — refeito com números reais do método do próprio artigo.
+ */
+export const CORRECAO_BETS_SLUG = "para-onde-foi-o-dinheiro-das-bets";
+export const CORRECAO_DIVIDA_CASAL_SLUG =
+  "divida-em-casal-como-juntar-as-contas-sem-virar-briga";
+
+const FATOS_DIVIDA_CASAL: HeroFact[] = [
+  {
+    value: "4 etapas",
+    label: "Etapas do método para mapear os gastos e retomar o controle em parceria",
+  },
+  {
+    value: "2 aplicativos",
+    label: "Aplicativos de banco abertos lado a lado para mapear as dívidas dos dois",
+  },
+  {
+    value: "1 vez por mês",
+    label: "Reunião de contas do casal, com dia e hora marcados com antecedência",
+  },
+];
+
+const FECHO_DIVIDA_CASAL =
+  "Juntar as contas não exige juntar todos os gastos: exige enxergar o mesmo mapa. Com as dívidas listadas numa planilha só, a ordem de pagamento combinada e a reunião de contas 1 vez por mês, a conversa sai do campo da culpa e vira manutenção do plano — um mês de cada vez, com os dois olhando para os mesmos números.";
+
+export function corrigirArtigos26Dez(post: {
+  slug: string;
+  title?: string;
+  excerpt?: string | null;
+  meta_description?: string | null;
+  content: string;
+  hero_facts?: unknown;
+}): CorrecaoArtigo | null {
+  if (post.slug !== CORRECAO_BETS_SLUG && post.slug !== CORRECAO_DIVIDA_CASAL_SLUG)
+    return null;
+  const alteracoes: string[] = [];
+  let content = post.content ?? "";
+  const trocar = (de: string | RegExp, para: string, rotulo: string) => {
+    const antes = content;
+    content = content.replace(de as never, para as never);
+    if (content !== antes) alteracoes.push(rotulo);
+  };
+
+  // Marcador interno visível nos dois artigos.
+  trocar(
+    /<!--\s*pauta-links-(?:alvo|virada)\s*-->\n?/g,
+    "",
+    "marcador interno removido (vazava como texto visível)",
+  );
+  // Palavra trocada conhecida ("vência" → "vencia"; "renda e de R$" → "é").
+  const palavra = corrigirPalavrasTrocadas(content);
+  if (palavra.correcoes.length) {
+    content = palavra.texto;
+    alteracoes.push(...palavra.correcoes);
+  }
+
+  let fatos: HeroFact[] | null = null;
+  if (post.slug === CORRECAO_DIVIDA_CASAL_SLUG) {
+    // Aviso do DAS fora de tema, redação variante sem prefixo.
+    trocar(
+      /^>\s*(?:\*\*[^*\n]+:\*\*\s*)?(?:valores de DAS|o valor do DAS)[^\n]*\n?/gim,
+      "",
+      "aviso do DAS fora de tema removido (redação variante)",
+    );
+    const acentuado = corrigirAcentosConteudo(content);
+    if (acentuado !== content) {
+      content = acentuado;
+      alteracoes.push("acentuação do corpo (ficticio/Alem → fictício/Além)");
+    }
+    trocar(
+      "abrir os aplicativos de banco lado a lado",
+      "abrir os dois aplicativos de banco lado a lado",
+      "dois aplicativos nomeados (sustenta o dado de destaque)",
+    );
+    // Subtítulos: o artigo saiu sem nenhum h2 (só FAQ em h3).
+    content = inserirH2(content, "A melhor forma de começar é abrir", "Comece pelos extratos, sem cobrança", alteracoes);
+    content = inserirH2(content, "O Custo Efetivo Total (CET) diz", "O custo real de cada dívida", alteracoes);
+    content = inserirH2(content, "Se o casal ganha salários diferentes", "Divisão proporcional à renda", alteracoes);
+    content = inserirH2(content, "O segredo para a reunião mensal", "A reunião mensal de contas", alteracoes);
+    content = inserirH2(content, "1. Abra os aplicativos de banco", "O método em quatro etapas", alteracoes);
+    content = inserirH2(content, "### E se um dos dois ganha muito mais", "Dúvidas frequentes sobre dívida em casal", alteracoes);
+    // Fecho editorial antes do bloco de links (terminava em FAQ + aviso).
+    if (!content.includes("exige enxergar o mesmo mapa")) {
+      const links = content.search(/\n##\s+Continue por aqui/i);
+      const listaLinks = content.search(/\n-\s+\[[^\]]+\]\(\/(?:post|nicho)\//);
+      const corte = links >= 0 ? links : listaLinks;
+      content =
+        corte >= 0
+          ? `${content.slice(0, corte).trimEnd()}\n\n${FECHO_DIVIDA_CASAL}\n${content.slice(corte)}`
+          : `${content.trimEnd()}\n\n${FECHO_DIVIDA_CASAL}\n`;
+      alteracoes.push("fecho editorial acrescentado");
+    }
+    fatos = FATOS_DIVIDA_CASAL;
+  }
+
+  // Bloco de links sem título (os dois saíram só com a lista): ganha o
+  // título padrão, que também é a marca de idempotência do passe de links.
+  if (!/^##\s+Continue por aqui\s*$/m.test(content)) {
+    const lista = /\n(-\s+\[[^\]]+\]\(\/(?:post|nicho)\/[^\n]*(?:\n-\s+\[[^\]]+\]\(\/(?:post|nicho)\/[^\n]*)*)\s*$/.exec(
+      content.trimEnd(),
+    );
+    if (lista) {
+      content = `${content.trimEnd().slice(0, lista.index).trimEnd()}\n\n## Continue por aqui\n\n${lista[1]}\n`;
+      alteracoes.push('título "Continue por aqui" no bloco de links');
+    }
+  }
+
+  content = content.replace(/\n{3,}/g, "\n\n").trim();
+  const excerpt = post.excerpt ?? "";
+  const meta = metaSemFormula(post.meta_description ?? "", excerpt);
+  if (meta.corrigiu) alteracoes.push("descrição/meta com fórmula substituída");
+
+  const fatosAtuais = JSON.stringify(post.hero_facts ?? []);
+  const fatosValidados = fatos ? normalizeFacts(fatos, content) : null;
+  if (fatos && (fatosValidados?.length ?? 0) < 3) return null;
+  if (fatosValidados && JSON.stringify(fatosValidados) !== fatosAtuais)
+    alteracoes.push(
+      `bloco de dados refeito com dados reais do método (${fatosValidados.map((f) => f.value).join(" · ")})`,
+    );
+  if (!alteracoes.length) return null;
+  // Reauditoria determinística completa: nenhum defeito pode restar.
+  if (
+    estruturaBloqueante(content).length ||
+    errosDePalavraTrocada(content).length ||
+    errosMecanicos(post.title ?? "", excerpt, content).length ||
+    avisosForaDeTema(content).length
+  )
+    return null;
+  return {
+    content,
+    excerpt,
+    meta_description: meta.meta,
+    hero_facts: fatosValidados ?? (Array.isArray(post.hero_facts) ? (post.hero_facts as HeroFact[]) : []),
+    alteracoes,
+  };
 }
 
 interface PostFatos {
@@ -535,6 +693,33 @@ export async function completarFatosAntigos(
   // conta como atualização para o site reconstruir na mesma rodada.
   let correcoesAplicadas = 0;
   for (const post of (posts ?? []) as PostFatos[]) {
+    const correcao26 = corrigirArtigos26Dez(post);
+    if (correcao26) {
+      const { error: upErr } = await db
+        .from("posts")
+        .update({
+          content: correcao26.content,
+          excerpt: correcao26.excerpt,
+          meta_description: correcao26.meta_description,
+          hero_facts: correcao26.hero_facts,
+          word_count: correcao26.content.split(/\s+/).filter(Boolean).length,
+        })
+        .eq("id", post.id)
+        .eq("status", "published");
+      if (upErr) {
+        console.log(`📌 CORREÇÃO: erro ao corrigir ${post.slug}: ${upErr.message}`);
+      } else {
+        correcoesAplicadas++;
+        post.content = correcao26.content;
+        post.excerpt = correcao26.excerpt;
+        post.meta_description = correcao26.meta_description;
+        post.hero_facts = correcao26.hero_facts;
+        console.log(
+          `📌 CORREÇÃO: ${post.slug} corrigido (${correcao26.alteracoes.join("; ")}); slug intacto.`,
+        );
+      }
+      continue;
+    }
     const correcao23e24 = corrigirArtigos23e24Dez(post);
     if (correcao23e24) {
       const { error: upErr } = await db
@@ -651,7 +836,10 @@ export async function completarFatosAntigos(
     if (!novo) continue;
     const { error: upErr } = await db
       .from("posts")
-      .update({ content: novo })
+      .update({
+        content: novo,
+        word_count: novo.split(/\s+/).filter(Boolean).length,
+      })
       .eq("id", post.id)
       .eq("status", "published");
     if (upErr) {

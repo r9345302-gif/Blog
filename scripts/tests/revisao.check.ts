@@ -364,7 +364,7 @@ test("robô reprocessa o pendente mais antigo, publica saneado e registra a tent
   const corpo = [
     "## Comece pelo básico",
     "Estudos mostram que 80% dos adultos relatam dificuldade com contas.",
-    "Exemplo fictício: separar 30% da renda, guardar R$ 500 por mês e montar 6 meses de reserva, com calma e constância, revisando o plano todo mês.",
+    "O método tem 4 etapas, com revisão em 30 dias e meta inicial de 6 meses de reserva, com calma e constância.",
     "palavra ".repeat(300).trim(),
   ].join("\n\n");
   db.posts.push({

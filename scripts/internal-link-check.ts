@@ -114,6 +114,10 @@ export function verificarPaginas(
     }
     if (!url.pathname.endsWith("/")) erros.add(`destino sem barra final no sitemap: ${loc}`);
     if (temNoindex(html)) erros.add(`noindex no sitemap: ${loc}`);
+    // Marcador interno renderizado como texto ("<!-- pauta-links-alvo -->"
+    // escapado no HTML, 26/12/2026) reprova o build.
+    if (/&lt;!--\s*pauta-/.test(html) || html.includes("pauta-links-alvo"))
+      erros.add(`marcador interno visível na página: ${loc}`);
     const semCodigo = semScripts(html);
     const mains = [...semCodigo.matchAll(/<main\b[^>]*>([\s\S]*?)<\/main>/gi)].map(
       (m) => m[1] ?? "",

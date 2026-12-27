@@ -166,11 +166,11 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
           ? { trecho: "Texto curto sem exemplo declarado e sem número útil para o leitor decidir.", facts: [] }
           : {
               trecho:
-                "Exemplo fictício: se sobrarem R$ 300 no fim do mês, guardar R$ 100 monta uma mini-reserva e usar R$ 200 na dívida mais cara reduz o saldo sem deixar a casa descoberta. Exemplo fictício: repetindo por 6 meses, a mini-reserva chega a R$ 600 e a revisão mensal mostra se a dívida está caindo de verdade.",
+                "O método tem 4 etapas, com revisão em 30 dias, sem deixar a casa descoberta e usando o restante na dívida mais cara para reduzir o saldo. Repetindo por 6 meses, a mini-reserva cresce e a revisão mensal mostra se a dívida está caindo de verdade.",
               facts: [
-                { value: "30%", label: "da renda no exemplo fictício do texto" },
-                { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
-                { value: "6 meses", label: "de mini-reserva no exemplo fictício inserido" },
+                { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+                { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
+                { value: "6 meses", label: "de mini-reserva montada pelo método inserido" },
               ],
             };
       return reply(
@@ -185,13 +185,13 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
         facts:
           b === "dois-dados"
             ? [
-                { value: "30%", label: "da renda no exemplo fictício do texto" },
-                { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+                { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+                { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
               ]
             : [
-                { value: "30%", label: "da renda no exemplo fictício do texto" },
-                { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
-                { value: "6 meses", label: "de reserva no exemplo fictício" },
+                { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+                { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
+                { value: "6 meses", label: "de reserva montada pelo método do artigo" },
               ],
       };
       return reply(
@@ -242,7 +242,7 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
       });
       blocks.push({
         type: "p",
-        text: "Exemplo fictício: separar 30% da renda, guardar R$ 500 por mês e montar 6 meses de reserva, com calma e constância, revisando o plano todo mês.",
+        text: "O método tem 4 etapas, com revisão em 30 dias e meta inicial de 6 meses de reserva, com calma e constância.",
       });
       obj = {
         used_sources: [1],
@@ -253,9 +253,9 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
         cover_description: "a desk with a laptop",
         related_topics: ["tema"],
         facts: [
-          { value: "30%", label: "da renda no exemplo fictício do texto" },
-          { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
-          { value: "6 meses", label: "de reserva no exemplo fictício" },
+          { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+          { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
+          { value: "6 meses", label: "de reserva montada pelo método do artigo" },
         ],
       };
     } else if (step === "brainstorm") {
@@ -310,8 +310,8 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
         type: "p",
         text:
           b === "dois-dados"
-            ? "Exemplo fictício: separar 30% da renda e guardar R$ 500 por mês, com calma e constância, revisando o plano todo mês."
-            : "Exemplo fictício: separar 30% da renda, guardar R$ 500 por mês e montar 6 meses de reserva, com calma e constância, revisando o plano todo mês.",
+            ? "O método tem 4 etapas, com revisão em 30 dias, com calma e constância."
+            : "O método tem 4 etapas, com revisão em 30 dias e meta inicial de 6 meses de reserva, com calma e constância.",
       });
       obj = {
         title: `${niche} :: ${topic}`.replace(/\b\d+/g, (n) => "item" + n),
@@ -320,13 +320,13 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
         facts:
           b === "dois-dados"
             ? [
-                { value: "30%", label: "da renda no exemplo fictício do texto" },
-                { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
+                { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+                { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
               ]
             : [
-                { value: "30%", label: "da renda no exemplo fictício do texto" },
-                { value: "R$ 500", label: "guardados por mês no exemplo fictício" },
-                { value: "6 meses", label: "de reserva no exemplo fictício" },
+                { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
+                { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
+                { value: "6 meses", label: "de reserva montada pelo método do artigo" },
               ],
       };
       if (b === "perda-inss")

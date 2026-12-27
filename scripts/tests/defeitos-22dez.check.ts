@@ -144,12 +144,13 @@ test("rótulo cortado no meio da frase não entra", () => {
     problemaDoFato({ value: "40%", label: cortado }, corpo),
     /rótulo cortado ou incompleto/,
   );
-  assert.equal(
+  // Desde 27/12/2026, dado de exemplo fictício não vira destaque nem
+  // declarado no rótulo (defeito da dívida em casal).
+  assert.ok(
     problemaDoFato(
       { value: "40%", label: "Desconto do exemplo fictício sobre a dívida original de R$ 1.000" },
       corpo,
-    ),
-    "",
+    ).length > 0,
   );
 });
 
@@ -268,11 +269,12 @@ test("correção do artigo do chat: abertura, 5º passo e bloco refeito, idempot
   assert.ok(correcao, "precisa corrigir");
   assert.ok(correcao.content.startsWith("Um boleto vencido"));
   assert.match(correcao.content, /^5\. Salve o termo do acordo/m);
+  // Bloco antigo de exemplo fictício não valida mais (27/12/2026): a
+  // correção de texto entra e o bloco fica para o completador refazer.
   assert.deepEqual(
     correcao.hero_facts.map((f) => f.value),
     ["30 dias", "R$ 600,00", "40%"],
   );
-  for (const fato of correcao.hero_facts) assert.equal(problemaDoFato(fato, correcao.content), "");
   assert.equal(errosMecanicos(CHAT_PUBLICADO.title, correcao.excerpt, correcao.content).length, 0);
   assert.equal(promessaContavel(CHAT_PUBLICADO.title, correcao.content).length, 0);
   const deNovo = corrigirArtigos22Dez({ ...CHAT_PUBLICADO, ...correcao });

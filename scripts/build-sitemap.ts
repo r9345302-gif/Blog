@@ -110,6 +110,23 @@ const urls = [
   // ficar no meio-termo (indexável, mas não descoberta).
   ...autores.map((slug) => ({ loc: `/autor/${slug}`, pri: "0.4" })),
 ];
+// Slug do sitemap é o slug real do banco, validado: inválido ou repetido
+// derruba o build em vez de listar URL que devolve 404 (27/12/2026).
+{
+  const vistos = new Set<string>();
+  for (const p of posts) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p.slug ?? ""))
+      throw new Error(`sitemap: slug inválido no banco: "${p.slug}"`);
+    if (vistos.has(p.slug)) throw new Error(`sitemap: slug repetido: "${p.slug}"`);
+    vistos.add(p.slug);
+  }
+  const locsVistas = new Set<string>();
+  for (const u of urls) {
+    const loc = publicPath(u.loc);
+    if (locsVistas.has(loc)) throw new Error(`sitemap: URL repetida: "${loc}"`);
+    locsVistas.add(loc);
+  }
+}
 const escapeXml = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const xml = `<?xml version="1.0" encoding="UTF-8"?>

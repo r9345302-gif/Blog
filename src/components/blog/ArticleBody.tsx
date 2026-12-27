@@ -202,7 +202,10 @@ export function CorpoDoArtigo({
     ),
   };
 
-  const corte = useMemo(() => cortePrimeiroParagrafo(markdown), [markdown]);
+  // Comentário/marcador HTML nunca renderiza (vazou como texto visível em
+  // 26/12/2026): react-markdown sem rehype-raw mostra HTML cru como texto.
+  const limpo = useMemo(() => markdown.replace(/<!--[\s\S]*?-->/g, ""), [markdown]);
+  const corte = useMemo(() => cortePrimeiroParagrafo(limpo), [limpo]);
 
   return (
     <>
@@ -220,7 +223,7 @@ export function CorpoDoArtigo({
         ) : (
           <>
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-              {markdown}
+              {limpo}
             </ReactMarkdown>
             {aposPrimeiro}
           </>

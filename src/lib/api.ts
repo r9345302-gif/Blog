@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { getSupabase } from "./supabase-lazy";
 import { edicao, nomeTema, normalizarBusca, temasDaEdicao } from "./edicao";
 import { ASSUNTOS } from "@/data/assuntos";
-import { corrigirLinksInternos } from "./internal-links";
+import { corrigirLinksInternos, removerComentariosHtml } from "./internal-links";
 import { corrigirAcentos, corrigirAcentosConteudo, limparFormulaDescricao, metaExibicao, tituloExibicao } from "./seo-rules";
 import { withBase } from "./utils";
 import { defaultSettings } from "./sample-defaults";
@@ -237,7 +237,7 @@ export async function fetchPost(slug: string): Promise<Post | null> {
   // Link interno trocado no banco (slug de artigo em /nicho/) não pode virar
   // 404 no site nem derrubar o prerender: corrige o destino na leitura.
   post.content = corrigirLinksInternos(
-    post.content,
+    removerComentariosHtml(post.content),
     ASSUNTOS.map((a) => a.slug),
   );
   return post;

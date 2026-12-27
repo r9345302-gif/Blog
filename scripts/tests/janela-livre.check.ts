@@ -246,8 +246,8 @@ test("FATOS idempotente: segunda rodada não re-completa o mesmo artigo nem pede
     title: "Reserva simples", slug: "reserva-simples", excerpt: "Resumo.",
     meta_description: "Descrição.", status: "published", word_count: 300,
     content:
-      "Exemplo fictício: separar 30% da renda todo mês monta a reserva sem aperto em casa. " +
-      "Guardar R$ 500 por mês, com calma e constância, já muda o jogo para a família. " +
+      "O método tem 4 etapas para organizar as contas sem aperto em casa. " +
+      "A revisão do plano acontece em 30 dias, com calma e constância. " +
       "A meta inicial é juntar 6 meses de contas essenciais antes de pensar em investir. " +
       "palavra ".repeat(250),
     hero_facts: [], published_at: iso(D(-2, 9)), created_at: iso(D(-2, 9)),

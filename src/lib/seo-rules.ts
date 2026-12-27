@@ -231,6 +231,13 @@ const ACENTOS_INEQUIVOCOS: Record<string, string> = {
   neurocompativeis: "neurocompatíveis",
   compativel: "compatível",
   compativeis: "compatíveis",
+  // 27/12/2026: "exemplo ficticio" e "Alem disso" foram ao ar no artigo de
+  // dívida em casal porque estas palavras não estavam no dicionário.
+  ficticio: "fictício",
+  ficticia: "fictícia",
+  ficticios: "fictícios",
+  ficticias: "fictícias",
+  alem: "além",
 };
 
 /**
@@ -251,8 +258,13 @@ const TERMINACOES_ACENTUADAS: [RegExp, string][] = [
   [/ancia$/, "ância"],
 ];
 
+// Verbos que terminam em -encia sem acento: a regra de terminação
+// transformava "o boleto que antes vencia" em "vência" (bets, 26/12/2026).
+const EXCECOES_TERMINACAO = new Set(["vencia", "vencias", "venciam"]);
+
 function corrigirPalavra(palavra: string): string {
   const minuscula = palavra.toLowerCase();
+  if (EXCECOES_TERMINACAO.has(minuscula)) return palavra;
   let corrigida = ACENTOS_INEQUIVOCOS[minuscula];
   if (!corrigida && /^[a-z]+$/.test(minuscula)) {
     for (const [padrao, fim] of TERMINACOES_ACENTUADAS) {

@@ -208,6 +208,7 @@ A chave fica **no banco**, salva pelo painel — do mesmo jeito que as chaves do
 - A página de cada nicho reúne sua descrição e as tags mais usadas, com a quantidade de artigos em cada tag.
 - Links internos escritos no Markdown recebem a base do site (`withBase()`) e não levam `nofollow`; links externos continuam com `noopener noreferrer nofollow`. O robô remove links para `/post/` ou `/nicho/` inexistentes antes de salvar.
 - Antes de publicar, o verificador **bloqueia** se algum artigo publicado não tiver link interno de saída dentro de `<main>` no corpo do HTML, se houver link interno ou âncora quebrada, canonical ausente/duplicado/divergente, H1 faltando ou repetido, noindex no sitemap ou feed com contagem, link ou artigo divergente. Não há mais aviso de link interno que apenas deixa passar.
+- O sitemap só lista slug real do banco (inválido/repetido derruba o build) e toda página dele nasce no prerender, sem depender de link alcançável; marcador interno em comentário HTML no corpo reprova a publicação e nunca renderiza ao leitor. Dado de destaque é número real do artigo/método — exemplo fictício, simulação ou recomendação não entra no bloco "O tema em números".
 
 ## Estrutura dos artigos (retenção e curiosidade)
 

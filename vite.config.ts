@@ -111,6 +111,11 @@ export default defineConfig({
             "/admin/",
             "/ferramentas/",
             ...tagPages,
+            // Toda página do sitemap nasce no prerender, sem depender de
+            // link alcançável pelo crawl (27/12/2026: sitemap listou URL
+            // que devolvia 404). Slug vem do banco, o mesmo do sitemap.
+            ...[...postSlugs].map((slug) => `/post/${slug}/`),
+            ...[...nichoSlugs].map((slug) => `/nicho/${slug}/`),
           ].map((path) => ({ path })),
         }
       : {}),

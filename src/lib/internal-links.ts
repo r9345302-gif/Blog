@@ -21,3 +21,16 @@ export function corrigirLinksInternos(md: string, nichoSlugs: Iterable<string>):
     },
   );
 }
+
+/**
+ * Comentário HTML no corpo nunca chega ao leitor (27/12/2026): o marcador
+ * interno "<!-- pauta-links-alvo -->" vazou como texto visível nos artigos
+ * de 26/12 porque o react-markdown sem rehype-raw renderiza HTML cru como
+ * texto. A manutenção limpa o banco e o robô não insere mais marcador;
+ * aqui é a última linha de defesa na leitura.
+ */
+export function removerComentariosHtml(md: string): string {
+  return String(md ?? "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\n{3,}/g, "\n\n");
+}
