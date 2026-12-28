@@ -7,7 +7,10 @@
  * envia ao Storage público "post-images" e grava capa, miniatura, alt e crédito "Ilustração: Pauta".
  * Se a Cloudflare não estiver configurada, falhar, estourar a cota ou devolver imagem inválida, a
  * capa cai para uma foto do Pexels (quando há chave) e o artigo publica normalmente: imagem nunca
- * bloqueia publicação. Sem os secrets da Cloudflare, o comportamento anterior é preservado
+ * bloqueia publicação. O fallback do Pexels é permanente e necessário — a troca automática abaixo
+ * não o remove. Nas rodadas seguintes, a manutenção tenta substituir a foto do Pexels pela
+ * ilustração (dentro dos mesmos tetos); se falhar de novo, a foto fica e tenta-se outro dia.
+ * Sem os secrets da Cloudflare, o comportamento anterior é preservado
  * (Gemini/Pollinations conforme IMAGE_PROVIDER, Pexels nos nichos de banco gratuito).
  */
 import { callGemini, QuotaError } from "../src/lib/pipeline-core.ts";
@@ -283,7 +286,22 @@ async function upload(db: DB, path: string, img: Img): Promise<string> {
   return db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl as string;
 }
 
-/** Gera a capa de até `maxPerRun` artigos sem imagem (os mais novos primeiro). Devolve quantas foram geradas. */
+/**
+ * A capa atual é foto do Pexels (fallback ou banco gratuito)? Só essas entram na troca automática
+ * pela ilustração. Capa ilustrada ("Ilustração: Pauta"), capa manual ou de outra origem nunca é
+ * trocada — sem crédito/URL do Pexels, não é candidata.
+ */
+export function isPexelsCover(post: { cover_url?: string | null; cover_credit?: string | null }): boolean {
+  if (!String(post.cover_url ?? "").trim()) return false;
+  return /pexels/i.test(String(post.cover_credit ?? "")) || /images\.pexels\.com/i.test(String(post.cover_url ?? ""));
+}
+
+/**
+ * Gera a capa de até `maxPerRun` artigos (os mais novos primeiro): primeiro os sem capa, depois —
+ * só com a Cloudflare configurada — os que ficaram com foto do Pexels pelo fallback, que a
+ * manutenção substitui pela ilustração no estilo do Pauta. O fallback continua valendo na
+ * publicação; a troca é posterior e, se falhar, a foto permanece. Devolve quantas foram geradas.
+ */
 export async function makeCovers(o: CoverOptions): Promise<number> {
   const since24h = new Date(Date.now() - 24 * 60 * MIN).toISOString();
 
@@ -297,20 +315,50 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
   let budget = Math.min(o.maxPerRun, o.maxPerDay - (doneToday ?? 0));
   if (budget <= 0) return 0;
 
-  const recent = new Date(Date.now() - BACKFILL_DAYS * 24 * 60 * MIN).toISOString();
-  let query = o.db
-    .from("posts")
-    .select("id,niche_id,title,slug,excerpt,cover_hint,photo_keyword,cover_url,cover_credit,niche:niches(name,image_source)")
-    .in("status", ["published", "pending"]);
-  query = o.replacePexels
-    ? query.or("cover_url.eq.,cover_credit.ilike.%Pexels%,cover_url.ilike.%images.pexels.com%")
-    : query.eq("cover_url", "").gte("created_at", recent);
-  const { data: posts } = await query.order("created_at", { ascending: !!o.replacePexels }).limit(budget + 6);
-
   const env = o.env ?? process.env;
   const fetchImpl = o.fetchImpl ?? fetch;
   const provider = imageProvider(env, o.cloudflare);
   const illustrated = provider === "cloudflare";
+
+  const recent = new Date(Date.now() - BACKFILL_DAYS * 24 * 60 * MIN).toISOString();
+  const cols = "id,niche_id,title,slug,excerpt,cover_hint,photo_keyword,cover_url,cover_credit,niche:niches(name,image_source)";
+  let posts: any[];
+  if (o.replacePexels) {
+    // Manutenção manual (dono pediu trocar todas): sem limite de idade, mais antigos primeiro.
+    const { data } = await o.db
+      .from("posts")
+      .select(cols)
+      .in("status", ["published", "pending"])
+      .or("cover_url.eq.,cover_credit.ilike.%Pexels%,cover_url.ilike.%images.pexels.com%")
+      .order("created_at", { ascending: true })
+      .limit(budget + 6);
+    posts = data ?? [];
+  } else {
+    // Rodada normal: artigo sem capa primeiro (publicação nunca espera imagem); sobrando orçamento
+    // e com a Cloudflare configurada, capa que caiu no fallback do Pexels entra na fila de troca
+    // pela ilustração — sem gastar cota à toa: mesmos tetos de rodada/dia e pausa de 24 h após
+    // falha. Sem Cloudflare não há troca (a foto do Pexels segue como capa, como sempre foi).
+    const { data: semCapa } = await o.db
+      .from("posts")
+      .select(cols)
+      .in("status", ["published", "pending"])
+      .eq("cover_url", "")
+      .gte("created_at", recent)
+      .order("created_at", { ascending: false })
+      .limit(budget + 6);
+    posts = semCapa ?? [];
+    if (illustrated) {
+      const { data: comPexels } = await o.db
+        .from("posts")
+        .select(cols)
+        .in("status", ["published", "pending"])
+        .or("cover_credit.ilike.%Pexels%,cover_url.ilike.%images.pexels.com%")
+        .order("created_at", { ascending: false })
+        .limit(budget + 6);
+      const vistos = new Set(posts.map((p: any) => p.id));
+      for (const p of comPexels ?? []) if (!vistos.has(p.id) && isPexelsCover(p)) posts.push(p);
+    }
+  }
   let made = 0;
   for (const p of posts ?? []) {
     if (budget <= 0 || !o.hasTime()) break;
@@ -362,6 +410,7 @@ Escreva:
         img = provider === "pollinations" ? await generatePollinations(finalPrompt, fetchImpl) : await generateImage(o.apiKey, o.imageModel, finalPrompt);
         alt = String(meta.alt ?? "").slice(0, 200);
       }
+      const trocouPexels = isPexelsCover(p);
       const { full, thumb } = await optimize(img.data, img.mime);
       const coverUrl = await upload(o.db, `covers/${p.slug}.${full.ext}`, full);
       const thumbUrl = thumb ? await upload(o.db, `thumbs/${p.slug}.${thumb.ext}`, thumb) : "";
@@ -373,19 +422,21 @@ Escreva:
         niche_id: p.niche_id,
         step: "cover",
         status: "ok",
-        message: `post ${p.id}: ${p.slug} (capa ilustrada via ${provider})`,
+        message: `post ${p.id}: ${p.slug} (${trocouPexels ? "capa do Pexels substituída por ilustração" : "capa ilustrada"} via ${provider})`,
         source: "robot",
       });
-      console.log(`  🖼 capa ilustrada (${provider}): ${p.title}`);
+      console.log(`  🖼 ${trocouPexels ? "capa do Pexels substituída por ilustração" : "capa ilustrada"} (${provider}): ${p.title}`);
       made++;
       budget--;
     } catch (e) {
       const cfg = cloudflareConfig(env, o.cloudflare);
       const msg = redactSecrets(e instanceof Error ? e.message : String(e), [cfg?.token, cfg?.accountId, o.cloudflare?.token]);
-      // Fallback obrigatório: ilustração falhou (sem secret, cota, erro ou imagem inválida) ->
-      // foto do Pexels, e o artigo segue publicado. Sem chave do Pexels, registra e segue sem capa.
+      // Fallback obrigatório e mantido: ilustração falhou (sem secret, cota, erro ou imagem
+      // inválida) -> foto do Pexels, e o artigo segue publicado; a troca pela ilustração é tentada
+      // depois, na manutenção. Sem chave do Pexels, registra e segue sem capa. Quem já tem foto do
+      // Pexels e falhou na troca mantém a foto (nunca troca foto por foto nem fica sem capa).
       let fellBack = false;
-      if (illustrated && o.pexelsKey && !o.replacePexels) {
+      if (illustrated && o.pexelsKey && !o.replacePexels && !String(p.cover_url ?? "").trim()) {
         try {
           const photos = await searchPexels(o.pexelsKey, String(p.photo_keyword || p.title || "personal finance"), fetchImpl);
           const photo = photos[0];

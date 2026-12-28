@@ -5,6 +5,7 @@ import {
   cloudflareConfig,
   generateCloudflare,
   imageProvider,
+  isPexelsCover,
   makeCovers,
   PAUTA_COVER_STYLE,
   redactSecrets,
@@ -34,9 +35,12 @@ function fakeDb(posts: Record<string, unknown>[]) {
     payload: any = null;
     head = false;
     table: string;
+    eqs: [string, unknown][] = [];
+    ors: string[] = [];
     constructor(table: string) { this.table = table; }
     select(_c?: string, o: any = {}) { this.head = !!o.head; return this; }
-    eq() { return this; }
+    eq(col: string, val: unknown) { this.eqs.push([col, val]); return this; }
+    or(expr: string) { this.ors.push(expr); return this; }
     in() { return this; }
     gte() { return this; }
     like() { return this; }
@@ -44,9 +48,22 @@ function fakeDb(posts: Record<string, unknown>[]) {
     limit() { return this; }
     update(v: any) { this.mode = "update"; this.payload = v; return this; }
     insert(v: any) { this.mode = "insert"; this.payload = v; return this; }
+    matches(p: any) {
+      for (const [col, val] of this.eqs) if (col in p && p[col] !== val) return false;
+      for (const expr of this.ors) {
+        const ok = expr.split(",").some((part) => {
+          if (part === "cover_url.eq.") return !p.cover_url;
+          if (part.startsWith("cover_credit.ilike.")) return /pexels/i.test(String(p.cover_credit ?? ""));
+          if (part.startsWith("cover_url.ilike.")) return /images\.pexels\.com/i.test(String(p.cover_url ?? ""));
+          return true;
+        });
+        if (!ok) return false;
+      }
+      return true;
+    }
     then(resolve: any) {
       if (this.mode === "update") {
-        for (const p of posts) Object.assign(p, this.payload);
+        for (const p of posts) if (this.matches(p)) Object.assign(p, this.payload);
         return resolve({ data: null, error: null });
       }
       if (this.mode === "insert") {
@@ -54,7 +71,7 @@ function fakeDb(posts: Record<string, unknown>[]) {
         return resolve({ data: null, error: null });
       }
       if (this.head) return resolve({ data: null, count: 0, error: null });
-      return resolve({ data: this.table === "posts" ? posts : [], error: null });
+      return resolve({ data: this.table === "posts" ? posts.filter((p) => this.matches(p)) : [], error: null });
     }
   }
   return {
@@ -271,4 +288,86 @@ test("erro da Cloudflare com chave do banco: fallback Pexels e token fora do log
   assert.equal((posts[0] as any).cover_credit, "Foto: Ana / Pexels");
   assert.ok(!JSON.stringify(db.runs).includes("tok-banco-secreto"));
   assert.equal(redactSecrets("a tok-banco-secreto b", ["tok-banco-secreto"]), "a [oculto] b");
+});
+
+test("isPexelsCover: só foto do Pexels é candidata; ilustrada/manual/vazia nunca", () => {
+  assert.equal(isPexelsCover({ cover_url: "https://images.pexels.com/a.jpg", cover_credit: "Foto: Ana / Pexels" }), true);
+  assert.equal(isPexelsCover({ cover_url: "https://x.supabase.co/covers/a.webp", cover_credit: "Foto: Ana / Pexels" }), true);
+  assert.equal(isPexelsCover({ cover_url: "https://x.supabase.co/covers/a.webp", cover_credit: "Ilustração: Pauta" }), false);
+  assert.equal(isPexelsCover({ cover_url: "https://x.supabase.co/covers/manual.jpg", cover_credit: "Foto: Augusto" }), false);
+  assert.equal(isPexelsCover({ cover_url: "", cover_credit: "Foto: Ana / Pexels" }), false);
+});
+
+const postPexels = () => ({
+  ...post(),
+  cover_url: "https://images.pexels.com/consignado.jpg",
+  cover_credit: "Foto: Ana / Pexels",
+});
+
+test("troca automática: capa do fallback Pexels vira ilustração na manutenção", async () => {
+  const posts = [postPexels()];
+  const db = fakeDb(posts);
+  const jpeg = await fakeJpeg();
+  const fetchImpl = async (url: any) => {
+    assert.ok(String(url).includes("api.cloudflare.com"), "troca não chama o Pexels de novo");
+    return new Response(JSON.stringify({ success: true, result: { image: jpeg.toString("base64") } }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  const made = await makeCovers(baseOpts(db, {
+    env: { CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" },
+    fetchImpl,
+  }) as any);
+  assert.equal(made, 1);
+  assert.ok(String((posts[0] as any).cover_url).includes("covers/reserva-de-emergencia."));
+  assert.equal((posts[0] as any).cover_credit, "Ilustração: Pauta");
+  assert.ok(db.runs.some((r: any) => String(r.message).includes("capa do Pexels substituída por ilustração")));
+});
+
+test("troca que falha de novo mantém a foto do Pexels (nunca fica sem capa)", async () => {
+  const posts = [postPexels()];
+  const db = fakeDb(posts);
+  const fetchImpl = async (url: any) => {
+    assert.ok(!String(url).includes("api.pexels.com"), "não troca foto por foto");
+    return new Response("boom", { status: 500 });
+  };
+  const made = await makeCovers(baseOpts(db, {
+    env: { CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" },
+    fetchImpl,
+  }) as any);
+  assert.equal(made, 0);
+  assert.equal((posts[0] as any).cover_url, "https://images.pexels.com/consignado.jpg");
+  assert.equal((posts[0] as any).cover_credit, "Foto: Ana / Pexels");
+  assert.ok(db.runs.some((r: any) => r.status === "error"));
+});
+
+test("fallback mantido: cota da Cloudflare estourada cai pro Pexels e publica", async () => {
+  const posts = [post()];
+  const db = fakeDb(posts);
+  const fetchImpl = async (url: any) =>
+    String(url).includes("api.cloudflare.com") ? new Response("quota", { status: 429 }) : pexelsOk();
+  const made = await makeCovers(baseOpts(db, {
+    env: { CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" },
+    fetchImpl,
+  }) as any);
+  assert.equal(made, 1);
+  assert.equal((posts[0] as any).cover_credit, "Foto: Ana / Pexels");
+  assert.ok(db.runs.some((r: any) => String(r.message).includes("fallback pexels")));
+});
+
+test("capa ilustrada e capa manual não são trocadas nem gastam cota", async () => {
+  const posts = [
+    { ...post(), id: "p1", cover_url: "https://x.supabase.co/covers/a.webp", cover_credit: "Ilustração: Pauta" },
+    { ...post(), id: "p2", slug: "manual", cover_url: "https://x.supabase.co/covers/manual.jpg", cover_credit: "Foto: Augusto" },
+  ];
+  const db = fakeDb(posts);
+  const fetchImpl = async () => { throw new Error("não deveria chamar rede"); };
+  const made = await makeCovers(baseOpts(db, {
+    env: { CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" },
+    fetchImpl,
+  }) as any);
+  assert.equal(made, 0);
+  assert.equal((posts[0] as any).cover_credit, "Ilustração: Pauta");
+  assert.equal((posts[1] as any).cover_credit, "Foto: Augusto");
 });
