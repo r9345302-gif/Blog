@@ -28,7 +28,9 @@ export const Route = createFileRoute("/arquivo")({
       queryClient.ensureQueryData(nichesQuery()),
     ]);
     await Promise.all([
-      queryClient.ensureQueryData(postsQuery({ limit: POR_PAGINA })),
+      // Mesma chave do componente (offset explícito): sem isso o SSR suspende
+      // e o HTML estático fica com <main> vazio (verify-build reprova).
+      queryClient.ensureQueryData(postsQuery({ limit: POR_PAGINA, offset: 0 })),
       queryClient.ensureQueryData(nicheCountsQuery(niches)),
     ]);
     return { site };
