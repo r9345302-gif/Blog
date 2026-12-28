@@ -79,7 +79,10 @@ function SegmentadoLeitura({ rotaAtual, hash }: { rotaAtual: string; hash: strin
 
 const SUGESTOES_BUSCA = ["dívidas", "reserva", "TDAH", "primeiro salário"];
 
-/** Gaveta de busca do MVP: label visível, campo 44px/16px e sugestões em chips. */
+/** Gaveta de busca v2 (aprovada 28/12): extensão da header — mesmo fundo e
+ * filete, rótulo no eyebrow do site, campo 44px/16px com borda fina e chips
+ * no material do segmentado, alinhados à esquerda. Bloco no fluxo abaixo do
+ * segmentado: abrir empurra o conteúdo, nunca sobrepõe nem desloca a header. */
 function BuscaDrawer({ aberto, onClose }: { aberto: boolean; onClose: () => void }) {
   const [q, setQ] = useState("");
   const navigate = useNavigate();
@@ -106,7 +109,7 @@ function BuscaDrawer({ aberto, onClose }: { aberto: boolean; onClose: () => void
   }
 
   return (
-    <div id="gaveta-busca" className="border-t border-border bg-surface-2">
+    <div id="gaveta-busca" className="border-t border-border bg-background">
       <div className="site-gutter mx-auto max-w-7xl pb-[26px] pt-[22px]">
         <form
           role="search"
@@ -116,7 +119,10 @@ function BuscaDrawer({ aberto, onClose }: { aberto: boolean; onClose: () => void
             buscar(q);
           }}
         >
-          <label htmlFor="busca-gaveta" className="mb-2 block font-bold">
+          <label
+            htmlFor="busca-gaveta"
+            className="mb-2.5 block text-xs font-extrabold uppercase tracking-[0.12em] text-orange-text"
+          >
             Buscar no Pauta
           </label>
           <div className="flex items-center gap-2">
@@ -128,7 +134,7 @@ function BuscaDrawer({ aberto, onClose }: { aberto: boolean; onClose: () => void
               placeholder="Ex.: dívidas, primeiro salário, TDAH…"
               autoComplete="off"
               type="search"
-              className="search-drawer-input min-w-0 flex-1 rounded-full border-[1.5px] border-foreground bg-card px-4 text-foreground outline-none placeholder:text-muted-foreground"
+              className="search-drawer-input min-w-0 flex-1 rounded-full border border-border bg-card px-4 text-foreground placeholder:text-muted-foreground"
             />
             <button
               type="submit"
@@ -141,13 +147,13 @@ function BuscaDrawer({ aberto, onClose }: { aberto: boolean; onClose: () => void
             A busca filtra os artigos publicados por título, assunto e resumo. Ou comece por uma
             destas:
           </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             {SUGESTOES_BUSCA.map((termo) => (
               <button
                 key={termo}
                 type="button"
                 onClick={() => buscar(termo)}
-                className="min-h-[44px] whitespace-nowrap rounded-full border-[1.5px] border-foreground bg-transparent px-[18px] py-2.5 text-[14.5px] font-bold text-foreground transition hover:border-primary hover:text-orange-text"
+                className="min-h-[44px] whitespace-nowrap rounded-full border border-border/70 bg-surface-2/80 px-[18px] py-2.5 text-[13.5px] font-semibold text-muted-foreground transition hover:text-orange-text"
               >
                 {termo}
               </button>

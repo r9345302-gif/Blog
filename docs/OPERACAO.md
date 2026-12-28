@@ -320,7 +320,11 @@ Os salvos ficam só no navegador do leitor (`localStorage`, chave
 banco, não sincronizam entre aparelhos e somem se o leitor limpar os dados
 do navegador. O arquivo (`/arquivo`) aceita busca por termos sem acento
 (`?q=`), filtro por assunto, filtro de salvos e ordenação; a gaveta de
-busca da header cai nele já filtrado. Comentários continuam no Supabase
+busca da header cai nele já filtrado. A gaveta de busca (v2, dez/2026) é
+extensão da header: mesmo fundo e filete, rótulo no eyebrow do site, campo
+44px/16px com borda fina e chips no material do segmentado alinhados à
+esquerda; bloco no fluxo abaixo do segmentado, sem sobrepor a página.
+Comentários continuam no Supabase
 pela função `add_comment`.
 
 ## Links internos e prerender
