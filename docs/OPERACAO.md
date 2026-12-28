@@ -312,6 +312,11 @@ seção **Comece por aqui** logo abaixo no fluxo normal da página (a
 ilustração full-bleed `hero-home.webp` saiu da home em dez/2026; o arquivo
 continua em `public/`, sem uso, caso queiram voltar atrás),
 quiz "Não sabe por onde começar?", página **Comece por aqui** (`/comecar`),
+Um laranja só no site inteiro (28/12, decisão do dono): o escuro dos botões
+`#c2410c` é também o de eyebrow, link, ativo e foco nos dois temas — não
+reintroduzir laranja claro (`#ffa26b`) para texto no tema escuro, mesmo
+sabendo que ali ele fica abaixo de AA para texto pequeno (3,63:1 sobre o
+fundo escuro); hover de botão é o tom mais escuro `#9a3412`.
 trilha "Leia nesta ordem" em cada assunto e "Continue lendo" no fim do
 artigo.
 

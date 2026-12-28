@@ -65,7 +65,7 @@ export function PostHero({ post, children }: { post: Post; children?: ReactNode 
             </Link>
             {post.niche && (
               <>
-                <span aria-hidden className={sobreCapa ? "text-[#ffb27d]" : "text-orange-text"}>
+                <span aria-hidden className={sobreCapa ? "text-[#c2410c]" : "text-orange-text"}>
                   /
                 </span>
                 <Link
@@ -79,7 +79,7 @@ export function PostHero({ post, children }: { post: Post; children?: ReactNode 
                 </Link>
               </>
             )}
-            <span aria-hidden className={sobreCapa ? "text-[#ffb27d]" : "text-orange-text"}>
+            <span aria-hidden className={sobreCapa ? "text-[#c2410c]" : "text-orange-text"}>
               /
             </span>
             <span

@@ -69,8 +69,8 @@ footer :is(a, summary):focus-visible {
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  /* Laranja claro para texto pequeno sobre o bloco escuro (--ink): o --primary
-     dá 3,99:1 ali, abaixo do mínimo de 4,5:1 para texto. */
+  /* Um laranja só no site inteiro (decisão do dono, 28/12): o escuro dos
+     botões #c2410c também é o de texto/eyebrow/link nos dois temas. */
   --color-primary-bright: var(--primary-bright);
   /* MVP de leitura: botão laranja com texto branco (5,18:1 nos dois temas),
      laranja de texto, cartão escuro e superfície quente. */
@@ -126,12 +126,12 @@ footer :is(a, summary):focus-visible {
   --card-foreground: oklch(0.18 0.01 60);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.18 0.01 60);
-  --primary: oklch(0.57 0.2 38);
+  --primary: #c2410c;
   --primary-foreground: oklch(0.99 0 0);
-  --primary-bright: #ffa26b;
+  --primary-bright: #c2410c;
   --primary-btn: #c2410c;
   --primary-btn-hover: #9a3412;
-  --orange-text: #b53a08;
+  --orange-text: #c2410c;
   --dark-card: #211b16;
   --dark-card-ink: #f7f0e6;
   --dark-card-muted: #d8cbb8;
@@ -148,23 +148,23 @@ footer :is(a, summary):focus-visible {
   --destructive-foreground: oklch(0.99 0 0);
   --border: #e3d9cc;
   --input: oklch(0.86 0.008 85);
-  --ring: oklch(0.6 0.2 38);
+  --ring: #c2410c;
   --ink: oklch(0.16 0.008 60);
   --ink-foreground: oklch(0.93 0.005 85);
   --ink-muted: oklch(0.65 0.008 85);
-  --chart-1: oklch(0.6 0.2 38);
+  --chart-1: #c2410c;
   --chart-2: oklch(0.55 0.12 240);
   --chart-3: oklch(0.6 0.13 150);
   --chart-4: oklch(0.7 0.15 85);
   --chart-5: oklch(0.55 0.15 310);
   --sidebar: oklch(0.97 0.005 85);
   --sidebar-foreground: oklch(0.18 0.01 60);
-  --sidebar-primary: oklch(0.6 0.2 38);
+  --sidebar-primary: #c2410c;
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.94 0.008 85);
   --sidebar-accent-foreground: oklch(0.2 0.01 60);
   --sidebar-border: oklch(0.88 0.008 85);
-  --sidebar-ring: oklch(0.6 0.2 38);
+  --sidebar-ring: #c2410c;
   --font-display: "Archivo", system-ui, sans-serif;
   --font-serif: "Newsreader", Georgia, serif;
 }
@@ -180,12 +180,12 @@ footer :is(a, summary):focus-visible {
   --card-foreground: oklch(0.95 0.005 85);
   --popover: oklch(0.26 0.01 60);
   --popover-foreground: oklch(0.95 0.005 85);
-  --primary: oklch(0.68 0.19 38);
+  --primary: #c2410c;
   --primary-foreground: oklch(0.18 0.01 60);
-  --primary-bright: #ffa26b;
+  --primary-bright: #c2410c;
   --primary-btn: #c2410c;
   --primary-btn-hover: #9a3412;
-  --orange-text: #ffa26b;
+  --orange-text: #c2410c;
   --dark-card: #211b16;
   --dark-card-ink: #f7f0e6;
   --dark-card-muted: #d8cbb8;
@@ -204,23 +204,23 @@ footer :is(a, summary):focus-visible {
   --destructive-foreground: oklch(0.99 0 0);
   --border: #3a322b;
   --input: #3a322b;
-  --ring: oklch(0.68 0.19 38);
+  --ring: #c2410c;
   --ink: oklch(0.13 0.008 60);
   --ink-foreground: oklch(0.93 0.005 85);
   --ink-muted: oklch(0.72 0.008 85);
-  --chart-1: oklch(0.68 0.19 38);
+  --chart-1: #c2410c;
   --chart-2: oklch(0.65 0.12 240);
   --chart-3: oklch(0.68 0.13 150);
   --chart-4: oklch(0.75 0.15 85);
   --chart-5: oklch(0.65 0.15 310);
   --sidebar: oklch(0.24 0.01 60);
   --sidebar-foreground: oklch(0.95 0.005 85);
-  --sidebar-primary: oklch(0.68 0.19 38);
+  --sidebar-primary: #c2410c;
   --sidebar-primary-foreground: oklch(0.18 0.01 60);
   --sidebar-accent: oklch(0.3 0.01 60);
   --sidebar-accent-foreground: oklch(0.95 0.005 85);
   --sidebar-border: oklch(0.36 0.008 85);
-  --sidebar-ring: oklch(0.68 0.19 38);
+  --sidebar-ring: #c2410c;
 }
 
 @layer base {
@@ -306,7 +306,7 @@ footer :is(a, summary):focus-visible {
      Cor fixa do laranja da marca (não --color-primary): no tema escuro o
      primary é mais claro e ficaria apagado sobre o fundo laranja claro. */
   .prose-article aside.callout strong {
-    color: #b53a08;
+    color: #c2410c;
   }
   /* Destaques e imagens do corpo são cartões montados no componente (post.$slug.tsx), com legenda discreta. */
   .prose-article p > em:only-child {
@@ -396,7 +396,7 @@ footer :is(a, summary):focus-visible {
   top: 0;
   left: 0;
   height: 4px;
-  background: #d9480f;
+  background: #c2410c;
   background: var(--color-primary);
   z-index: 60;
   width: 0;

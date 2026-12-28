@@ -315,7 +315,7 @@ export function SiteHeader() {
           >
             <span className="masthead-logo font-black leading-none tracking-[-0.04em] text-foreground">
               {nome.toLowerCase()}
-              <span className="text-[#d9480f]">.</span>
+              <span className="text-[#c2410c]">.</span>
             </span>
           </Link>
           <p className="m-0 mt-2 whitespace-nowrap font-serif text-[15.5px] italic text-foreground/85 max-[760px]:hidden dark:text-muted-foreground">
@@ -429,7 +429,7 @@ export function SiteFooter() {
   const { data: settings } = useQuery(settingsQuery());
   const nome = settings?.site_name ?? "Pauta";
   const linkRodape =
-    "inline-flex min-h-[44px] items-center px-0.5 py-[9px] text-base font-semibold text-dark-card-ink no-underline hover:text-[#ffa26b]";
+    "inline-flex min-h-[44px] items-center px-0.5 py-[9px] text-base font-semibold text-dark-card-ink no-underline hover:text-[#c2410c]";
   return (
     <footer className="secao-abaixo mt-24 bg-dark-card text-dark-card-ink">
       <div className="site-gutter mx-auto max-w-7xl pb-11 pt-[60px]">
@@ -440,7 +440,7 @@ export function SiteFooter() {
               className="text-[40px] font-black leading-none tracking-[-0.04em] text-dark-card-ink no-underline"
             >
               {nome.toLowerCase()}
-              <span className="text-[#ffa26b]">.</span>
+              <span className="text-[#c2410c]">.</span>
             </Link>
             <p className="m-0 mt-3.5 max-w-[340px] text-[15.5px] leading-[1.6] text-dark-card-muted">
               {blogConfig.pitch}. Guias práticos para ler agora, sem jargão e sem cadastro.
@@ -448,7 +448,7 @@ export function SiteFooter() {
           </div>
 
           <nav aria-label="Navegue">
-            <h3 className="mb-3.5 mt-1.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-[#ffa26b]">
+            <h3 className="mb-3.5 mt-1.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-[#c2410c]">
               Navegue
             </h3>
             <div className="flex flex-col items-start">
@@ -478,7 +478,7 @@ export function SiteFooter() {
           </nav>
 
           <nav aria-label="Continue lendo">
-            <h3 className="mb-3.5 mt-1.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-[#ffa26b]">
+            <h3 className="mb-3.5 mt-1.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-[#c2410c]">
               Continue lendo
             </h3>
             <div className="flex flex-col items-start">
@@ -511,35 +511,35 @@ export function SiteFooter() {
             © {new Date().getFullYear()} {nome} ·{" "}
             <Link
               to="/sobre"
-              className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
+              className="font-semibold text-dark-card-ink hover:text-[#c2410c]"
             >
               Sobre
             </Link>{" "}
             ·{" "}
             <Link
               to="/ferramentas"
-              className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
+              className="font-semibold text-dark-card-ink hover:text-[#c2410c]"
             >
               Ferramentas
             </Link>{" "}
             ·{" "}
             <Link
               to="/contato"
-              className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
+              className="font-semibold text-dark-card-ink hover:text-[#c2410c]"
             >
               Contato
             </Link>{" "}
             ·{" "}
             <Link
               to="/privacidade"
-              className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
+              className="font-semibold text-dark-card-ink hover:text-[#c2410c]"
             >
               Privacidade
             </Link>{" "}
             ·{" "}
             <Link
               to="/termos"
-              className="font-semibold text-dark-card-ink hover:text-[#ffa26b]"
+              className="font-semibold text-dark-card-ink hover:text-[#c2410c]"
             >
               Termos
             </Link>
