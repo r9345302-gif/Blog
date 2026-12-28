@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/lib/supabase";
+import { mediaPonderada } from "@/lib/track-view";
 import { Panel } from "./AdminApp";
 
 const db = () => supabase!;
@@ -36,16 +37,16 @@ export function StatsTab() {
   });
 
   const total = rows.reduce((a, r) => a + Number(r.views), 0);
-  const withTime = rows.filter((r) => r.avg_seconds);
-  const avgTime = withTime.length ? withTime.reduce((a, r) => a + Number(r.avg_seconds), 0) / withTime.length : null;
+  // Média ponderada por visitas: a média de médias por post fazia um post
+  // com 1 visita de 1s pesar igual a um com 20 visitas (29/12/2026).
+  const avgTime = mediaPonderada(rows);
   const byNiche = niches.map((n: { id: string; name: string }) => {
     const list = rows.filter((r) => r.niche_id === n.id);
-    const t = list.filter((r) => r.avg_seconds);
     return {
       name: n.name,
       posts: list.length,
       views: list.reduce((a, r) => a + Number(r.views), 0),
-      avg: t.length ? t.reduce((a, r) => a + Number(r.avg_seconds), 0) / t.length : null,
+      avg: mediaPonderada(list),
     };
   });
 
@@ -62,7 +63,7 @@ export function StatsTab() {
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <Big label="Visitas" v={total.toLocaleString("pt-BR")} />
-        <Big label="Tempo médio de leitura" v={fmt(avgTime)} />
+        <Big label="Tempo médio engajado" v={fmt(avgTime)} />
         <Big label="Posts publicados" v={rows.length} />
       </div>
       <Panel title="Visitas por dia">

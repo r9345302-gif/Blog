@@ -29,6 +29,7 @@ import {
 } from "@/components/blog/ArticleBody";
 import { revisaoPorSlug } from "@/lib/edicao";
 import { useTrackView } from "@/components/blog/useTrackView";
+import { InlineRelated } from "@/components/blog/InlineRelated";
 import { loadSite, seoHead } from "@/lib/seo";
 import { ARTICLE_ROBOTS } from "@/lib/seo-rules";
 import { relatedPosts } from "@/lib/related";
@@ -442,7 +443,11 @@ function PostPage() {
 
       <div className="site-gutter mx-auto max-w-7xl">
         <div className="mx-auto mt-11 grid max-w-[680px] gap-10 lg:max-w-none lg:grid-cols-[220px_minmax(0,680px)] lg:justify-center lg:gap-14">
-          <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-7 lg:max-h-[calc(100dvh-3.5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pb-1 lg:pr-1 [scrollbar-width:thin]">
+          {/* No celular a coluna lateral saía ANTES do texto (sumário + cartão
+              empurrando a leitura para baixo da dobra): agora ela só existe
+              no desktop; no celular o texto vem logo depois do hero e a
+              continuação fica no meio/fim do artigo. */}
+          <aside className="order-2 hidden min-w-0 flex-col gap-5 lg:order-1 lg:flex lg:sticky lg:top-7 lg:max-h-[calc(100dvh-3.5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pb-1 lg:pr-1 [scrollbar-width:thin]">
             <SumarioLateral itens={sumario} />
             <div className="rounded-[18px] bg-dark-card p-[24px] text-dark-card-ink">
               <h2 className="m-0 mb-2 text-[20px] font-extrabold">Depois deste guia</h2>
@@ -483,9 +488,17 @@ function PostPage() {
             </div>
           </aside>
 
-          <article className="min-w-0 [overflow-wrap:anywhere]">
+          <article className="order-1 min-w-0 [overflow-wrap:anywhere] lg:order-2">
             <PostFacts facts={post.hero_facts} />
-            <CorpoDoArtigo markdown={post.content} sumario={sumario} />
+            <CorpoDoArtigo
+              markdown={post.content}
+              sumario={sumario}
+              aposMeio={
+                moreToRead.length > 0 ? (
+                  <InlineRelated posts={moreToRead} titulo="Continue neste assunto" />
+                ) : undefined
+              }
+            />
 
             {revisao && (
               <Link className={`${btnPrimary} mt-9`} to="/ferramentas" hash={revisao[4]}>

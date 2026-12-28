@@ -112,11 +112,14 @@ export function CorpoDoArtigo({
   markdown,
   sumario,
   aposPrimeiro,
+  aposMeio,
 }: {
   markdown: string;
   sumario: ItemSumario[];
   /** Conteúdo que entra depois do primeiro parágrafo (usado no celular para a faixa de números). */
   aposPrimeiro?: ReactNode;
+  /** Ponte de leitura no meio do artigo (relacionados), sem interromper a abertura. */
+  aposMeio?: ReactNode;
 }) {
   // Contador de ids repetidos. Zera a cada render do corpo, antes de os H2 renderizarem,
   // para o id de um título não mudar a cada re-render (isso quebraria os links do sumário).
@@ -206,6 +209,11 @@ export function CorpoDoArtigo({
   // 26/12/2026): react-markdown sem rehype-raw mostra HTML cru como texto.
   const limpo = useMemo(() => markdown.replace(/<!--[\s\S]*?-->/g, ""), [markdown]);
   const corte = useMemo(() => cortePrimeiroParagrafo(limpo), [limpo]);
+  const meio = useMemo(
+    () => (aposMeio ? dividirNoMeio(corte?.resto ?? limpo) : null),
+    [aposMeio, corte, limpo],
+  );
+  const resto = meio?.antes ?? corte?.resto;
 
   return (
     <>
@@ -217,20 +225,50 @@ export function CorpoDoArtigo({
             </ReactMarkdown>
             {aposPrimeiro}
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-              {corte.resto}
+              {resto}
             </ReactMarkdown>
           </>
         ) : (
           <>
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-              {limpo}
+              {meio?.antes ?? limpo}
             </ReactMarkdown>
             {aposPrimeiro}
+          </>
+        )}
+        {meio && (
+          <>
+            {aposMeio}
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+              {meio.depois}
+            </ReactMarkdown>
           </>
         )}
       </div>
     </>
   );
+}
+
+/**
+ * Divide o corpo perto de 45% numa fronteira de bloco (de preferência antes
+ * de um subtítulo), para a ponte de leitura entrar no meio sem cortar frase,
+ * tabela ou lista. Artigo curto não ganha ponte: o fim já está perto.
+ */
+export function dividirNoMeio(md: string): { antes: string; depois: string } | null {
+  if (md.length < 3000) return null;
+  const alvo = md.length * 0.45;
+  let melhor: number | null = null;
+  let melhorDist = Infinity;
+  for (const m of md.matchAll(/\n\n(?=#{2,3}\s)/g)) {
+    const i = m.index ?? 0;
+    const dist = Math.abs(i - alvo);
+    if (dist < melhorDist) {
+      melhorDist = dist;
+      melhor = i;
+    }
+  }
+  if (melhor == null || melhor < 800 || md.length - melhor < 800) return null;
+  return { antes: md.slice(0, melhor).trim(), depois: md.slice(melhor + 2).trim() };
 }
 
 /**

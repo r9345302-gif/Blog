@@ -45,7 +45,18 @@ function AdminPage() {
 
   useEffect(() => {
     if (!supabase || !session) return setIsAdmin(null);
-    supabase.rpc("has_role", { _user_id: session.user.id, _role: "admin" }).then(({ data }) => setIsAdmin(!!data));
+    supabase.rpc("has_role", { _user_id: session.user.id, _role: "admin" }).then(({ data }) => {
+      setIsAdmin(!!data);
+      // As visitas do próprio dono não entram na estatística de leitura:
+      // este navegador fica marcado e o useTrackView pula a contagem.
+      if (data) {
+        try {
+          localStorage.setItem("pauta-nao-contar", "1");
+        } catch {
+          /* sem localStorage, segue contando */
+        }
+      }
+    });
   }, [session]);
 
   if (!ready) return null;
