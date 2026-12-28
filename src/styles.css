@@ -69,11 +69,12 @@ footer :is(a, summary):focus-visible {
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  /* Um laranja só no site inteiro (decisão do dono, 28/12): o escuro dos
-     botões #c2410c também é o de texto/eyebrow/link nos dois temas. */
+  /* Laranja vivo por tema (decisão do dono, 28/12): A #cf4306 no claro,
+     C #e8590c no escuro — eyebrow, link, ativo, foco, ponto do logo e
+     botão usam o tom do tema. Sem o laranja claro antigo (#ffa26b). */
   --color-primary-bright: var(--primary-bright);
-  /* MVP de leitura: botão laranja com texto branco (5,18:1 nos dois temas),
-     laranja de texto, cartão escuro e superfície quente. */
+  /* Botão laranja com texto branco: 4,71:1 no claro (A), 3,58:1 no
+     escuro (C, abaixo de AA — custo declarado da escolha do dono). */
   --color-primary-btn: var(--primary-btn);
   --color-primary-btn-hover: var(--primary-btn-hover);
   --color-orange-text: var(--orange-text);
@@ -126,12 +127,12 @@ footer :is(a, summary):focus-visible {
   --card-foreground: oklch(0.18 0.01 60);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.18 0.01 60);
-  --primary: #c2410c;
+  --primary: #cf4306;
   --primary-foreground: oklch(0.99 0 0);
-  --primary-bright: #c2410c;
-  --primary-btn: #c2410c;
-  --primary-btn-hover: #9a3412;
-  --orange-text: #c2410c;
+  --primary-bright: #cf4306;
+  --primary-btn: #cf4306;
+  --primary-btn-hover: #b23a05;
+  --orange-text: #cf4306;
   --dark-card: #211b16;
   --dark-card-ink: #f7f0e6;
   --dark-card-muted: #d8cbb8;
@@ -148,23 +149,23 @@ footer :is(a, summary):focus-visible {
   --destructive-foreground: oklch(0.99 0 0);
   --border: #e3d9cc;
   --input: oklch(0.86 0.008 85);
-  --ring: #c2410c;
+  --ring: #cf4306;
   --ink: oklch(0.16 0.008 60);
   --ink-foreground: oklch(0.93 0.005 85);
   --ink-muted: oklch(0.65 0.008 85);
-  --chart-1: #c2410c;
+  --chart-1: #cf4306;
   --chart-2: oklch(0.55 0.12 240);
   --chart-3: oklch(0.6 0.13 150);
   --chart-4: oklch(0.7 0.15 85);
   --chart-5: oklch(0.55 0.15 310);
   --sidebar: oklch(0.97 0.005 85);
   --sidebar-foreground: oklch(0.18 0.01 60);
-  --sidebar-primary: #c2410c;
+  --sidebar-primary: #cf4306;
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.94 0.008 85);
   --sidebar-accent-foreground: oklch(0.2 0.01 60);
   --sidebar-border: oklch(0.88 0.008 85);
-  --sidebar-ring: #c2410c;
+  --sidebar-ring: #cf4306;
   --font-display: "Archivo", system-ui, sans-serif;
   --font-serif: "Newsreader", Georgia, serif;
 }
@@ -180,12 +181,12 @@ footer :is(a, summary):focus-visible {
   --card-foreground: oklch(0.95 0.005 85);
   --popover: oklch(0.26 0.01 60);
   --popover-foreground: oklch(0.95 0.005 85);
-  --primary: #c2410c;
+  --primary: #e8590c;
   --primary-foreground: oklch(0.18 0.01 60);
-  --primary-bright: #c2410c;
-  --primary-btn: #c2410c;
-  --primary-btn-hover: #9a3412;
-  --orange-text: #c2410c;
+  --primary-bright: #e8590c;
+  --primary-btn: #e8590c;
+  --primary-btn-hover: #d9480f;
+  --orange-text: #e8590c;
   --dark-card: #211b16;
   --dark-card-ink: #f7f0e6;
   --dark-card-muted: #d8cbb8;
@@ -204,23 +205,23 @@ footer :is(a, summary):focus-visible {
   --destructive-foreground: oklch(0.99 0 0);
   --border: #3a322b;
   --input: #3a322b;
-  --ring: #c2410c;
+  --ring: #e8590c;
   --ink: oklch(0.13 0.008 60);
   --ink-foreground: oklch(0.93 0.005 85);
   --ink-muted: oklch(0.72 0.008 85);
-  --chart-1: #c2410c;
+  --chart-1: #e8590c;
   --chart-2: oklch(0.65 0.12 240);
   --chart-3: oklch(0.68 0.13 150);
   --chart-4: oklch(0.75 0.15 85);
   --chart-5: oklch(0.65 0.15 310);
   --sidebar: oklch(0.24 0.01 60);
   --sidebar-foreground: oklch(0.95 0.005 85);
-  --sidebar-primary: #c2410c;
+  --sidebar-primary: #e8590c;
   --sidebar-primary-foreground: oklch(0.18 0.01 60);
   --sidebar-accent: oklch(0.3 0.01 60);
   --sidebar-accent-foreground: oklch(0.95 0.005 85);
   --sidebar-border: oklch(0.36 0.008 85);
-  --sidebar-ring: #c2410c;
+  --sidebar-ring: #e8590c;
 }
 
 @layer base {
@@ -303,10 +304,10 @@ footer :is(a, summary):focus-visible {
     color: var(--color-primary);
   }
   /* Callout do MVP: o negrito de abertura ("Checkpoint", "TL;DR") em laranja.
-     Cor fixa do laranja da marca (não --color-primary): no tema escuro o
-     primary é mais claro e ficaria apagado sobre o fundo laranja claro. */
+     Tom A fixo: o fundo do callout é claro nos dois temas, então o tom C
+     do tema escuro ficaria apagado sobre ele. */
   .prose-article aside.callout strong {
-    color: #c2410c;
+    color: #cf4306;
   }
   /* Destaques e imagens do corpo são cartões montados no componente (post.$slug.tsx), com legenda discreta. */
   .prose-article p > em:only-child {
@@ -396,7 +397,7 @@ footer :is(a, summary):focus-visible {
   top: 0;
   left: 0;
   height: 4px;
-  background: #c2410c;
+  background: #cf4306;
   background: var(--color-primary);
   z-index: 60;
   width: 0;

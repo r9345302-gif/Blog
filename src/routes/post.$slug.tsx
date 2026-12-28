@@ -473,7 +473,7 @@ function PostPage() {
                 <Link
                   to="/nicho/$slug"
                   params={{ slug: post.niche.slug }}
-                  className="mt-2 inline-flex min-h-[44px] items-center px-1 py-2.5 font-extrabold text-[#c2410c] hover:underline"
+                  className="mt-2 inline-flex min-h-[44px] items-center px-1 py-2.5 font-extrabold text-orange-text hover:underline"
                 >
                   <RotuloComSeta
                     texto={`Ver a trilha de ${nomeCurto(post.niche.slug, post.niche.name)}`}

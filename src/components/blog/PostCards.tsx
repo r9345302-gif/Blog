@@ -61,7 +61,7 @@ export function FeaturedTile({ post, large }: { post: Post; large?: boolean }) {
       <div className="absolute inset-x-0 bottom-0 z-[2] p-[26px_28px] [text-shadow:0_1px_14px_rgba(0,0,0,0.5)]">
         <NicheBadge post={post} />
         <h3
-          className={`mb-2 mt-3 font-extrabold leading-[1.22] tracking-[-0.01em] [overflow-wrap:anywhere] group-hover:text-[#c2410c] ${
+          className={`mb-2 mt-3 font-extrabold leading-[1.22] tracking-[-0.01em] [overflow-wrap:anywhere] group-hover:text-orange-text ${
             large ? "max-w-[560px] text-[32px] max-md:text-[26px]" : "text-[22px]"
           }`}
         >

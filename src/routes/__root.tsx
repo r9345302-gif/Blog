@@ -161,7 +161,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         ...(site ? [{ property: "og:site_name", content: site.name }] : []),
         { name: "twitter:card", content: "summary" },
         // Cor da marca na barra do celular/desktop e do tema do navegador.
-        { name: "theme-color", content: "#d9480f" },
+        { name: "theme-color", content: "#cf4306" },
       ],
       links: rootLinks,
       scripts: [

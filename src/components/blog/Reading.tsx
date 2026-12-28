@@ -25,7 +25,7 @@ export const btnPrimary =
 export const btnGhost =
   "inline-flex min-h-[48px] max-w-full items-center justify-center gap-2 rounded-full border border-foreground bg-transparent px-[26px] py-3 text-center text-base font-bold leading-[1.1] text-foreground transition [overflow-wrap:anywhere] hover:border-primary hover:text-orange-text";
 export const btnGhostDark =
-  "inline-flex min-h-[48px] max-w-full items-center justify-center gap-2 rounded-full border border-white/45 bg-transparent px-[26px] py-3 text-center text-base font-bold leading-[1.1] text-dark-card-ink transition [overflow-wrap:anywhere] hover:border-[#c2410c] hover:text-[#c2410c]";
+  "inline-flex min-h-[48px] max-w-full items-center justify-center gap-2 rounded-full border border-white/45 bg-transparent px-[26px] py-3 text-center text-base font-bold leading-[1.1] text-dark-card-ink transition [overflow-wrap:anywhere] hover:border-primary hover:text-orange-text";
 
 /**
  * Variantes para botões de leitura com título longo, que quebram em várias
@@ -41,7 +41,7 @@ export const btnPrimaryCard =
 export const btnGhostCard =
   "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl border border-foreground bg-transparent py-3.5 font-bold leading-[1.35] text-foreground transition [overflow-wrap:anywhere] hover:border-primary hover:text-orange-text";
 export const btnGhostDarkCard =
-  "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl border border-white/45 bg-transparent py-3.5 font-bold leading-[1.35] text-dark-card-ink transition [overflow-wrap:anywhere] hover:border-[#c2410c] hover:text-[#c2410c]";
+  "inline-flex min-h-[52px] max-w-full items-center gap-2 rounded-2xl border border-white/45 bg-transparent py-3.5 font-bold leading-[1.35] text-dark-card-ink transition [overflow-wrap:anywhere] hover:border-primary hover:text-orange-text";
 
 /**
  * Rótulo de botão/link com seta presa à última palavra: sem isso, num

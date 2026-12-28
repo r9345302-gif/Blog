@@ -312,11 +312,14 @@ seção **Comece por aqui** logo abaixo no fluxo normal da página (a
 ilustração full-bleed `hero-home.webp` saiu da home em dez/2026; o arquivo
 continua em `public/`, sem uso, caso queiram voltar atrás),
 quiz "Não sabe por onde começar?", página **Comece por aqui** (`/comecar`),
-Um laranja só no site inteiro (28/12, decisão do dono): o escuro dos botões
-`#c2410c` é também o de eyebrow, link, ativo e foco nos dois temas — não
-reintroduzir laranja claro (`#ffa26b`) para texto no tema escuro, mesmo
-sabendo que ali ele fica abaixo de AA para texto pequeno (3,63:1 sobre o
-fundo escuro); hover de botão é o tom mais escuro `#9a3412`.
+Laranja vivo por tema (28/12, decisão do dono após amostras): **A `#cf4306`
+no tema claro, C `#e8590c` no tema escuro**, valendo para eyebrow, link,
+ativo, rodapé, ponto do logo, foco e botão — sem o laranja claro antigo
+(`#ffa26b`). Contrastes medidos: texto pequeno 4,41:1 no claro e 5,25:1
+no escuro; texto branco no botão 4,71:1 no claro e **3,58:1 no escuro
+(abaixo de AA, custo declarado)**. Hover de botão: `#b23a05` no claro,
+`#d9480f` no escuro. Exceção: o negrito do callout usa o tom A fixo,
+porque o fundo do callout é claro nos dois temas.
 trilha "Leia nesta ordem" em cada assunto e "Continue lendo" no fim do
 artigo.
 
