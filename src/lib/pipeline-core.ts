@@ -1221,12 +1221,12 @@ export function problemasDeMolde(
   }
   // Busca (26/12/2026): título/meta fora do tamanho que o Google mostra
   // inteiro, ou meta com isca de clique no meio/fim, viram aviso visível.
-  if ([...title.trim()].length > 65)
-    out.push(`título longo para a busca (${[...title.trim()].length} caracteres; alvo 40 a 65)`);
+  if ([...title.trim()].length > 60)
+    out.push(`título longo para a busca (${[...title.trim()].length} caracteres; alvo até 60, truncando some o benefício)`);
   if (metaDescription) {
     const meta = metaDescription.trim();
-    if ([...meta].length < 110)
-      out.push(`meta curta para a busca (${[...meta].length} caracteres; alvo 140 a 160)`);
+    if ([...meta].length < 140 || [...meta].length > 155)
+      out.push(`meta fora do tamanho da busca (${[...meta].length} caracteres; alvo 140 a 155 respondendo a pergunta)`);
     if (/\bclique\s+(?:aqui|e\s+confira|e\s+veja)\b|\b(?:descubra|aprenda|confira)\b/iu.test(meta))
       out.push("meta com isca de clique (Descubra/Aprenda/Confira/clique)");
   }
@@ -3491,8 +3491,8 @@ async function finishPost(c: Ctx, draft: Draft, extra: PostExtra) {
   const seoPrompt = `Você é especialista em SEO para blogs (${c.settings.language}, região ${c.settings.region}).
 Crie os metadados do artigo abaixo, SEM reescrever o texto:
 - O título, a meta descrição e as tags saem em português brasileiro, só com o alfabeto latino e os acentos do português — nunca use caracteres de outro alfabeto no meio do português (nada de coreano, chinês, japonês, cirílico etc., nem letra trocada por número).
-- "title": título de cauda longa, de 40 a 65 caracteres, começando pela expressão que a pessoa digitaria no Google (dúvida concreta + recorte de público, situação, valor, prazo ou lugar). Mantenha o recorte específico do TÍTULO ATUAL; se ele já for específico, só ajuste tamanho e clareza. Proibido manchete vaga ("guia definitivo", "tudo sobre", "o que ninguém te conta") e dois assuntos unidos por "e".
-- "meta_description": 140 a 160 caracteres, repetindo a dúvida principal e dizendo o que o leitor leva (cálculo, passo a passo, comparação, resposta direta). Proibido em qualquer posição da meta: "clique aqui/confira", "Descubra", "Aprenda", "Confira", "Veja o passo a passo", "Entenda", "Saiba" — a meta é a resposta que o Google mostra, não isca. Abra com a dúvida, um número ou a resposta e feche com o dado concreto.
+- "title": título de cauda longa, de 40 a 60 caracteres (acima disso o Google trunca e o benefício some), começando pela expressão que a pessoa digitaria no Google e fechando com benefício concreto, número ou prazo real do texto, sem isca (dúvida concreta + recorte de público, situação, valor, prazo ou lugar). Mantenha o recorte específico do TÍTULO ATUAL; se ele já for específico, só ajuste tamanho e clareza. Proibido manchete vaga ("guia definitivo", "tudo sobre", "o que ninguém te conta") e dois assuntos unidos por "e".
+- "meta_description": 140 a 155 caracteres, respondendo a dúvida principal já na meta e dizendo o que o leitor leva (cálculo, passo a passo, comparação, resposta direta). Proibido em qualquer posição da meta: "clique aqui/confira", "Descubra", "Aprenda", "Confira", "Veja o passo a passo", "Entenda", "Saiba" — a meta é a resposta que o Google mostra, não isca. Abra com a dúvida, um número ou a resposta e feche com o dado concreto.
 - "slug": curto, minúsculo, com hífens, sem acentos.
 - "tags": 1 a 4 temas centrais específicos (1 a 3 palavras cada), com acentos, sem etiquetas genéricas ou assuntos apenas mencionados.
 - Ano: estamos em ${year}. Não atualize datas por substituição. Não acrescente taxas, regras, números ou informações que o texto não comprova. Prefira metadados sem ano.

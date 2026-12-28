@@ -436,23 +436,23 @@ export const TITULOS_DIFERENCIADOS: Record<string, string> = {
   "separar-contas-casa-empresa-pro-labore":
     "Casa e empresa separadas: o pró-labore na prática",
   "pro-labore-autonomo-fluxo-de-caixa":
-    "Pró-labore com renda irregular: quanto tirar em mês fraco e forte",
+    "Pró-labore irregular: quanto tirar em mês fraco e forte",
   "reserva-de-emergencia-morando-sozinho":
     "Reserva morando sozinho: quanto guardar sem rede de apoio",
   "reserva-de-emergencia-pais-idosos":
-    "Reserva para pais idosos: quanto guardar e como dividir entre irmãos",
+    "Reserva para pais idosos: quanto guardar e dividir",
   "erros-ao-juntar-dinheiro-para-casar":
     "Juntar dinheiro para casar: os erros que atrasam a festa",
   "como-organizar-contas-automaticas":
     "Contas no automático: débitos e reserva sem pensar todo mês",
   "automatizar-contas-fixas-morando-sozinho":
-    "Morando sozinho: automatizar as contas fixas sem perder o controle",
+    "Automatizar contas fixas morando sozinho, sem multa",
   // Busca 26/12/2026: título longo/genérico ou sem a expressão da consulta.
   // Vencedores com impressão em posição boa (INSS, contraproposta) ficam.
   "como-organizar-financas-sem-planilhas":
-    "Organizar o dinheiro sem planilha: rotina visual de 15 minutos",
+    "Organizar o dinheiro sem planilha em 15 minutos",
   "renda-variavel-e-cuidados-com-idosos":
-    "Cuidar de pais idosos com renda variável: o plano do mês fraco",
+    "Pais idosos e renda variável: o plano do mês fraco",
   "primeiro-salario-como-organizar":
     "Primeiro salário: como organizar e quanto guardar",
   "desconto-no-holerite-salario-liquido":
@@ -471,6 +471,10 @@ export const TITULOS_DIFERENCIADOS: Record<string, string> = {
     "Morar sozinho ganhando um salário: o orçamento mínimo",
   "aluguel-sozinho-o-que-conferir":
     "Aluguel para morar sozinho: o que conferir antes de assinar",
+  // CTR 28/12/2026: título acima de 60 truncava no resultado da busca.
+  "segunda-parcela-13-salario-o-que-fazer": "Segunda parcela do 13º: o que fazer sem gastar tudo",
+  "negociar-beneficios-e-folga-por-escrito": "Negociar benefícios e folga por escrito após o não",
+  "como-destravar-contas-body-doubling": "Body doubling: destravar contas em 15 minutos",
 };
 
 /** Metas desencontradas do título, corrigidas na leitura (sem inventar dado). */
@@ -504,11 +508,49 @@ export const METAS_CORRIGIDAS: Record<string, string> = {
   "como-organizar-contas-sem-emocao":
     "Separe o gasto que já passou do que ainda dá para mudar e revise uma conta por vez: organizar as contas sem culpa e sem planilha complexa.",
   "negociar-beneficios-e-folga-por-escrito":
-    "Se o aumento foi negado, folga, home office e benefícios podem ser negociados por escrito, com proposta concreta e data para rever.",
+    "Aumento negado não encerra a conversa: folga, home office e benefícios se negociam por escrito, com proposta concreta e data marcada para rever.",
   "dossie-de-resultados-sem-reunioes":
     "Um resumo de uma página com entregas, números e o pedido de decisão substitui a reunião de defesa e deixa seu trabalho registrado.",
   "renda-variavel-e-cuidados-com-idosos":
     "Com renda variável, o cuidado com pais idosos se planeja pelo mês fraco: gastos fixos mapeados, divisão entre irmãos e reserva para atraso de cliente.",
+  "emprestimo-consignado-vale-a-pena-para-quitar-cartao":
+    "Consignado para quitar o cartão só compensa se o CET total for menor que o do rotativo: compare taxa, prazo e custo final antes de trocar a dívida.",
+  "prazo-de-dopamina-nas-financas":
+    "Prazos curtos e recompensas visíveis ajudam a organizar as finanças sem exaustão: monte metas de poucos dias e revise o plano toda semana sem culpa.",
+  "como-destravar-contas-body-doubling":
+    "Body doubling para contas travadas: sessão de 15 minutos com apoio mútuo para abrir boletos, somar vencimentos e pagar o que não pode esperar.",
+  "como-organizar-debito-automatico-contas":
+    "Débito automático morando sozinho sem multa: calendário de vencimentos, saldo de segurança na conta e alerta antes de cada cobrança da casa.",
+  "financas-com-tdah-como-cuidar-do-dinheiro":
+    "Finanças com TDAH sem culpa ou pânico: automação de contas, reserva separada no dia do salário e revisão curta para não depender da memória.",
+  "como-organizar-as-contas-com-oscilacao-de-energia":
+    "Contas com oscilação de energia e foco: sistema com débito automático e revisão nos dias bons para o mês não travar quando o cérebro muda de ritmo.",
+  "dinheiro-que-sobra-alta-faturamento-pj":
+    "Dinheiro extra na PJ em mês de alta: separe imposto, pró-labore e reserva do mês fraco antes de gastar o que sobrou no faturamento.",
+  "formalizar-reajuste-salarial-email-rh":
+    "Reajuste salarial por e-mail ao RH: modelo curto com valor combinado, data de vigência e pedido de confirmação por escrito, sem reunião.",
+  "aposentadoria-para-quem-mora-sozinho":
+    "Aposentadoria morando sozinho: sem segunda renda para dividir o futuro, o plano precisa ser automático e começar cedo, mesmo com pouco por mês.",
+  "cartao-de-credito-primeiro-emprego":
+    "Cartão de crédito no primeiro emprego sem cair em dívida: limite baixo, fatura paga inteira e teto de gasto que cabe no salário de entrada.",
+  "como-dividir-despesas-casamento-salarios":
+    "Dividir despesas do casamento com salários diferentes: proporção pela renda de cada um, conta comum para a festa e combinado claro sem briga.",
+  "para-onde-foi-o-dinheiro-das-bets":
+    "Com as bets proibidas, o dinheiro das apostas mudou de destino: redirecione o seu para quitar dívida cara ou montar a primeira reserva em 30 dias.",
+  "como-responder-contraproposta-chefe-chat":
+    "Responder contraproposta do chefe no chat sem erro: ganhe tempo, peça a proposta por escrito e negocie salário e benefícios sem ligação e sem pressa.",
+  // CTR 28/12/2026: metas curtas (<110) ou com fórmula, reescritas
+  // respondendo a pergunta em 140–155 caracteres, sem dado inventado.
+  "automatizar-contas-fixas-morando-sozinho":
+    "Automatizar as contas fixas morando sozinho: calendário de vencimentos e débito automático com saldo de segurança para nunca mais pagar multa.",
+  "escala-6x1-acabou-o-que-conferir":
+    "Fim da escala 6x1: o que conferir na nova jornada de 42 horas, nas duas folgas semanais e no holerite para o salário não cair junto.",
+  "como-fazer-acordo-no-serasa-sem-cair-em-golpe":
+    "Acordo no Serasa sem cair em golpe: negocie só pelos canais oficiais, confira os dados do recebedor e guarde o comprovante de cada parcela.",
+  "segunda-parcela-13-salario-o-que-fazer":
+    "Segunda parcela do 13º já vem com INSS e Imposto de Renda descontados: ordem prática para quitar dívida cara, guardar uma parte e curtir o Natal.",
+  "como-organizar-as-contas-tdah":
+    "Contas com TDAH no automático: débito programado, micro-missões e revisão semanal curta para vencer a evitação sem depender da memória.",
 };
 export function tituloExibicao(slug: string, titulo: string): string {
   return TITULOS_DIFERENCIADOS[slug] ?? titulo;
