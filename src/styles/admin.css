@@ -1,0 +1,8 @@
+/* CSS só do painel (P0, 28/12): utilitários usados apenas pelo admin e
+   pelos componentes ui dele. Carregado só na rota /admin; o CSS público
+   (styles.css) exclui estas pastas via @source not. */
+@import "tailwindcss" source(none);
+@source "../components/admin";
+@source "../components/ui";
+@source "../routes/admin.tsx";
+@import "tw-animate-css";

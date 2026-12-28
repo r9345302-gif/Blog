@@ -1,6 +1,11 @@
 @import "./fonts.css";
 @import "tailwindcss" source(none);
 @source "../src";
+/* P0 (28/12): utilitários só do painel não entram no CSS público;
+   eles vivem em styles/admin.css, carregado só na rota /admin. */
+@source not "./components/admin";
+@source not "./components/ui";
+@source not "./routes/admin.tsx";
 @import "tw-animate-css";
 @import "./styles/article.css";
 

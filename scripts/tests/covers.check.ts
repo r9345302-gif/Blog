@@ -5,6 +5,8 @@ import {
   cloudflareConfig,
   generateCloudflare,
   imageProvider,
+  capaGuiaPrecisaRegenerar,
+  GUIA_DESTAQUE_SLUG,
   isPexelsCover,
   makeCovers,
   PAUTA_COVER_STYLE,
@@ -370,4 +372,10 @@ test("capa ilustrada e capa manual não são trocadas nem gastam cota", async ()
   assert.equal(made, 0);
   assert.equal((posts[0] as any).cover_credit, "Ilustração: Pauta");
   assert.equal((posts[1] as any).cover_credit, "Foto: Augusto");
+});
+
+test("capa do guia em destaque regenera uma vez (URL v2 tira da fila)", () => {
+  assert.equal(capaGuiaPrecisaRegenerar({ slug: GUIA_DESTAQUE_SLUG, cover_url: "https://x/covers/guia.webp" }), true);
+  assert.equal(capaGuiaPrecisaRegenerar({ slug: GUIA_DESTAQUE_SLUG, cover_url: "https://x/covers/guia-v2.webp" }), false);
+  assert.equal(capaGuiaPrecisaRegenerar({ slug: "outro", cover_url: "https://x/covers/outro.webp" }), false);
 });

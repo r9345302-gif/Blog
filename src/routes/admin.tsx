@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { AdminApp } from "@/components/admin/AdminApp";
+import "../styles/admin.css";
 
 export const Route = createFileRoute("/admin")({
   ssr: false,

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { useEffect, useMemo, useState } from "react";
 import { nicheCountsQuery, nichesQuery, postsQuery } from "@/lib/api";
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/arquivo")({
       queryClient.ensureQueryData(nichesQuery()),
     ]);
     await Promise.all([
-      queryClient.ensureQueryData(postsQuery({ limit: 1000 })),
+      queryClient.ensureQueryData(postsQuery({ limit: POR_PAGINA })),
       queryClient.ensureQueryData(nicheCountsQuery(niches)),
     ]);
     return { site };
@@ -80,7 +80,20 @@ export function ListaArquivo({
   salvos?: boolean;
   ordem?: "recentes" | "antigos" | "curta" | undefined;
 }) {
-  const { data: posts } = useSuspenseQuery(postsQuery({ limit: 1000 }));
+  // P0 (28/12): o HTML pré-renderizado carrega só a página visível (12 cartões).
+  // A lista inteira (busca/filtro/ordenação) baixa sob demanda no navegador,
+  // ao focar a busca ou aplicar filtro — antes eram 62 cartões serializados
+  // no HTML do arquivo, a página mais pesada do site.
+  const { data: primeiraPagina } = useSuspenseQuery(
+    postsQuery({ limit: POR_PAGINA, offset: (pagina - 1) * POR_PAGINA }),
+  );
+  const comFiltroInicial = Boolean(q || assunto || salvos || ordem);
+  const [querTudo, setQuerTudo] = useState(comFiltroInicial);
+  useEffect(() => {
+    if (comFiltroInicial) setQuerTudo(true);
+  }, [comFiltroInicial]);
+  const { data: todos } = useQuery({ ...postsQuery({ limit: 1000 }), enabled: querTudo });
+  const posts = todos ?? primeiraPagina;
   const { data: niches } = useSuspenseQuery(nichesQuery());
   const { data: totais } = useSuspenseQuery(nicheCountsQuery(niches));
   const grupos = gruposDeAssuntos(niches, totais);
@@ -135,9 +148,14 @@ export function ListaArquivo({
   }, [posts, salvos, slugsSalvos, assunto, q, ordem]);
 
   const comFiltro = Boolean(q || assunto || salvos || ordem);
-  const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+  const totalSemFiltro = Object.values(totais).reduce((a, b) => a + b, 0);
+  const carregandoTudo = comFiltro && !todos;
+  const totalExibido = comFiltro ? filtrados.length : totalSemFiltro || filtrados.length;
+  const paginas = Math.max(1, Math.ceil(totalExibido / POR_PAGINA));
   const atual = Math.min(Math.max(1, pagina), paginas);
-  const visiveis = filtrados.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA);
+  const visiveis = comFiltro
+    ? filtrados.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA)
+    : primeiraPagina;
   const assuntoAtual = grupos.flatMap((g) => g.assuntos).find((a) => a.slug === assunto);
 
   const chipClasse = (ativo: boolean) =>
@@ -208,6 +226,7 @@ export function ListaArquivo({
               id="busca-arquivo"
               type="search"
               value={textoBusca}
+              onFocus={() => setQuerTudo(true)}
               onChange={(e) => setTextoBusca(e.target.value)}
               placeholder="Ex.: dívidas, primeiro salário, TDAH…"
               autoComplete="off"
@@ -291,13 +310,17 @@ export function ListaArquivo({
         aria-live="polite"
         className="mb-5 mt-[26px] text-[15.5px] font-bold text-muted-foreground"
       >
-        {filtrados.length} {filtrados.length === 1 ? "artigo" : "artigos"}
+        {totalExibido} {totalExibido === 1 ? "artigo" : "artigos"}
         {assuntoAtual ? ` em ${assuntoAtual.nomeCurto}` : ""}
         {q ? ` para “${q}”` : ""}
         {salvos ? " salvos neste navegador" : ""}.
       </p>
 
-      {visiveis.length === 0 ? (
+      {carregandoTudo ? (
+        <p role="status" className="py-10 text-center font-semibold text-muted-foreground">
+          Carregando todos os artigos para filtrar…
+        </p>
+      ) : visiveis.length === 0 ? (
         <div className="rounded-[18px] border-[1.5px] border-dashed border-border bg-card px-7 py-[52px] text-center">
           <h2 className="m-0 mb-2.5 text-[24px] font-extrabold">Nada por aqui — ainda</h2>
           <p className="mx-auto m-0 mb-6 max-w-[440px] leading-[1.6] text-muted-foreground">

@@ -291,6 +291,14 @@ async function upload(db: DB, path: string, img: Img): Promise<string> {
  * pela ilustração. Capa ilustrada ("Ilustração: Pauta"), capa manual ou de outra origem nunca é
  * trocada — sem crédito/URL do Pexels, não é candidata.
  */
+/** Guia em destaque da home: a capa antiga tem texto sem sentido ("SALK MAW")
+ * gerado na ilustração. A manutenção regenera uma única vez (URL v2 marca o
+ * feito e tira da fila) com cena sem prédio/placa, onde texto costuma nascer. */
+export const GUIA_DESTAQUE_SLUG = "primeiro-salario-como-organizar";
+export function capaGuiaPrecisaRegenerar(post: { slug?: string; cover_url?: string | null }): boolean {
+  return post.slug === GUIA_DESTAQUE_SLUG && !String(post.cover_url ?? "").includes("-v2.");
+}
+
 export function isPexelsCover(post: { cover_url?: string | null; cover_credit?: string | null }): boolean {
   if (!String(post.cover_url ?? "").trim()) return false;
   return /pexels/i.test(String(post.cover_credit ?? "")) || /images\.pexels\.com/i.test(String(post.cover_url ?? ""));
@@ -357,6 +365,14 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
         .limit(budget + 6);
       const vistos = new Set(posts.map((p: any) => p.id));
       for (const p of comPexels ?? []) if (!vistos.has(p.id) && isPexelsCover(p)) posts.push(p);
+      const { data: guia } = await o.db
+        .from("posts")
+        .select(cols)
+        .in("status", ["published", "pending"])
+        .eq("slug", GUIA_DESTAQUE_SLUG)
+        .limit(1);
+      for (const p of guia ?? [])
+        if (!vistos.has(p.id) && capaGuiaPrecisaRegenerar(p)) posts.push(p);
     }
   }
   let made = 0;
@@ -382,7 +398,10 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
       let alt: string;
       if (illustrated) {
         // Assunto em inglês (cover_description do pipeline); estilo fixo do Pauta por cima.
-        const subject = String(p.cover_hint || p.photo_keyword || p.title || "").trim();
+        const subject =
+          p.slug === GUIA_DESTAQUE_SLUG
+            ? "an open wallet with coins, a small potted plant and a plain calendar page with no writing, cozy desk at home, absolutely no buildings, signs, letters or numbers"
+            : String(p.cover_hint || p.photo_keyword || p.title || "").trim();
         try {
           img = await generateCloudflare(buildIllustratedCoverPrompt(subject), env, fetchImpl, o.cloudflare);
         } catch (e1) {
@@ -412,8 +431,9 @@ Escreva:
       }
       const trocouPexels = isPexelsCover(p);
       const { full, thumb } = await optimize(img.data, img.mime);
-      const coverUrl = await upload(o.db, `covers/${p.slug}.${full.ext}`, full);
-      const thumbUrl = thumb ? await upload(o.db, `thumbs/${p.slug}.${thumb.ext}`, thumb) : "";
+      const versao = p.slug === GUIA_DESTAQUE_SLUG ? "-v2" : "";
+      const coverUrl = await upload(o.db, `covers/${p.slug}${versao}.${full.ext}`, full);
+      const thumbUrl = thumb ? await upload(o.db, `thumbs/${p.slug}${versao}.${thumb.ext}`, thumb) : "";
       await o.db
         .from("posts")
         .update({ cover_url: coverUrl, cover_thumb_url: thumbUrl, cover_alt: alt, cover_credit: "Ilustração: Pauta" })

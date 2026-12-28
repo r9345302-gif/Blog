@@ -9,19 +9,26 @@ export const Route = createFileRoute("/arquivo_/pagina/$numero")({
     const pagina = Number(params.numero);
     // Pré-carrega as mesmas consultas da lista: sem isso o SSR desta rota abre um
     // limite de Suspense e o HTML estático fica com <main> vazio até o JavaScript rodar.
-    const [posts, site, niches] = await Promise.all([
-      queryClient.ensureQueryData(postsQuery({ limit: 1000 })),
+    const [site, niches] = await Promise.all([
       loadSite(queryClient),
       queryClient.ensureQueryData(nichesQuery()),
     ]);
+    // P0 (28/12): só a fatia desta página no HTML; total vem da contagem.
+    const [posts, totais] = await Promise.all([
+      queryClient.ensureQueryData(
+        postsQuery({ limit: blogConfig.porPagina, offset: (pagina - 1) * blogConfig.porPagina }),
+      ),
+      queryClient.ensureQueryData(nicheCountsQuery(niches)),
+    ]);
+    const total = Object.values(totais).reduce((a, b) => a + b, 0);
     if (
       !Number.isSafeInteger(pagina) ||
       pagina < 2 ||
       String(pagina) !== params.numero ||
-      (pagina - 1) * blogConfig.porPagina >= posts.length
+      (pagina - 1) * blogConfig.porPagina >= total ||
+      posts.length === 0
     )
       throw notFound();
-    await queryClient.ensureQueryData(nicheCountsQuery(niches));
     return { pagina, site };
   },
   head: ({ loaderData: d }) =>
