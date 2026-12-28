@@ -5,7 +5,7 @@
  * compartilhada com a leitura pública — importar este arquivo inteiro no
  * navegador arrastava os prompts do robô para o bundle de todo visitante.
  */
-import { corrigirAcentos, corrigirAcentosConteudo } from "./seo-rules.ts";
+import { corrigirAcentos, corrigirAcentosConteudo, palavrasSuspeitasSemAcento } from "./seo-rules.ts";
 
 export { corrigirAcentos, corrigirAcentosConteudo };
 
@@ -417,7 +417,7 @@ function frasesComValor(value: string, content: string): string[] {
     if (!numero) return false;
     // "3 semanas" no bloco, "três semanas" no texto: mesmo dado.
     for (const m of frase.matchAll(
-      /\b(um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|anos|semanas|horas|minutos|reais|salários|vezes|etapas|passos|contas|aplicativos|bancos)\b/gi,
+      /\b(um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|mês|anos|semanas|horas|minutos|reais|salários|vezes|etapas|passos|contas|aplicativos|bancos|meta|metas)\b/gi,
     )) {
       const n = EXTENSO_NUM[m[1]!.toLowerCase()];
       const unidade = m[2]!.toLowerCase() === "reais" ? "" : m[2]!.toLowerCase();
@@ -577,7 +577,7 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
     quarenta: 40, cinquenta: 50, sessenta: 60, noventa: 90, cem: 100,
   };
   const padraoExtenso =
-    /\b(dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|anos|semanas|horas|minutos|contas|passos|vezes|reais|salários)\b/gi;
+    /\b(dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|anos|semanas|horas|minutos|contas|passos|vezes|reais|salários|etapas|aplicativos)\b/gi;
   for (const frase of frases) {
     if (frase.length < 35 || frase.length > 200) continue;
     if (/\b(?:imagine|exemplo|suponha|cen[áa]rio fict[íi]cio|simula[çc][ãa]o)\b/iu.test(frase)) continue;
@@ -1564,6 +1564,10 @@ export function errosMecanicos(title: string, excerpt: string, content: string):
   ];
   for (const w of semAcento.slice(0, 3))
     out.push(`palavra sem acento no corpo: "${w}" (o certo é "${corrigirAcentos(w)}")`);
+  // Proparoxítona desconhecida do dicionário ("panico", 27/12/2026): a
+  // trava acima só via palavra corrigível; a suspeita segura para reescrita.
+  for (const w of palavrasSuspeitasSemAcento(textoSemLinks(content)).slice(0, 3))
+    out.push(`palavra provavelmente sem acento no corpo: "${w}" (proparoxítona; confira a acentuação)`);
   const primeiro = content
     .split(/\n{2,}/)
     .map((x) => x.trim())
@@ -1688,7 +1692,6 @@ export function fontesRealmenteUsadas(
   const comprovadas = new Set(urlsComprovadas);
   const corpo = content.replace(/\*\*Refer[êe]ncias oficiais[\s\S]*$/i, "");
   return fontes.filter((f) => {
-    if (comprovadas.has(f.url)) return true;
     if (corpo.includes(f.url)) return true;
     const instituicao = f.nome.split("—")[0]!.trim();
     const nomeada =
@@ -1696,7 +1699,14 @@ export function fontesRealmenteUsadas(
       new RegExp(`\\b${instituicao.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "iu").test(corpo);
     if (!nomeada) return false;
     const valores = valoresLiterais(f.trecho).filter((v) => /R\$|%/.test(v));
-    return valores.some((v) => corpo.replace(/\s/g, "").includes(v));
+    // Comprovação do auditor sozinha não basta quando a fonte tem valor
+    // literal: consignado (27/12/2026) listou "INSS — contribuição mensal"
+    // sem o texto usar contribuição nenhuma; INSS só era citado como
+    // modalidade do consignado. Com valor no trecho, o corpo precisa
+    // trazer o valor; sem valor, nomeada + comprovada entra.
+    if (valores.length)
+      return valores.some((v) => corpo.replace(/\s/g, "").includes(v));
+    return comprovadas.has(f.url);
   });
 }
 
@@ -1749,10 +1759,34 @@ export function avisosDeTitulo(title: string): string[] {
       ),
     ),
   ];
-  if (semAcento.length) avisos.push(`acentuação a conferir no título: ${semAcento.join(", ")}`);
+  const suspeitas = palavrasSuspeitasSemAcento(title);
+  const todas = [...new Set([...semAcento, ...suspeitas])];
+  if (todas.length) avisos.push(`acentuação a conferir no título: ${todas.join(", ")}`);
   if (/(?:^|\s)(?:em|a|para|de|do|com|da|por|sem)$/i.test(title.trim()))
     avisos.push("título pode estar incompleto (termina em preposição)");
   return avisos;
+}
+
+/**
+ * Meta/resumo sem acento também segura (consignado, 27/12/2026: meta
+ * "O emprestimo consignado..." foi ao ar porque só o título tinha trava).
+ * A correção determinística já rodou nos campos; o que sobra detectável
+ * (dicionário ou proparoxítona suspeita) não publica.
+ */
+export function problemasDeAcentoMeta(excerpt: string, meta: string): string[] {
+  const out: string[] = [];
+  for (const [campo, texto] of [["resumo", excerpt], ["descrição/meta", meta]] as const) {
+    const corrigiveis = [
+      ...new Set(
+        (String(texto ?? "").toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g) ?? []).filter(
+          (w) => corrigirAcentos(w) !== w,
+        ),
+      ),
+    ];
+    const todas = [...new Set([...corrigiveis, ...palavrasSuspeitasSemAcento(texto ?? "")])];
+    if (todas.length) out.push(`acentuação a conferir em ${campo}: ${todas.join(", ")}`);
+  }
+  return out;
 }
 
 /**
@@ -3596,6 +3630,12 @@ ${draftContent.slice(0, 3500)}`;
       severidade: "bloqueante",
       mensagem: tituloSemAcento.join("; "),
     });
+  for (const defeito of problemasDeAcentoMeta(campos.excerpt, campos.meta_description))
+    avaliacao.problemas.push({
+      tipo: "meta-sem-acento",
+      severidade: "bloqueante",
+      mensagem: defeito,
+    });
   // Anti-molde 2.0 bloqueante: sem subtítulos no corpo ou palavra trocada
   // óbvia restante não publica — vai para revisão com o motivo exato.
   for (const defeito of [
@@ -3851,7 +3891,7 @@ export async function reprocessarPendente(
     "Um ",
   ).replace(/^A\s+(?=[a-zà-ÿ])/u, "Uma ");
   let estruturaReparada = false;
-  if (pendenteRecente && estruturaBloqueante(camposIniciais.content).length) {
+  if (estruturaBloqueante(camposIniciais.content).length) {
     const reparado = await repararEstruturaPendente(
       c.gemini,
       camposIniciais.title,
@@ -3979,19 +4019,25 @@ ${camposIniciais.content.slice(0, 12000)}`,
       severidade: "bloqueante",
       mensagem: tituloSemAcento.join("; "),
     });
+  for (const defeito of problemasDeAcentoMeta(campos.excerpt, campos.meta_description))
+    avaliacao.problemas.push({
+      tipo: "meta-sem-acento",
+      severidade: "bloqueante",
+      mensagem: defeito,
+    });
   if (estruturaReparada)
     avaliacao.avisos.push("estrutura reparada no reprocessamento (subtítulos acrescentados, texto preservado)");
-  // Pendente anterior ao anti-molde 2.0: estrutura vira aviso (não prende
-  // para sempre quem já estava em revisão). Pendente recente: bloqueia —
-  // publicar com aviso repetia o defeito (material escolar/body doubling).
+  // Sem subtítulos não publica mais nem pendente antigo (consignado,
+  // 27/12/2026, saiu sem h2 pelo rebaixamento a aviso de pendente
+  // anterior ao anti-molde 2.0). O reparo de estrutura roda para todos
+  // acima e a reescrita da 3ª tentativa é a saída; a janela não fica
+  // refém porque o preenchimento só entra depois da reserva do cluster.
   for (const defeito of estruturaBloqueante(campos.content))
-    if (pendenteRecente)
-      avaliacao.problemas.push({
-        tipo: "estrutura-sem-subtitulos",
-        severidade: "bloqueante",
-        mensagem: defeito,
-      });
-    else avaliacao.avisos.push(`estrutura antiga no reprocessamento: ${defeito}`);
+    avaliacao.problemas.push({
+      tipo: "estrutura-sem-subtitulos",
+      severidade: "bloqueante",
+      mensagem: defeito,
+    });
   for (const defeito of errosMecanicos(campos.title, campos.excerpt, campos.content))
     if (pendenteRecente)
       avaliacao.problemas.push({

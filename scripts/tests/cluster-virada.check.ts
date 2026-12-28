@@ -121,13 +121,15 @@ test("virada: itens 1 e 2 tentados pelo subtema exato nas duas janelas, teto int
       sim.state.db.posts.slice(antes).filter((p: any) => p.status === "published").length;
     const r1 = sim.tick(D(70, 9, 50)); // item 1 — Primeiros passos
     assert.match(r1.stdout, /📌 CLUSTER VIRADA: janela reservada ao item 1\/8/);
-    assert.equal(publicados(), 1, "janela das 9h preenchida");
+    sim.tick(D(70, 11)); // reserva expirada: preenchimento entra
+    assert.equal(publicados(), 1, "janela das 9h preenchida após a reserva");
     sim.tick(D(70, 12)); // janela usada
     assert.equal(publicados(), 1);
     const r = sim.tick(D(70, 15, 50)); // item 2 — Primeiros passos de novo
     assert.match(r.stdout, /📌 CLUSTER VIRADA: janela reservada ao item 2\/8/);
+    sim.tick(D(70, 17)); // reserva expirada
     assert.equal(publicados(), 2, "janela das 15h preenchida, teto de 2/dia");
-    sim.tick(D(70, 16)); // teto do dia: nada além de 2
+    sim.tick(D(70, 17, 30)); // teto do dia: nada além de 2
     assert.equal(publicados(), 2);
     const usados = sim.state.db.subtopics
       .filter((s: any) => s.status === "used")

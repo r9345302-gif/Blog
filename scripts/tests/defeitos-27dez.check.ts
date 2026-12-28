@@ -75,7 +75,7 @@ const BETS = `Um boleto do aluguel venceu na mesa da cozinha e a fatura do cart�
 
 ## Onde foi parar o dinheiro que antes ia para as apostas?
 
-Texto do artigo com método, conta e decisão prática para o leitor.
+Método simples de quatro etapas: planejamento, registro, agrupamento e avaliação. Abra o extrato dos últimos trinta dias e revise em 30 dias os lançamentos. Escolha apenas uma meta comportamental por mês.
 
 ## O que fazer com o valor que sobra
 

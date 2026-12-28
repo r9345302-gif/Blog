@@ -32,6 +32,7 @@ import {
   describeCadence,
   evaluateCadence,
   heartbeatSleepSeconds,
+  podePreencherJanela,
   startOfLocalDay,
   type CadenceState,
 } from "../src/lib/cadencia.ts";
@@ -327,6 +328,15 @@ async function reprocessOldestPending(
     (tentativas ?? []).filter((r: { message?: string }) =>
       String(r.message ?? "").startsWith(`post ${postId}:`),
     ).length;
+  // Rotação: o pendente mais antigo tentado toda rodada prendia os demais
+  // atrás dele. Quem tem menos tentativas nas últimas 24 h vai primeiro
+  // (desempate pelo mais antigo); item específico do cluster não muda.
+  if (!onlyPostId)
+    fila.sort(
+      (a, b) =>
+        countAttempts(a.id) - countAttempts(b.id) ||
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+    );
   let motivoPulo = "";
   for (const post of fila) {
     const niche = nicheById.get(post.niche_id);
@@ -709,6 +719,81 @@ async function main() {
       }
     };
 
+    const tentarPreenchimento = async () => {
+    if (!published) {
+      await db
+        .from("niches")
+        .update({ paused_reason: null })
+        .not("paused_reason", "is", null)
+        .lte("next_run_at", new Date().toISOString());
+      const { data: overview } = await db
+        .from("niches")
+        .select("name,active,paused_reason,next_run_at")
+        .order("created_at");
+      console.log("Nichos:");
+      for (const n of overview ?? []) {
+        const when = new Date(n.next_run_at);
+        const state = !n.active
+          ? "desativado"
+          : n.paused_reason
+            ? `pausado — ${String(n.paused_reason).slice(0, 80)}`
+            : when.getTime() <= Date.now()
+              ? "vencido (entra na fila)"
+              : `aguardando a hora — próxima publicação em ${when.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+        console.log(`  • ${n.name}: ${state}`);
+      }
+      const { data: niches, error } = await db
+        .from("niches")
+        .select("*")
+        .eq("active", true)
+        .is("paused_reason", null)
+        .lte("next_run_at", new Date().toISOString())
+        .order("next_run_at")
+        .order("created_at")
+        .limit(8);
+      if (error) throw error;
+      // Nicho forçado pelo cluster (next_run_at em 2020) vai por último no
+      // preenchimento: ele já teve a vez dele na reserva e, falhando de
+      // novo aqui, queimava o orçamento da rodada antes dos temas livres.
+      const fila = ((niches ?? []) as PipelineNiche[])
+        .filter((n) => !nichosTentados.has(n.id))
+        .sort(
+          (a, b) =>
+            Number(new Date(a.next_run_at ?? 0).getFullYear() <= 2020) -
+            Number(new Date(b.next_run_at ?? 0).getFullYear() <= 2020),
+        );
+      if (!fila.length) motivos.push("nenhum outro nicho vencido para preencher a janela");
+      else console.log(`Fila de preenchimento da janela: ${fila.map((n) => n.name).join(" → ")}`);
+      for (const niche of fila) {
+        if (published) break;
+        if (Date.now() - startedAt > budgetMs) {
+          motivos.push("tempo da rodada esgotado antes de tentar todos os nichos vencidos");
+          break;
+        }
+        const r = await tentarNicho(niche);
+        if (!r.publicou) motivos.push(r.motivo);
+      }
+    }
+
+    };
+    // Reserva expirada (90 min/4 tentativas na janela): preenchimento vai
+    // PRIMEIRO nesta rodada — senão o cluster queima o orçamento da rodada
+    // de novo e o tema livre nunca é tentado (rodada das 11h do teste).
+    let preenchimentoPrimeiro = false;
+    if (cluster.ativo && cadence.windowStartedAt) {
+      const { count: tentativasAntes } = await db
+        .from("pipeline_runs")
+        .select("id", { count: "exact", head: true })
+        .eq("step", "cluster")
+        .gte("created_at", cadence.windowStartedAt);
+      preenchimentoPrimeiro = podePreencherJanela({
+        windowStartedAt: cadence.windowStartedAt,
+        now: new Date(),
+        tentativasClusterNaJanela: tentativasAntes ?? 0,
+        motivos: [],
+      });
+    }
+    if (preenchimentoPrimeiro) await tentarPreenchimento();
     // 1) Cluster aprovado primeiro, item a item, até publicar ou esgotar
     //    os itens tentáveis nesta rodada (máx. 3 para caber no orçamento).
     const excluidosDividas = new Set<number>();
@@ -759,6 +844,15 @@ async function main() {
         atual.excluidos.add(ordem);
         continue;
       }
+      if (niche.next_run_at && new Date(niche.next_run_at).getTime() > Date.now()) {
+        // Espera real do nicho (cota/reserva/falha): não bater na mesma
+        // chave; o motivo libera o preenchimento nesta janela.
+        const motivo = `${niche.name} aguardando a hora (${niche.next_run_at}) — espera de cota/reserva do nicho do item`;
+        motivos.push(`${atual.rotulo} item ${ordem}/8: ${motivo}`);
+        await registrarTentativaCluster(atual.rotulo, ordem, atual.nicheId, "não publicou", motivo);
+        atual.excluidos.add(ordem);
+        continue;
+      }
       console.log(`${atual.rotulo}: janela reservada ao item ${ordem}/8 "${atual.item.titulo}".`);
       const r = await tentarNicho(niche, { subtopicId: atual.subtopicId, clusterNicheId: atual.nicheId });
       await registrarTentativaCluster(
@@ -772,10 +866,32 @@ async function main() {
       }
     }
 
+    // Reserva do cluster: tema livre não fecha a janela antes de o item
+    // aprovado ter chance real nela (90 min ou 4 tentativas na janela;
+    // cota/sem chave libera na hora). Sem isto, 27/12 fechou 2/2 fora do
+    // cluster e a sequência nunca avançou.
+    let reservaCluster = false;
+    if (!published && cluster.ativo && cadence.windowStartedAt) {
+      const { count: tentativasJanela } = await db
+        .from("pipeline_runs")
+        .select("id", { count: "exact", head: true })
+        .eq("step", "cluster")
+        .gte("created_at", cadence.windowStartedAt);
+      reservaCluster = !podePreencherJanela({
+        windowStartedAt: cadence.windowStartedAt,
+        now: new Date(),
+        tentativasClusterNaJanela: tentativasJanela ?? 0,
+        motivos,
+      });
+      if (reservaCluster)
+        console.log(
+          `📌 Reserva da janela: item do cluster ainda tem chance nesta janela (${tentativasJanela ?? 0} tentativa(s) nela); tema livre não fecha a janela ainda — heartbeat volta em ~5 min.`,
+        );
+    }
     // 2) Cluster não publicou nesta rodada: pendente antigo pode preencher
     //    a janela (o cluster já teve a vez dele nesta rodada) e, depois,
     //    os outros nichos vencidos, um a um, até alguém publicar.
-    if (!published && Date.now() - startedAt <= budgetMs) {
+    if (!published && !reservaCluster && Date.now() - startedAt <= budgetMs) {
       try {
         const r = await reprocessOldestPending(keysByNiche, settings ?? {}, undefined, pendentesTentados);
         if (r.published) {
@@ -790,56 +906,16 @@ async function main() {
     }
     await alertPendingQueue();
 
-    if (!published) {
-      await db
-        .from("niches")
-        .update({ paused_reason: null })
-        .not("paused_reason", "is", null)
-        .lte("next_run_at", new Date().toISOString());
-      const { data: overview } = await db
-        .from("niches")
-        .select("name,active,paused_reason,next_run_at")
-        .order("created_at");
-      console.log("Nichos:");
-      for (const n of overview ?? []) {
-        const when = new Date(n.next_run_at);
-        const state = !n.active
-          ? "desativado"
-          : n.paused_reason
-            ? `pausado — ${String(n.paused_reason).slice(0, 80)}`
-            : when.getTime() <= Date.now()
-              ? "vencido (entra na fila)"
-              : `aguardando a hora — próxima publicação em ${when.toISOString().slice(0, 16).replace("T", " ")} UTC`;
-        console.log(`  • ${n.name}: ${state}`);
-      }
-      const { data: niches, error } = await db
-        .from("niches")
-        .select("*")
-        .eq("active", true)
-        .is("paused_reason", null)
-        .lte("next_run_at", new Date().toISOString())
-        .order("next_run_at")
-        .order("created_at")
-        .limit(8);
-      if (error) throw error;
-      const fila = ((niches ?? []) as PipelineNiche[]).filter((n) => !nichosTentados.has(n.id));
-      if (!fila.length) motivos.push("nenhum outro nicho vencido para preencher a janela");
-      else console.log(`Fila de preenchimento da janela: ${fila.map((n) => n.name).join(" → ")}`);
-      for (const niche of fila) {
-        if (published) break;
-        if (Date.now() - startedAt > budgetMs) {
-          motivos.push("tempo da rodada esgotado antes de tentar todos os nichos vencidos");
-          break;
-        }
-        const r = await tentarNicho(niche);
-        if (!r.publicou) motivos.push(r.motivo);
-      }
-    }
-
+    if (!reservaCluster && !preenchimentoPrimeiro) await tentarPreenchimento();
     // 3) Janela livre terminou sem publicar: motivo VISÍVEL (log, Saúde do
     //    robô via last_result e alerta deduplicado por janela), nunca
     //    silêncio com a rodada "com sucesso".
-    if (!published) {
+    if (!published && reservaCluster) {
+      summary =
+        `Janela das ${cadence.currentWindow}h reservada ao cluster aprovado; ` +
+        `tema livre entra após a reserva. Motivos até aqui: ${motivos.join(" | ") || "item em tentativa"}.`;
+      console.log(summary);
+    } else if (!published) {
       const chave = `janela-livre-sem-publicar:${(cadence.windowStartedAt ?? "").slice(0, 10)}:${cadence.currentWindow}h`;
       const msg = `Janela das ${cadence.currentWindow}h livre e nada publicou nesta rodada. Motivos: ${motivos.join(" | ") || "nenhum candidato tentado"}. O heartbeat tenta de novo em ~5 min.`;
       console.error(`⚠️ ${msg}`);

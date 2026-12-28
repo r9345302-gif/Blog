@@ -233,6 +233,34 @@ const ACENTOS_INEQUIVOCOS: Record<string, string> = {
   compativeis: "compatíveis",
   // 27/12/2026: "exemplo ficticio" e "Alem disso" foram ao ar no artigo de
   // dívida em casal porque estas palavras não estavam no dicionário.
+  // 28/12/2026: "sem panico" no título e "emprestimo" na meta foram ao ar.
+  panico: "pânico",
+  panicos: "pânicos",
+  emprestimo: "empréstimo",
+  emprestimos: "empréstimos",
+  titulo: "título",
+  titulos: "títulos",
+  otimo: "ótimo",
+  maximo: "máximo",
+  intimo: "íntimo",
+  legitimo: "legítimo",
+  merito: "mérito",
+  exito: "êxito",
+  modulo: "módulo",
+  vinculo: "vínculo",
+  obstaculo: "obstáculo",
+  capitulo: "capítulo",
+  simbolo: "símbolo",
+  critico: "crítico",
+  tipico: "típico",
+  classico: "clássico",
+  logico: "lógico",
+  fisico: "físico",
+  tecnico: "técnico",
+  historico: "histórico",
+  musica: "música",
+  tecnica: "técnica",
+  critica: "crítica",
   ficticio: "fictício",
   ficticia: "fictícia",
   ficticios: "fictícios",
@@ -286,10 +314,18 @@ export function corrigirAcentos(texto: string): string {
   // "Divida o pagamento" é verbo (imperativo de dividir), não o substantivo
   // "dívida": acentuar trocava o sentido e publicou "Dívida o pagamento"
   // (material escolar, 2026-12-23). O verbo em início de frase/item fica.
-  const protegido = String(texto ?? "").replace(
-    /(^|[\n.!?;:]\s+|\d+\.\s+)([Dd])ivida(?=\s+(?:o|a|os|as|esse|essa|este|esta)\s)/g,
-    "$1$2\uE000ivida",
-  );
+  const protegido = String(texto ?? "")
+    .replace(
+      /(^|[\n.!?;:]\s+|\d+\.\s+)([Dd])ivida(?=\s+(?:o|a|os|as|esse|essa|este|esta)\s)/g,
+      "$1$2\uE000ivida",
+    )
+    // "Analise esses números" é imperativo de analisar, não o substantivo
+    // "análise": o corretor publicou "Análise esses números" (consignado,
+    // 27/12/2026). Imperativo + demonstrativo fica sem acento.
+    .replace(
+      /(^|[\n.!?;:]\s+|\d+\.\s+)([Aa])nalise(?=\s+(?:esse|essa|esses|essas|este|esta|estes|estas|o|a|os|as)\s)/g,
+      "$1$2\uE000nalise",
+    );
   return protegido
     .replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:-[A-Za-zÀ-ÖØ-öø-ÿ]+)*/g, corrigirPalavra)
     .replace(/\uE000/g, "");
@@ -309,6 +345,37 @@ export function corrigirAcentosConteudo(markdown: string): string {
     .join("");
 }
 
+
+/**
+ * Palavra provavelmente sem acento que o dicionário ainda não conhece
+ * (28/12/2026: "panico" escapou porque a trava só reconhecia palavra
+ * corrigível pelo dicionário — cada proparoxítona nova passava). Famílias
+ * -ico/-ica, -imo/-ima e -ulo/-ula com 5+ letras são quase sempre
+ * proparoxítonas acentuadas; verbos comuns em -ica/-ico (indica, explica,
+ * publica...) e palavras curtas corretas (rico, pico, dica) ficam fora.
+ * Só DETECTA (segura para reescrita/revisão); quem corrige é o dicionário,
+ * para o detector nunca acentuar verbo por engano.
+ */
+const EXCECOES_SUSPEITAS = new Set([
+  "indica", "explica", "aplica", "dedica", "complica", "publica",
+  "indico", "explico", "aplico", "dedico", "complico",
+  "estimo", "animo", "burrico", "macarico", "clima", "estima",
+]);
+export function palavrasSuspeitasSemAcento(texto: string): string[] {
+  const palavras = String(texto ?? "").toLowerCase().match(/[a-zà-ÿ]+/g) ?? [];
+  return [
+    ...new Set(
+      palavras.filter(
+        (w) =>
+          w.length >= 5 &&
+          /^[a-z]+$/.test(w) &&
+          !EXCECOES_SUSPEITAS.has(w) &&
+          corrigirAcentos(w) === w &&
+          /(?:icos|icas|ico|ica|ices|ice|imos|imas|imo|ima|ulos|ulas|ulo|ula)$/.test(w),
+      ),
+    ),
+  ];
+}
 
 /**
  * Descrição/meta sem fórmula na leitura pública (estoque antigo, 23/12/2026):

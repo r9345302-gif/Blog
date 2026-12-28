@@ -13,6 +13,7 @@ import {
   avisosForaDeTema,
   citacaoLegalSemFontes,
   completarHeroFacts,
+  corrigirAcentos,
   corrigirAcentosConteudo,
   corrigirPalavrasTrocadas,
   errosDePalavraTrocada,
@@ -551,6 +552,24 @@ const FATOS_DIVIDA_CASAL: HeroFact[] = [
   },
 ];
 
+// Bets (28/12/2026): a correção de 27/12 só refez os dados da dívida em
+// casal; bets seguiu com "15 reais / 450 reais do exemplo fictício" no
+// bloco, contra a regra aprovada. Dados reais do método do próprio texto.
+const FATOS_BETS: HeroFact[] = [
+  {
+    value: "30 dias",
+    label: "Janela do extrato para mapear tarifas e gastos impulsivos do mês",
+  },
+  {
+    value: "4 etapas",
+    label: "Etapas do método de organização: planejamento, registro, agrupamento e avaliação",
+  },
+  {
+    value: "1 meta",
+    label: "Meta comportamental única por mês, sem cortar todos os lazeres de uma vez",
+  },
+];
+
 const FECHO_DIVIDA_CASAL =
   "Juntar as contas não exige juntar todos os gastos: exige enxergar o mesmo mapa. Com as dívidas listadas numa planilha só, a ordem de pagamento combinada e a reunião de contas 1 vez por mês, a conversa sai do campo da culpa e vira manutenção do plano — um mês de cada vez, com os dois olhando para os mesmos números.";
 
@@ -586,6 +605,7 @@ export function corrigirArtigos26Dez(post: {
   }
 
   let fatos: HeroFact[] | null = null;
+  if (post.slug === CORRECAO_BETS_SLUG) fatos = FATOS_BETS;
   if (post.slug === CORRECAO_DIVIDA_CASAL_SLUG) {
     // Aviso do DAS fora de tema, redação variante sem prefixo.
     trocar(
@@ -678,6 +698,37 @@ interface PostFatos {
 }
 
 
+/**
+ * Correção pontual do consignado (27/12/2026, lido em 28/12): meta sem
+ * acento ("emprestimo... taxa e menor"), "Análise esses números" criado
+ * pelo corretor de acentos e referência "INSS — contribuição mensal" sem
+ * relação com o texto. Determinística, idempotente, slug intacto.
+ */
+export const CORRECAO_CONSIGNADO_SLUG =
+  "emprestimo-consignado-vale-a-pena-para-quitar-cartao";
+export function corrigirArtigoConsignado(post: {
+  slug: string;
+  excerpt?: string | null;
+  meta_description?: string | null;
+  content: string;
+}): { content: string; meta_description: string; alteracoes: string[] } | null {
+  if (post.slug !== CORRECAO_CONSIGNADO_SLUG) return null;
+  const alteracoes: string[] = [];
+  let content = post.content ?? "";
+  const antes = content;
+  content = content
+    .replace(/Análise (esses|essas|este|esta) /g, "Analise $1 ")
+    .replace(/^[-*]\s*\[INSS — contribuição mensal[^\n]*\n?/gim, "");
+  if (content !== antes)
+    alteracoes.push("imperativo Analise restaurado e referência do INSS sem relação removida");
+  let meta = metaSemFormula(post.meta_description ?? "", post.excerpt ?? "").meta;
+  const metaAntes = meta;
+  meta = meta.replace(/\btaxa e menor\b/i, "taxa é menor");
+  if (meta !== metaAntes) alteracoes.push("meta: taxa é menor");
+  if (!alteracoes.length) return null;
+  return { content, meta_description: meta, alteracoes };
+}
+
 export async function completarFatosAntigos(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any,
@@ -716,6 +767,36 @@ export async function completarFatosAntigos(
         post.hero_facts = correcao26.hero_facts;
         console.log(
           `📌 CORREÇÃO: ${post.slug} corrigido (${correcao26.alteracoes.join("; ")}); slug intacto.`,
+        );
+      }
+      continue;
+    }
+    if (
+      (post.slug === CORRECAO_BETS_SLUG || post.slug === CORRECAO_DIVIDA_CASAL_SLUG) &&
+      normalizeFacts(post.hero_facts, post.content ?? "").length < 3
+    )
+      console.log(
+        `📌 CORREÇÃO: ${post.slug} ainda tem bloco de dados inválido mas a correção não passou na reauditoria; nada gravado.`,
+      );
+    const correcaoConsignado = corrigirArtigoConsignado(post);
+    if (correcaoConsignado) {
+      const { error: upErr } = await db
+        .from("posts")
+        .update({
+          content: correcaoConsignado.content,
+          meta_description: correcaoConsignado.meta_description,
+          word_count: correcaoConsignado.content.split(/\s+/).filter(Boolean).length,
+        })
+        .eq("id", post.id)
+        .eq("status", "published");
+      if (upErr) {
+        console.log(`📌 CORREÇÃO: erro ao corrigir ${post.slug}: ${upErr.message}`);
+      } else {
+        correcoesAplicadas++;
+        post.content = correcaoConsignado.content;
+        post.meta_description = correcaoConsignado.meta_description;
+        console.log(
+          `📌 CORREÇÃO: ${post.slug} corrigido (${correcaoConsignado.alteracoes.join("; ")}); slug intacto.`,
         );
       }
       continue;
@@ -822,6 +903,24 @@ export async function completarFatosAntigos(
     console.log(
       `📌 CORREÇÃO: ${post.slug} corrigido (${correcao.alteracoes.join("; ")}); slug intacto.`,
     );
+  }
+  // Acento determinístico em título/meta do estoque (28/12/2026: título
+  // "sem panico" e meta "emprestimo" ao vivo; a leitura pública já
+  // corrigia, o banco não). Só grava quando a correção muda algo.
+  for (const post of (posts ?? []) as PostFatos[]) {
+    const titulo = corrigirAcentos(post.title ?? "");
+    const meta = corrigirAcentos(post.meta_description ?? "");
+    if (titulo === post.title && meta === (post.meta_description ?? "")) continue;
+    const { error: upErr } = await db
+      .from("posts")
+      .update({ title: titulo, meta_description: meta })
+      .eq("id", post.id)
+      .eq("status", "published");
+    if (upErr) continue;
+    correcoesAplicadas++;
+    post.title = titulo;
+    post.meta_description = meta;
+    console.log(`📌 CORREÇÃO: ${post.slug} título/meta acentuados no banco.`);
   }
   // Passe de links internos em lote (12 por rodada, idempotente).
   let linksAplicados = 0;

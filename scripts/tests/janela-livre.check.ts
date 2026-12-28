@@ -84,7 +84,8 @@ test("item do cluster gera pelo subtema exato, não pelo mais antigo do nicho", 
     });
     const antes = sim.state.db.posts.length;
     const r = sim.tick(D(0, 9, 50));
-    assert.equal(publicadosNovos(sim, antes).length, 1, r.stdout);
+    // Reserva do cluster (28/12): tema livre não fecha a janela ainda.
+    assert.match(r.stdout, /Reserva da janela/);
     const sub2 = sim.state.db.subtopics.find((s: any) => s.title === CLUSTER_VIRADA[1]!.titulo);
     const gerado = sim.state.db.posts.slice(antes).find((p: any) => p.subtopic_id === sub2.id);
     assert.ok(gerado, `item 2 foi o gerado (não o subtema antigo)\n${r.stdout}`);
@@ -93,6 +94,8 @@ test("item do cluster gera pelo subtema exato, não pelo mais antigo do nicho", 
       "new",
       "subtema antigo não foi consumido no lugar do item aprovado",
     );
+    sim.tick(D(0, 11, 0));
+    assert.equal(publicadosNovos(sim, antes).length, 1, "janela preenchida após a reserva");
   } finally {
     sim.close();
   }
@@ -111,8 +114,9 @@ test("item 2 pendente e reprocesso com cota: janela não espera, próximo item p
   try {
     const antes = sim.state.db.posts.length;
     const r = sim.tick(D(0, 9, 50), { "Primeiros passos com dinheiro": "quota" });
-    assert.equal(publicadosNovos(sim, antes).length, 1, `janela preenchida: ${r.stdout}`);
     assert.match(r.stdout, /item 2\/8 não publicou no reprocessamento/);
+    sim.tick(D(0, 11, 0), { "Primeiros passos com dinheiro": "quota" });
+    assert.equal(publicadosNovos(sim, antes).length, 1, "janela preenchida após a reserva");
     assert.equal(
       sim.state.db.posts.find((p: any) => p.id === "pVirada2").status,
       "pending",
@@ -195,7 +199,9 @@ test("impasse exato de 26/12: item 5 em nicho modo fontes é tentado, não segur
       sim.state.db.posts.slice(antes).some((p: any) => p.subtopic_id === sub5.id),
       `item 5 foi gerado pelo subtema exato, furando o modo fontes\n${r.stdout}`,
     );
-    assert.equal(publicadosNovos(sim, antes).length, 1, "janela preenchida na mesma rodada");
+    assert.match(r.stdout, /Reserva da janela/);
+    sim.tick(D(0, 11, 0));
+    assert.equal(publicadosNovos(sim, antes).length, 1, "janela preenchida após a reserva");
   } finally {
     sim.close();
   }
@@ -260,6 +266,37 @@ test("FATOS idempotente: segunda rodada não re-completa o mesmo artigo nem pede
     const r2 = sim.tick(D(0, 8, 35));
     assert.doesNotMatch(r2.stdout, /reserva-simples completado para 3 dados/);
     assert.match(r2.stdout, /📌 FATOS: nenhum artigo publicado com menos de 3 dados/);
+  } finally {
+    sim.close();
+  }
+});
+
+test("reserva do cluster: tema livre não fecha a janela na primeira rodada (27/12)", () => {
+  const sim = new Sim(mundo());
+  try {
+    const antes = sim.state.db.posts.length;
+    // Itens 2 e 3 do cluster falham (503, sem cota); tema livre publicaria.
+    const r1 = sim.tick(D(0, 9, 50), {
+      "Primeiros passos com dinheiro": "err503",
+      "Finanças para famílias": "err503",
+    });
+    assert.equal(
+      publicadosNovos(sim, antes).length,
+      0,
+      `reserva segura a janela para o cluster\n${r1.stdout}`,
+    );
+    assert.match(r1.stdout, /Reserva da janela: item do cluster ainda tem chance/);
+    // Depois da reserva (janela com 2 h), o preenchimento entra e a
+    // janela não fica vazia.
+    const r2 = sim.tick(D(0, 11, 0), {
+      "Primeiros passos com dinheiro": "err503",
+      "Finanças para famílias": "err503",
+    });
+    assert.equal(
+      publicadosNovos(sim, antes).length,
+      1,
+      `preenchimento após a reserva\n${r2.stdout}`,
+    );
   } finally {
     sim.close();
   }

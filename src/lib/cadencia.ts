@@ -245,6 +245,36 @@ export function heartbeatSleepSeconds(
   return Math.min(HEARTBEAT_MAX_SLEEP_SECONDS, Math.max(30, seconds));
 }
 
+/**
+ * Reserva real da janela para o cluster aprovado (defeito de 27/12/2026):
+ * o conserto de 26/12 caía para um tema livre NA MESMA RODADA em que o
+ * item do cluster não publicava — o substituto fechava a janela, o item
+ * voltava na janela seguinte, falhava de novo e o cluster nunca avançava
+ * (27/12 fechou 2/2 fora do cluster; salário mínimo/MEI/IR seguem fora).
+ * Agora o preenchimento com tema livre só entra quando a reserva já teve
+ * chance real nesta janela: 90 min de janela aberta ou 4 tentativas de
+ * cluster registradas nela — ou na hora, se o motivo é cota/sem chave/
+ * nicho aguardando, porque esperar não muda esses desfechos. Antes disso
+ * a rodada tenta cluster/pendente e o heartbeat volta em ~5 min.
+ */
+export const RESERVA_CLUSTER_MINUTOS = 90;
+export const RESERVA_CLUSTER_TENTATIVAS = 4;
+export function podePreencherJanela(opcoes: {
+  windowStartedAt: string | null;
+  now: Date;
+  tentativasClusterNaJanela: number;
+  motivos: readonly string[];
+}): boolean {
+  const idadeMin = opcoes.windowStartedAt
+    ? (opcoes.now.getTime() - new Date(opcoes.windowStartedAt).getTime()) / 60_000
+    : 0;
+  if (idadeMin >= RESERVA_CLUSTER_MINUTOS) return true;
+  if (opcoes.tentativasClusterNaJanela >= RESERVA_CLUSTER_TENTATIVAS) return true;
+  return opcoes.motivos.some((m) =>
+    /limite de uso do Gemini|sem chave do Gemini|aguardando (?:cota|a hora)|nicho do item não encontrado/i.test(m),
+  );
+}
+
 /** Texto curto do estado, para log e Saúde do robô. */
 export function describeCadence(state: CadenceState): string {
   const hora = `${state.nextWindowHour}h`;

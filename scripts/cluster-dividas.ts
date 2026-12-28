@@ -130,11 +130,13 @@ interface NicheRow {
  * Tentativas de reprocessamento automático antes de a sequência seguir sem
  * o item. Era 6 até 2026-12-21: o item 5 (bets) caiu em revisão e queimou
  * a janela das 9h em reprocessamentos até ~9h58, quando o item 6 saiu.
- * Com 2, um item preso destrava na mesma janela e o próximo publica nela;
+ * Com 3, o pendente do cluster chega à tentativa de REESCRITA (a saída
+ * real do reprocessamento) antes de a sequência seguir sem ele — com 2,
+ * ele era pulado antes de reescrever e nunca avançava (27/12/2026).
  * o pendente continua sendo reprocessado fora da sequência (teto diário
  * próprio), sem publicar incompleto.
  */
-export const CLUSTER_MAX_TENTATIVAS_PENDENTE = 2;
+export const CLUSTER_MAX_TENTATIVAS_PENDENTE = 3;
 /** Idade máxima esperando revisão antes de a sequência seguir sem o item. */
 export const CLUSTER_MAX_ESPERA_HORAS = 48;
 
@@ -395,9 +397,20 @@ export async function prepararCluster(
 
 /** Nicho do item da vez vira o mais atrasado da fila (e sai de pausa, se estava). */
 async function forcarNicho(db: Db, niche: NicheRow, log: (msg: string) => void, rotulo = "📌 CLUSTER DÍVIDAS") {
-  const patch: Record<string, unknown> = {
-    next_run_at: new Date(Date.UTC(2020, 0, 1)).toISOString(),
-  };
+  const patch: Record<string, unknown> = {};
+  // next_run_at no futuro é espera real (cota do Gemini +60 min, reserva
+  // de 45 min, falha com espera crescente): resetar para 2020 fazia o
+  // robô bater na mesma chave sem cota a cada rodada (27/12/2026).
+  const esperaCurta =
+    niche.next_run_at &&
+    new Date(niche.next_run_at).getTime() > Date.now() &&
+    new Date(niche.next_run_at).getTime() - Date.now() <= 3 * 3_600_000;
+  if (!esperaCurta)
+    patch.next_run_at = new Date(Date.UTC(2020, 0, 1)).toISOString();
+  else
+    log(
+      `${rotulo}: nicho ${niche.name} aguardando a hora (${niche.next_run_at}); espera de cota/reserva respeitada, sem resetar a fila.`,
+    );
   if (niche.paused_reason) {
     patch.paused_reason = null;
     log(

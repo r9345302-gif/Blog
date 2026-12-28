@@ -195,8 +195,19 @@ test("referências: só fonte comprovada ou citada; INSS/DAS fora de artigo de m
     fontesRealmenteUsadas(cartao, fontes).map((f) => f.url),
     ["https://api.bcb.gov.br/sgs25477"],
   );
+  // 28/12: comprovação do auditor sozinha não basta quando a fonte tem
+  // valor literal e o texto não usa nenhum (INSS contribuição no artigo
+  // do consignado); com o valor no texto, entra.
   assert.deepEqual(
     fontesRealmenteUsadas(mercado, fontes, ["https://www.gov.br/inss/tabela"]).map((f) => f.url),
+    [],
+  );
+  assert.deepEqual(
+    fontesRealmenteUsadas(
+      "O MEI recolhe R$ 81,05 de contribuição ao INSS.",
+      fontes,
+      ["https://www.gov.br/inss/tabela"],
+    ).map((f) => f.url),
     ["https://www.gov.br/inss/tabela"],
   );
 });
