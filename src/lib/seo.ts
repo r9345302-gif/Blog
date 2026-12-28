@@ -77,7 +77,9 @@ export function seoHead(i: SeoInput): {
   const description = clampText(i.description, DESCRIPTION_MAX);
   const url = site?.origin ? `${site.origin}${pathPublico(i.path)}` : "";
   const imageRaw = i.image || site?.ogImage || "";
-  const image = isUrl(imageRaw) ? imageRaw : "";
+  // A OG antiga (og-pauta.png) tinha ponto preto e linha cinza e ficou em cache nos
+  // apps de mensagem; a nova sai do build como og-pauta-v2.png (URL nova fura o cache).
+  const image = isUrl(imageRaw) ? imageRaw.replace(/\/og-pauta\.png(\?.*)?$/, "/og-pauta-v2.png") : "";
   const meta: MetaTag[] = [
     { title },
     { name: "description", content: description },
@@ -89,8 +91,14 @@ export function seoHead(i: SeoInput): {
   if (name) meta.push({ property: "og:site_name", content: name });
   if (site?.lang) meta.push({ property: "og:locale", content: site.lang.replace("-", "_") });
   if (url) meta.push({ property: "og:url", content: url });
-  if (image)
+  if (image) {
     meta.push({ property: "og:image", content: image }, { name: "twitter:image", content: image });
+    if (image.endsWith("/og-pauta-v2.png"))
+      meta.push(
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+      );
+  }
   if (image && i.imageAlt?.trim())
     meta.push(
       { property: "og:image:alt", content: i.imageAlt.trim() },

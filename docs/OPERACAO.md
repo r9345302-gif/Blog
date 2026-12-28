@@ -291,7 +291,7 @@ Para refazer todas as capas (por exemplo, depois de mudar a qualidade), troque `
 
 ## Marca do site
 
-Os arquivos ficam em `public/`: `favicon.ico` (16 a 256 px), `icon-32.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (180 px, com fundo creme porque o iOS pinta de preto o que for transparente), `logo-mark.png` (240 px, usado no cabeçalho e no rodapé) e `og-pauta.png` (1200×630, imagem padrão de compartilhamento).
+Os arquivos ficam em `public/`: `favicon.ico` (16 a 256 px), `icon-32.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (180 px, com fundo creme porque o iOS pinta de preto o que for transparente), `logo-mark.png` (240 px, usado no cabeçalho e no rodapé) e `og-pauta.png` (1200×630, imagem de compartilhamento antiga) e `og-pauta-v2.png` (1200×630, imagem padrão atual: pauta. com ponto laranja da marca, sem linha cinza; escrita na saída do build a partir de `scripts/og-image-data.ts`, e `seoHead` troca a URL antiga pela v2 para furar cache de preview).
 
 O `head` declara os ícones e o `site.webmanifest` em `src/routes/__root.tsx`. A imagem de compartilhamento padrão é `site_settings.og_image_url`; cada artigo usa a própria capa quando existe.
 

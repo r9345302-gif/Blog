@@ -68,6 +68,14 @@ describe("seoHead", () => {
     expect(meta).toContainEqual({ property: "article:section", content: "Animes" });
     expect(meta.filter((x) => "property" in x && x.property === "article:tag")).toHaveLength(2);
   });
+  it("OG antiga vira og-pauta-v2.png para furar cache de preview", () => {
+    const { meta } = seoHead({ ...base, image: "https://pautablog.com.br/og-pauta.png" });
+    expect(meta).toContainEqual({
+      property: "og:image",
+      content: "https://pautablog.com.br/og-pauta-v2.png",
+    });
+    expect(meta).toContainEqual({ property: "og:image:width", content: "1200" });
+  });
   it("descrição longa vai até 155", () => {
     const { meta } = seoHead({ ...base, description: "palavra ".repeat(40) });
     const d = meta.find((x) => "name" in x && x.name === "description") as { content: string };

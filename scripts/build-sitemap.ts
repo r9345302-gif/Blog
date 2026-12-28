@@ -185,3 +185,12 @@ if (/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(siteLang) && siteLang !== "pt-BR") {
   walk(out);
   console.log(`idioma do site: lang="${siteLang}" aplicado em ${changed} página(s)`);
 }
+
+// Imagem OG padrão nova (ponto laranja da marca, sem linha cinza): escrita na saída
+// como og-pauta-v2.png porque o push de código só aceita texto (base64 em og-image-data.ts)
+// e URL nova fura o cache de preview dos apps de mensagem.
+{
+  const { OG_PAUTA_PNG_BASE64 } = await import("./og-image-data.ts");
+  writeFileSync(join(out, "og-pauta-v2.png"), Buffer.from(OG_PAUTA_PNG_BASE64, "base64"));
+  console.log("og: og-pauta-v2.png escrita na saída");
+}
