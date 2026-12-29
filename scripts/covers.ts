@@ -41,6 +41,8 @@ export interface CoverOptions {
   cloudflare?: { accountId?: string | null; token?: string | null } | null;
   /** Manutenção: troca capas do Pexels já existentes pela ilustração padrão (sem fallback). */
   replacePexels?: boolean;
+  /** Conferência visual pós-geração injetável nos testes: true = tem texto/letra/número. */
+  checkCoverText?: (img: { data: Buffer; mime: string }) => Promise<boolean | null>;
 }
 
 interface Img {
@@ -101,13 +103,58 @@ export const PAUTA_COVER_STYLE =
   "flat editorial illustration, burnt orange background, cream and deep teal shapes, thick black outlines, " +
   "flat colors, subtle grain texture, small sparkle accents, dotted pattern detail, clean centered composition";
 
-/** Prompt final da capa ilustrada: assunto do artigo (em inglês) + estilo fixo do Pauta. Sem texto na imagem. */
+/**
+ * Cena segura: objeto que normalmente carrega escrita (prédio de banco, placa, livro, tela,
+ * calendário, documento, cartão, calculadora, moeda com símbolo) faz o modelo inventar letreiro
+ * errado — foi assim que nasceram "BAANK" com "$" (consignado, 29/12) e "SALK MAW" (guia).
+ * A troca é determinística, antes do prompt: a cena vira objeto simples de superfície lisa.
+ */
+const CENA_RISCO: [RegExp, string][] = [
+  [/\bbank building\b|\bbank facade\b|\bbuilding facade\b|\bstorefront\b|\bshop front\b/gi, "a cozy home desk"],
+  [/\bbank\b/gi, "a cozy home desk"],
+  [/\bdollar signs?\b|\bcurrency symbols?\b|\bcoins? with symbols?\b/gi, "plain blank coins"],
+  [/\bsignage\b|\bsigns?\b|\bbillboards?\b|\bposters?\b|\bbanners?\b|\bplacards?\b/gi, "a plain blank wall"],
+  [/\bcalendars?\b|\bplanners?\b|\bagendas?\b/gi, "a plain blank sheet of paper"],
+  [/\bbooks?\b|\bnotebooks?\b|\bnewspapers?\b|\bmagazines?\b|\bdocuments?\b|\bcontracts?\b|\binvoices?\b|\breceipts?\b|\bletters?\b/gi, "a plain blank sheet of paper"],
+  [/\bsmartphone screens?\b|\bphone screens?\b|\bcomputer screens?\b|\bscreens?\b|\bapp interfaces?\b|\bwebsites?\b/gi, "a plain blank rounded rectangle"],
+  [/\bcredit cards?\b|\bdebit cards?\b|\bbank cards?\b|\bcards?\b/gi, "a plain wallet"],
+  [/\bcalculators?\b/gi, "a glass jar with plain blank coins"],
+  [/\bprice tags?\b|\btags?\b|\blabels?\b/gi, "a plain ribbon"],
+  [/\bcharts? with labels?\b|\bgraphs? with labels?\b/gi, "a simple rising shape"],
+  [/\bclocks? with numbers?\b/gi, "a plain round clock with simple hands and no numbers"],
+  // Assunto pode cair no título em português quando não há cover_hint/photo_keyword.
+  [/\bprédio do banco\b|\bfachada\b|\bbanco\b/gi, "a cozy home desk"],
+  [/\bplacas?\b|\bcartazes?\b|\bletreiros?\b/gi, "a plain blank wall"],
+  [/\bcalendários?\b|\blivros?\b|\bdocumentos?\b|\bcontratos?\b|\bfaturas?\b|\bboletos?\b/gi, "a plain blank sheet of paper"],
+  [/\btelas?\b|\bcelular\b|\bcomputador\b/gi, "a plain blank rounded rectangle"],
+  [/\bcartões?\b|\bcartão\b/gi, "a plain wallet"],
+  [/\bcalculadoras?\b/gi, "a glass jar with plain blank coins"],
+];
+
+export function cenaSeguraCapa(subject: string): string {
+  let clean = String(subject ?? "")
+    .replace(/["“”«»][^"“”«»]{1,80}["“”«»]/g, " ") // texto citado no assunto vira letreiro
+    .replace(/[$€£¥%]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  for (const [re, troca] of CENA_RISCO) clean = clean.replace(re, troca);
+  clean = clean.replace(/\s+/g, " ").replace(/\s+([,.;])/g, "$1").trim().slice(0, 600);
+  return clean || "a wallet, plain blank coins and a small potted plant on a cozy desk at home";
+}
+
+/** Prompt final da capa ilustrada: cena segura + estilo fixo. Anti-texto repetido e explícito:
+ * pedido único no fim não segurava o modelo quando a cena tinha superfície de escrita. */
 export function buildIllustratedCoverPrompt(subject: string): string {
-  const clean = String(subject ?? "").replace(/\s+/g, " ").trim().slice(0, 600) || "personal finance at home";
+  const clean = cenaSeguraCapa(subject);
   return (
     `Blog cover illustration about: ${clean}. Style: ${PAUTA_COVER_STYLE}. ` +
-    "Wide horizontal 16:9 composition with the main subject centered and safe margins on all sides. " +
-    "No text, no letters, no numbers, no logos, no watermark, no real people, no celebrities."
+    "Wide horizontal 16:9 composition, main subject centered, safe margins on all sides, " +
+    "crisp clean vector shapes, sharp outlines, high detail, simple uncluttered scene. " +
+    "Absolutely no writing of any kind anywhere in the image: no text, no letters, no alphabet, " +
+    "no words, no numbers, no digits, no symbols, no currency signs, no logos, no signage, " +
+    "no labels, no captions, no typography and no pseudo-text scribbles. Every surface is " +
+    "completely blank and plain. No building facades, no signs, no books, no documents, " +
+    "no calendars, no screens and no cards. No watermark, no real people, no celebrities."
   ).slice(0, 2000);
 }
 
@@ -220,13 +267,14 @@ export async function generateCloudflare(
   const cfg = cloudflareConfig(env, fromDb);
   if (!cfg) throw new Error("Faltam o Account ID e o token da Cloudflare (Configurações gerais → Capas ilustradas).");
   // FLUX.1 schnell no Workers AI aceita só prompt + steps (sem width/height) e devolve JPEG quadrado
-  // em base64; o recorte 16:9 é feito depois, no optimize(). 6 steps: qualidade boa gastando poucos neurons.
+  // em base64; o recorte 16:9 é feito depois, no optimize(). 8 steps é o máximo do modelo e cabe
+  // na cota gratuita com folga no ritmo do blog (teto próprio de 20 capas/dia).
   const res = await fetchImpl(
     `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfg.accountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
     {
       method: "POST",
       headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: prompt.slice(0, 2000), steps: 6 }),
+      body: JSON.stringify({ prompt: prompt.slice(0, 2000), steps: 8 }),
       signal: AbortSignal.timeout(120_000),
     },
   );
@@ -250,6 +298,58 @@ export async function generateCloudflare(
   return { data, mime: valid.mime };
 }
 
+/**
+ * Conferência visual pós-geração: o modelo de texto do Gemini (multimodal, mesma chave do robô)
+ * olha a capa e diz se há texto/letra/número/símbolo. Prompt sozinho não é trava — "BAANK"
+ * passou com "no text" no prompt. Melhor esforço: erro/cota na conferência devolve null e a
+ * capa é aceita (imagem nunca bloqueia publicação); texto detectado regenera uma vez com cena
+ * genérica segura e, persistindo, cai no fallback/ mantém a capa atual.
+ */
+export async function capaTemTexto(
+  apiKey: string,
+  model: string,
+  img: { data: Buffer; mime: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean | null> {
+  if (!apiKey || !model) return null;
+  try {
+    const res = await fetchImpl(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [{
+            role: "user",
+            parts: [
+              { text: "Look at this illustration. Does it contain ANY text, letters, words, numbers, digits, currency symbols, logos, signage or pseudo-text scribbles anywhere, even small or distorted? Answer only with JSON." },
+              { inlineData: { mimeType: img.mime, data: img.data.toString("base64") } },
+            ],
+          }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "object",
+              properties: { has_text: { type: "boolean" }, evidence: { type: "string" } },
+              required: ["has_text"],
+            },
+            temperature: 0,
+          },
+        }),
+        signal: AbortSignal.timeout(60_000),
+      },
+    );
+    if (!res.ok) return null;
+    const json: any = await res.json().catch(() => null);
+    const text = json?.candidates?.[0]?.content?.parts?.find((p: any) => p?.text)?.text;
+    if (!text) return null;
+    const parsed = JSON.parse(text);
+    return typeof parsed?.has_text === "boolean" ? parsed.has_text : null;
+  } catch {
+    return null;
+  }
+}
+
 async function generatePollinations(prompt: string, fetchImpl: typeof fetch = fetch): Promise<{ data: Buffer; mime: string }> {
   const res = await fetchImpl(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1500))}?width=1280&height=720&nologo=true`, { signal: AbortSignal.timeout(120_000) });
   if (res.status === 429) throw new QuotaError("Pollinations: muitos pedidos (429).");
@@ -266,11 +366,13 @@ async function optimize(src: Buffer, mime: string): Promise<{ full: Img; thumb: 
     const sharp = (await import("sharp")).default;
     const full = await sharp(src)
       .resize({ width: 1280, height: 720, fit: "cover", position: "centre" })
-      .webp({ quality: 76 })
+      .sharpen({ sigma: 0.6 })
+      .webp({ quality: 84 })
       .toBuffer();
     const thumb = await sharp(src)
       .resize({ width: 480, height: 270, fit: "cover", position: "centre" })
-      .webp({ quality: 72 })
+      .sharpen({ sigma: 0.5 })
+      .webp({ quality: 80 })
       .toBuffer();
     return { full: { data: full, type: "image/webp", ext: "webp" }, thumb: { data: thumb, type: "image/webp", ext: "webp" } };
   } catch (e) {
@@ -291,12 +393,21 @@ async function upload(db: DB, path: string, img: Img): Promise<string> {
  * pela ilustração. Capa ilustrada ("Ilustração: Pauta"), capa manual ou de outra origem nunca é
  * trocada — sem crédito/URL do Pexels, não é candidata.
  */
-/** Guia em destaque da home: a capa antiga tem texto sem sentido ("SALK MAW")
- * gerado na ilustração. A manutenção regenera uma única vez (URL v2 marca o
- * feito e tira da fila) com cena sem prédio/placa, onde texto costuma nascer. */
+/** Capas com texto errado conhecido regeneram uma única vez na manutenção (URL -v2 marca o
+ * feito e tira da fila), com cena sem superfície de escrita: guia em destaque tinha "SALK MAW"
+ * (já regenerada, v2 limpa conferida em 29/12) e consignado saiu com "BAANK" e "$" no prédio. */
 export const GUIA_DESTAQUE_SLUG = "primeiro-salario-como-organizar";
+export const CAPAS_REGENERAR_UMA_VEZ: Record<string, string> = {
+  [GUIA_DESTAQUE_SLUG]:
+    "an open wallet with plain blank coins, a small potted plant and a plain blank sheet of paper, cozy desk at home",
+  "emprestimo-consignado-vale-a-pena-para-quitar-cartao":
+    "an open wallet with plain blank coins, a small potted plant and scissors cutting a plain unmarked ribbon, cozy desk at home",
+};
+export function capaPrecisaRegenerarUmaVez(post: { slug?: string; cover_url?: string | null }): boolean {
+  return !!post.slug && post.slug in CAPAS_REGENERAR_UMA_VEZ && !String(post.cover_url ?? "").includes("-v2.");
+}
 export function capaGuiaPrecisaRegenerar(post: { slug?: string; cover_url?: string | null }): boolean {
-  return post.slug === GUIA_DESTAQUE_SLUG && !String(post.cover_url ?? "").includes("-v2.");
+  return post.slug === GUIA_DESTAQUE_SLUG && capaPrecisaRegenerarUmaVez(post);
 }
 
 export function isPexelsCover(post: { cover_url?: string | null; cover_credit?: string | null }): boolean {
@@ -365,14 +476,14 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
         .limit(budget + 6);
       const vistos = new Set(posts.map((p: any) => p.id));
       for (const p of comPexels ?? []) if (!vistos.has(p.id) && isPexelsCover(p)) posts.push(p);
-      const { data: guia } = await o.db
+      const { data: regenerar } = await o.db
         .from("posts")
         .select(cols)
         .in("status", ["published", "pending"])
-        .eq("slug", GUIA_DESTAQUE_SLUG)
-        .limit(1);
-      for (const p of guia ?? [])
-        if (!vistos.has(p.id) && capaGuiaPrecisaRegenerar(p)) posts.push(p);
+        .in("slug", Object.keys(CAPAS_REGENERAR_UMA_VEZ))
+        .limit(Object.keys(CAPAS_REGENERAR_UMA_VEZ).length);
+      for (const p of regenerar ?? [])
+        if (!vistos.has(p.id) && capaPrecisaRegenerarUmaVez(p)) posts.push(p);
     }
   }
   let made = 0;
@@ -399,13 +510,29 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
       if (illustrated) {
         // Assunto em inglês (cover_description do pipeline); estilo fixo do Pauta por cima.
         const subject =
-          p.slug === GUIA_DESTAQUE_SLUG
-            ? "an open wallet with coins, a small potted plant and a plain calendar page with no writing, cozy desk at home, absolutely no buildings, signs, letters or numbers"
-            : String(p.cover_hint || p.photo_keyword || p.title || "").trim();
+          CAPAS_REGENERAR_UMA_VEZ[p.slug] ??
+          String(p.cover_hint || p.photo_keyword || p.title || "").trim();
+        const gerarConferindo = async (cena: string) => {
+          const gerada = await generateCloudflare(buildIllustratedCoverPrompt(cena), env, fetchImpl, o.cloudflare);
+          const temTexto = o.checkCoverText
+            ? await o.checkCoverText(gerada)
+            : await capaTemTexto(o.apiKey, o.textModel, gerada, fetchImpl);
+          return { gerada, temTexto };
+        };
         try {
-          img = await generateCloudflare(buildIllustratedCoverPrompt(subject), env, fetchImpl, o.cloudflare);
+          const primeira = await gerarConferindo(subject);
+          img = primeira.gerada;
+          if (primeira.temTexto === true) {
+            console.warn(`  capa com texto detectado, regenerando com cena genérica segura: ${p.title}`);
+            const segunda = await gerarConferindo(
+              "a wallet, plain blank coins and a small potted plant on a cozy desk at home",
+            );
+            if (segunda.temTexto === true) throw new Error("capa gerada com texto/letra detectado duas vezes");
+            img = segunda.gerada;
+          }
         } catch (e1) {
           if (!o.replacePexels || e1 instanceof QuotaError) throw e1;
+          if (e1 instanceof Error && /texto\/letra detectado/.test(e1.message)) throw e1;
           img = await generateCloudflare(buildIllustratedCoverPrompt(subject), env, fetchImpl, o.cloudflare);
         }
         alt = `Ilustração sobre ${String(p.title ?? "").trim()}`.slice(0, 200);
@@ -431,7 +558,7 @@ Escreva:
       }
       const trocouPexels = isPexelsCover(p);
       const { full, thumb } = await optimize(img.data, img.mime);
-      const versao = p.slug === GUIA_DESTAQUE_SLUG ? "-v2" : "";
+      const versao = p.slug in CAPAS_REGENERAR_UMA_VEZ ? "-v2" : "";
       const coverUrl = await upload(o.db, `covers/${p.slug}${versao}.${full.ext}`, full);
       const thumbUrl = thumb ? await upload(o.db, `thumbs/${p.slug}${versao}.${thumb.ext}`, thumb) : "";
       await o.db

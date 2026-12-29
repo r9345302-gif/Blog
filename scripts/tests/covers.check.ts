@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildIllustratedCoverPrompt,
+  capaPrecisaRegenerarUmaVez,
+  capaTemTexto,
+  cenaSeguraCapa,
   cloudflareConfig,
   generateCloudflare,
   imageProvider,
@@ -126,7 +129,8 @@ test("prompt da capa: estilo fixo do Pauta, assunto em inglês e sem texto na im
   assert.ok(prompt.includes("burnt orange"));
   assert.ok(prompt.includes("thick black outlines"));
   assert.ok(prompt.includes("glass jar with coins"));
-  assert.ok(prompt.includes("No text, no letters, no numbers"));
+  assert.ok(prompt.includes("no text, no letters"));
+  assert.ok(prompt.includes("no numbers, no digits"));
 });
 
 test("secrets da Cloudflare: nome oficial CLOUDFLARE_API_TOKEN e alias antigo aceito", () => {
@@ -152,6 +156,12 @@ test("sucesso: Cloudflare gera, sobe pro Storage e grava crédito Ilustração: 
   let seenUrl = "";
   let seenBody: any = null;
   const fetchImpl = async (url: any, init: any) => {
+    if (String(url).includes("generativelanguage")) {
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ has_text: false }) }] } }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     seenUrl = String(url);
     seenBody = JSON.parse(init.body);
     assert.equal(init.headers.Authorization, "Bearer tok");
@@ -167,6 +177,7 @@ test("sucesso: Cloudflare gera, sobe pro Storage e grava crédito Ilustração: 
   assert.equal(made, 1);
   assert.ok(seenUrl.includes("/accounts/acc/ai/run/@cf/black-forest-labs/flux-1-schnell"));
   assert.ok(seenBody.prompt.includes("burnt orange"));
+  assert.equal(seenBody.steps, 8); // máximo do FLUX schnell, cabe na cota gratuita
   assert.equal(seenBody.width, undefined); // FLUX schnell não aceita width/height
   assert.ok(db.uploads.some((u) => u.startsWith("covers/reserva-de-emergencia.")));
   assert.ok(String((posts[0] as any).cover_url).includes("covers/reserva-de-emergencia."));
@@ -256,6 +267,9 @@ test("sucesso lendo a chave do banco, sem nenhum secret no ambiente", async () =
   const jpeg = await fakeJpeg();
   let seenUrl = "";
   const fetchImpl = async (url: any, init: any) => {
+    if (String(url).includes("generativelanguage")) {
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ has_text: false }) }] } }] }), { status: 200 });
+    }
     seenUrl = String(url);
     assert.equal(init.headers.Authorization, "Bearer " + "tok-banco-secreto");
     return new Response(JSON.stringify({ success: true, result: { image: jpeg.toString("base64") } }), {
@@ -378,4 +392,75 @@ test("capa do guia em destaque regenera uma vez (URL v2 tira da fila)", () => {
   assert.equal(capaGuiaPrecisaRegenerar({ slug: GUIA_DESTAQUE_SLUG, cover_url: "https://x/covers/guia.webp" }), true);
   assert.equal(capaGuiaPrecisaRegenerar({ slug: GUIA_DESTAQUE_SLUG, cover_url: "https://x/covers/guia-v2.webp" }), false);
   assert.equal(capaGuiaPrecisaRegenerar({ slug: "outro", cover_url: "https://x/covers/outro.webp" }), false);
+});
+
+test("cena segura: superfície de escrita sai da cena antes do prompt (BAANK/SALK MAW)", () => {
+  const cena = cenaSeguraCapa('a bank building with a "BAANK" sign, calculator, credit card and dollar sign coins');
+  assert.ok(!/bank|sign|calculator|credit card|dollar|BAANK/i.test(cena), cena);
+  const pt = cenaSeguraCapa("prédio do banco com placa, fatura e cartão");
+  assert.ok(!/banco|placa|fatura|cartão/i.test(pt), pt);
+  const prompt = buildIllustratedCoverPrompt("bank building facade with signage and a calendar");
+  assert.ok(!/bank building|signage|calendar/i.test(prompt.split("Absolutely")[0]!), prompt);
+  assert.ok(prompt.includes("Absolutely no writing of any kind"));
+  assert.ok(prompt.includes("pseudo-text scribbles"));
+  assert.ok(prompt.includes("Every surface is completely blank"));
+});
+
+test("conferência visual: has_text do Gemini; erro vira null e não bloqueia", async () => {
+  const img = { data: Buffer.alloc(9000, 1), mime: "image/jpeg" };
+  const sim = async () =>
+    new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ has_text: true, evidence: "BAANK" }) }] } }] }), { status: 200 });
+  assert.equal(await capaTemTexto("k", "m", img, sim as any), true);
+  const erro = async () => new Response("boom", { status: 500 });
+  assert.equal(await capaTemTexto("k", "m", img, erro as any), null);
+  assert.equal(await capaTemTexto("", "m", img, sim as any), null);
+});
+
+test("texto detectado na capa regenera uma vez com cena genérica segura", async () => {
+  const posts = [post()];
+  const db = fakeDb(posts);
+  const jpeg = await fakeJpeg();
+  let geracoes = 0;
+  const prompts: string[] = [];
+  const fetchImpl = async (url: any, init: any) => {
+    assert.ok(String(url).includes("api.cloudflare.com"));
+    geracoes++;
+    prompts.push(JSON.parse(init.body).prompt);
+    return new Response(JSON.stringify({ success: true, result: { image: jpeg.toString("base64") } }), { status: 200 });
+  };
+  let conferencias = 0;
+  const made = await makeCovers(baseOpts(db, {
+    env: { CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" },
+    fetchImpl,
+    checkCoverText: async () => ++conferencias === 1,
+  }) as any);
+  assert.equal(made, 1);
+  assert.equal(geracoes, 2);
+  assert.ok(prompts[1]!.includes("plain blank coins"));
+  assert.equal((posts[0] as any).cover_credit, "Ilustração: Pauta");
+});
+
+test("texto detectado duas vezes cai no fallback Pexels, nunca publica a capa errada", async () => {
+  const posts = [post()];
+  const db = fakeDb(posts);
+  const jpeg = await fakeJpeg();
+  const fetchImpl = async (url: any) =>
+    String(url).includes("api.cloudflare.com")
+      ? new Response(JSON.stringify({ success: true, result: { image: jpeg.toString("base64") } }), { status: 200 })
+      : pexelsOk();
+  const made = await makeCovers(baseOpts(db, {
+    env: { CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" },
+    fetchImpl,
+    checkCoverText: async () => true,
+  }) as any);
+  assert.equal(made, 1);
+  assert.equal((posts[0] as any).cover_credit, "Foto: Ana / Pexels");
+});
+
+test("consignado com BAANK regenera uma vez; guia v2 limpa fica fora da fila", () => {
+  const slug = "emprestimo-consignado-vale-a-pena-para-quitar-cartao";
+  assert.equal(capaPrecisaRegenerarUmaVez({ slug, cover_url: `https://x/covers/${slug}.webp` }), true);
+  assert.equal(capaPrecisaRegenerarUmaVez({ slug, cover_url: `https://x/covers/${slug}-v2.webp` }), false);
+  assert.equal(capaPrecisaRegenerarUmaVez({ slug: GUIA_DESTAQUE_SLUG, cover_url: "https://x/covers/guia-v2.webp" }), false);
+  assert.equal(capaPrecisaRegenerarUmaVez({ slug: "outro", cover_url: "https://x/covers/outro.webp" }), false);
 });
