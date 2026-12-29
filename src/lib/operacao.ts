@@ -50,14 +50,23 @@ export const JOB_PRIORITY: Record<JobKind, number> = {
 };
 
 /**
- * Chave de idempotência: radar uma vez por hora (não encher pipeline_runs
- * de snapshot repetido); fatos/capas uma por enfileiramento, com a
- * duplicação evitada pela checagem de trabalho igual queued/running em
- * enqueueJob — concluído, a próxima rodada enfileira de novo no ritmo atual.
+ * Chave de idempotência por janela de tempo (30/12/2026, cota do Supabase
+ * Free estourada em egress/logs): manutenção não precisa rodar a cada
+ * heartbeat de ~10 min. Radar e completar fatos a cada 6 h (4×/dia);
+ * capas a cada 3 h, para a troca do fallback não esperar o dia inteiro.
+ * Dentro da janela, trabalho concluído não é reenfileirado: o insert
+ * bate na chave única e a rodada segue sem ler o banco à toa.
  */
+export const JOB_WINDOW_HOURS: Record<JobKind, number> = {
+  radar: 6,
+  completar_fatos: 6,
+  capas: 3,
+};
+
 export function jobIdempotencyKey(kind: JobKind, now: Date): string {
-  if (kind === "radar") return `radar:${now.toISOString().slice(0, 13)}`;
-  return `${kind}:${now.getTime()}`;
+  const hours = JOB_WINDOW_HOURS[kind];
+  const bucket = Math.floor(now.getTime() / (hours * 3_600_000));
+  return `${kind}:${bucket}`;
 }
 
 /** Espera crescente entre tentativas de um trabalho: 5, 15, 45 min (teto 2 h). */

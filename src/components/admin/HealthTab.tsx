@@ -18,7 +18,7 @@ import {
 
 const db = () => supabase!;
 const STALE_MIN = 60; // o robô tenta a cada ~5 min; 1 h sem nada já merece atenção
-const REFRESH = 60_000;
+const REFRESH = 300_000; // 5 min (30/12/2026: polling de 1 min pesava egress/logs do Supabase)
 
 interface RobotStatus {
   last_run_at: string | null;
@@ -190,14 +190,22 @@ export function HealthTab() {
     queryFn: async () => {
       const since = startOfLocalDay(new Date()).toISOString();
       const [jobs, ai, posts] = await Promise.all([
-        db().from("editorial_jobs").select("*").order("created_at", { ascending: false }).limit(100),
-        db().from("ai_usage").select("*").gte("created_at", since).limit(1000),
+        db()
+          .from("editorial_jobs")
+          .select("id,kind,status,attempts,max_attempts,locked_until,created_at,last_error,result")
+          .order("created_at", { ascending: false })
+          .limit(50),
+        db()
+          .from("ai_usage")
+          .select("provider,model,task,status,total_tokens,neurons_estimate,latency_ms,error,created_at")
+          .gte("created_at", since)
+          .limit(500),
         db()
           .from("posts")
           .select("slug,title,status,created_at,published_at,cover_url,cover_credit,hero_facts,meta_description")
           .in("status", ["published", "pending"])
           .order("created_at", { ascending: false })
-          .limit(300),
+          .limit(200),
       ]);
       return {
         missing: !!(jobs.error || ai.error),

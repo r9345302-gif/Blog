@@ -517,3 +517,32 @@ antigas tenham caído — medir por consulta/página em janelas de 7/28 dias.
 **100% automático, sem revisão humana (2026-12-29, preparado, aguardando cartão).** Decisão de Augusto: "não quero revisar nada, quero que tudo vá 100% automático". `require_review`/`sensitive` do nicho não seguram mais publicação (sensível mantém o aviso no texto). Defeito conhecido (auditoria, acento, estrutura, mecânico, 3 dados, caractere estrangeiro, texto incompleto, cópia/fonte) dispara reparo automático: saneamento + até 2 reescritas corrigindo o motivo, com reauditoria completa a cada volta. Persistindo, o rascunho é **descartado sem gravar pendente e sem publicar defeituoso**; subtema não é marcado usado e a janela cai para o próximo candidato na mesma rodada (reserva do cluster intacta). Pendente antigo: reescrita já na 1ª tentativa de reprocessamento; na 4ª, persistindo, descarta e libera o subtema para regeração. Painel renomeia a fila para "reparo automático"; alertas de fila/pendente preso viram log, sem chamar humano. Trade-off declarado: sem olho humano em tema YMYL, a proteção é só a auditoria automática — defeito que ela não detecta publica; em troca, nada acumula em "Revisar e publicar" e a janela não fica refém de um item. Regressão em `scripts/tests/automatico.check.ts` + expectativas atualizadas em pipeline/sources/revisao.
 
 **Fase 1 inspirada no DeskcommCRM — fila, radar e telemetria de IA (29/12/2026, preparado, aguardando cartão).** Augusto aprovou adaptar as lógicas de operação (não o produto CRM/WhatsApp). Três peças, sem tocar cadência, reserva do cluster ou 100% automático: (1) **fila explícita de manutenção** (`editorial_jobs`, patch 014): completar fatos, capas e radar viram trabalhos com prioridade, tentativas, espera crescente (5/15/45 min), reserva atômica (`claim_editorial_jobs`, só `service_role`), idempotência (trabalho igual queued/running não duplica; radar 1×/hora) e motivo/resultado gravados; esgotado vira `dead` e aparece no radar, nunca some em silêncio. Publicação NÃO entra na fila. (2) **Radar editorial** na Saúde do robô + snapshot horário em `pipeline_runs` (passo `radar`): robô parado, janela aberta sem artigo, reparo envelhecendo, sem capa, capa ainda no fallback Pexels, menos de 3 dados, meta curta, trabalho esgotado/aguardando, cota de IA e nicho pausado — tudo resolvido pelo robô sozinho, sem fila de revisão humana. (3) **Telemetria/orçamento de IA por tarefa** (`ai_usage`): cada chamada Gemini/Cloudflare registra provedor, modelo, tarefa (gerar/reescrever/auditar/seo/ideias/dados/estrutura/capa/conferência visual), status ok/erro/cota, tokens (usageMetadata) ou neurons estimados (~118/capa FLUX 8 steps) e latência — sem chave, prompt ou texto. Orçamento diário generoso por tarefa (`AI_DAILY_BUDGET`, ajustável por env `AI_BUDGET_<TAREFA>`); estourado vira `QuotaError` da tarefa e a janela cai para o próximo candidato/fallback, como cota normal. **Patch 014 pode rodar antes ou depois do código**: sem as tabelas, o robô cai no comportamento anterior (manutenção direta, sem telemetria) e a Saúde só mostra o aviso para rodar o patch. Regressão em `scripts/tests/fase1.check.ts`; simulação do robô ganhou as tabelas/RPC. Limite honesto: neurons são estimativa, orçamento conta chamadas (não custo em dinheiro, provedores gratuitos) e a fila cobre manutenção — publicação continua no fluxo da janela.
+
+## Cota do Supabase Free (30/12/2026)
+
+Egress estourou 8,688/5 GB (174%) e log ingestion 1,689/1 GB (169%) no ciclo
+11/12–11/01, com restrição anunciada para 26/01/2027 se continuar acima.
+Causas: capas servidas pelo Storage sem cache (`private, no-cache`) a cada
+visita; manutenção relendo o conteúdo de todos os posts a cada heartbeat;
+prerender relendo settings/nichos/listas por página a cada deploy; polling
+do painel de saúde de 1 em 1 min. Reduções aplicadas, sem mudar cadência,
+reserva do cluster nem o 100% automático:
+
+- Capas/miniaturas são baixadas uma vez por deploy e servidas pelo GitHub
+  Pages (`capas-local/`, ver `scripts/localizar-capas.ts`); falha de download
+  mantém a URL do Storage. Navegação interna que busca dados novos no
+  navegador ainda pode carregar capa pelo Storage.
+- Manutenção espaçada por janela de idempotência: radar e completar fatos
+  a cada 6 h, capas a cada 3 h (antes: a cada rodada do heartbeat).
+- Cache de leitura no servidor durante o prerender (settings, nichos,
+  listas, artigo, contagens): uma consulta por build, não por página.
+- Consultas enxutas: alerta de fila sem conteúdo e uma vez por rodada;
+  settings/secret só com as colunas usadas; radar/painel com limites menores;
+  polling da Saúde do robô a cada 5 min.
+- Retenção: `pipeline_runs`/`ai_usage` apagados após 90 dias e trabalhos
+  concluídos/esgotados após 30 dias, na rodada do radar.
+- Não mexer: heartbeat de ~10 min fora da janela sustenta as janelas de
+  9h/15h sem depender do schedule do GitHub; reduzir a frequência dele
+  troca cota por risco de janela perdida. O deploy diário agendado
+  (06:00 UTC) reconstrói o site mesmo sem mudança — removê-lo exige editar
+  o workflow pelo navegador.

@@ -265,9 +265,17 @@ export async function radarSnapshot(
       .select("slug,title,status,created_at,published_at,cover_url,cover_credit,hero_facts,meta_description")
       .in("status", ["published", "pending"])
       .order("created_at", { ascending: false })
-      .limit(300),
-    db.from("editorial_jobs").select("*").order("created_at", { ascending: false }).limit(100),
-    db.from("ai_usage").select("*").gte("created_at", since).limit(1000),
+      .limit(200),
+    db
+      .from("editorial_jobs")
+      .select("id,kind,status,attempts,max_attempts,locked_until,created_at,last_error")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    db
+      .from("ai_usage")
+      .select("task,status,total_tokens,neurons_estimate,latency_ms,created_at")
+      .gte("created_at", since)
+      .limit(500),
     db.from("niches").select("name,active,paused_reason,next_run_at"),
     db.from("robot_status").select("last_run_at").eq("id", 1).maybeSingle(),
   ]);
@@ -283,11 +291,33 @@ export async function radarSnapshot(
   });
 }
 
+/**
+ * Retenção dos logs operacionais (30/12/2026): pipeline_runs/ai_usage/
+ * editorial_jobs cresciam para sempre. O radar (a cada 6 h) apaga o que
+ * passou da janela útil — tentativas de cluster/reprocesso olham dias,
+ * não meses. Falha de limpeza nunca derruba a rodada.
+ */
+export async function pruneOperationalLogs(db: DB, now = new Date()): Promise<void> {
+  const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
+  try {
+    await db.from("pipeline_runs").delete().lt("created_at", daysAgo(90));
+    await db.from("ai_usage").delete().lt("created_at", daysAgo(90));
+    await db
+      .from("editorial_jobs")
+      .delete()
+      .in("status", ["done", "dead"])
+      .lt("created_at", daysAgo(30));
+  } catch {
+    /* retenção é faxina, não caminho crítico */
+  }
+}
+
 /** Handler do trabalho "radar": grava o snapshot em pipeline_runs (passo radar). */
 export async function runRadarJob(
   db: DB,
   opts: { windowOpenWithoutPost?: boolean; windowLabel?: string } = {},
 ): Promise<Record<string, unknown>> {
+  await pruneOperationalLogs(db);
   const items = await radarSnapshot(db, opts);
   const criticos = items.filter((i) => i.severity === "critico");
   const resumo = items.map((i) => `[${i.severity}] ${i.title} (${i.count})`).join(" · ");

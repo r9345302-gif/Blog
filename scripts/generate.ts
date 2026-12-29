@@ -274,9 +274,24 @@ async function pendingQueue(): Promise<PendingRow[]> {
  * 2026-12-17): avisa quando passa de 3 posts ou o mais antigo passa de 48 h.
  * O aviso é deduplicado por 24 h para a mesma fila (registro em pipeline_runs).
  */
+let alertQueueChecked = false;
 async function alertPendingQueue() {
+  // Uma conferência por rodada basta (30/12/2026, cota do Supabase): o
+  // aviso já é deduplicado por 24 h e a fila não muda de tamanho entre as
+  // chamadas da mesma rodada a ponto de justificar reler tudo 3 vezes.
+  if (alertQueueChecked) return;
+  alertQueueChecked = true;
   try {
-    const fila = await pendingQueue();
+    // Consulta enxuta: o alerta só precisa de id/título/slug/idade — o
+    // conteúdo inteiro dos pendentes era lido a cada heartbeat à toa.
+    const { data: filaData, error: filaErr } = await db
+      .from("posts")
+      .select("id,niche_id,title,slug,created_at")
+      .eq("status", "pending")
+      .order("created_at", { ascending: true })
+      .limit(100);
+    if (filaErr) throw filaErr;
+    const fila = (filaData ?? []) as PendingRow[];
     if (!fila.length) return;
     const oldest = fila[0]!;
     const ageHours = (Date.now() - new Date(oldest.created_at).getTime()) / 3_600_000;
@@ -441,8 +456,16 @@ async function main() {
   let fatosAtualizados = 0;
   try {
     await beat({ last_run_at: new Date().toISOString() });
-    const { data: secret } = await db.from("secret_settings").select("*").eq("id", 1).single();
-    const { data: settings } = await db.from("site_settings").select("*").eq("id", 1).single();
+    const { data: secret } = await db
+      .from("secret_settings")
+      .select("cloudflare_account_id,cloudflare_api_token,pexels_api_key,unsplash_access_key")
+      .eq("id", 1)
+      .single();
+    const { data: settings } = await db
+      .from("site_settings")
+      .select("timezone,language,site_name,region,post_structure,sensitive_disclaimer")
+      .eq("id", 1)
+      .single();
     siteTimezone = settings?.timezone ?? null;
     // Cluster de dívidas aprovado pelo Augusto (gancho temporário, ver
     // scripts/cluster-dividas.ts): registra o item da vez na fila também fora

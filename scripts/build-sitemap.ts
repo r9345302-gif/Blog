@@ -194,3 +194,14 @@ if (/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(siteLang) && siteLang !== "pt-BR") {
   writeFileSync(join(out, "og-pauta-v2.png"), Buffer.from(OG_PAUTA_PNG_BASE64, "base64"));
   console.log("og: og-pauta-v2.png escrita na saída");
 }
+
+// Capas/miniaturas do Storage passam a ser servidas pelo Pages (egress do
+// Supabase Free estourou em 30/12/2026): baixa uma vez por deploy e
+// reescreve as URLs. Falha numa imagem mantém a URL original.
+{
+  const { localizarCapas } = await import("./localizar-capas.ts");
+  const r = await localizarCapas(out, base);
+  console.log(
+    `capas locais: ${r.baixadas} imagem(ns) baixada(s) do Storage, ${r.reaproveitadas} referência(s) reescrita(s) para o Pages${r.falhas ? `, ${r.falhas} falha(s) mantendo URL original` : ""}`,
+  );
+}

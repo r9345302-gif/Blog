@@ -263,7 +263,9 @@ test("FATOS idempotente: segunda rodada não re-completa o mesmo artigo nem pede
     assert.equal(sim.state.db.posts[0].hero_facts.length, 3);
     const r2 = sim.tick(D(0, 8, 35));
     assert.doesNotMatch(r2.stdout, /reserva-simples completado para 3 dados/);
-    assert.match(r2.stdout, /📌 FATOS: nenhum artigo publicado com menos de 3 dados/);
+    // 30/12/2026 (cota do Supabase): manutenção espaçada a cada 6 h — na
+    // mesma janela o trabalho concluído não relê todos os posts de novo.
+    assert.doesNotMatch(r2.stdout, /📌 FATOS:/);
   } finally {
     sim.close();
   }

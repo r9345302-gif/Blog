@@ -102,6 +102,23 @@ function normalize(p: RawPost): Post {
  * Dados de exemplo só aparecem quando o Supabase não está configurado (sem as variáveis de ambiente).
  */
 const isServer = typeof window === "undefined";
+
+/**
+ * Cache de leitura só no servidor (build/prerender, 30/12/2026): cada
+ * página gerada relia settings, nichos, contagens e listas do Supabase,
+ * multiplicando egress e logs por ~130 páginas a cada deploy. No build,
+ * a mesma consulta devolve a mesma promessa; no navegador, nada muda
+ * (o React Query já cuida do cache com staleTime).
+ */
+const serverCache = new Map<string, Promise<unknown>>();
+function cachedServer<T>(key: string, load: () => Promise<T>): Promise<T> {
+  if (!isServer) return load();
+  const hit = serverCache.get(key) as Promise<T> | undefined;
+  if (hit) return hit;
+  const promise = load();
+  serverCache.set(key, promise);
+  return promise;
+}
 function onReadError<T>(what: string, message: string, fallback: T): T {
   if (isServer) throw new Error(`[api] falha ao ler ${what}: ${message}`);
   console.warn(`[api] ${what} indisponível:`, message);
@@ -111,7 +128,11 @@ function onReadError<T>(what: string, message: string, fallback: T): T {
 // Colunas de nichos que o visitante pode ler (o banco bloqueia as demais: prompts, agenda do robô e erros ficam só para o admin).
 const NICHE_PUBLIC_COLS = "id,name,slug,description,color,sort_order,active";
 
-export async function fetchSettings(): Promise<SiteSettings> {
+export function fetchSettings(): Promise<SiteSettings> {
+  return cachedServer("settings", fetchSettingsUncached);
+}
+
+async function fetchSettingsUncached(): Promise<SiteSettings> {
   const supabase = await getSupabase();
   if (!supabase) return defaultSettings;
   const { data, error } = await supabase
@@ -138,7 +159,11 @@ export async function fetchSettings(): Promise<SiteSettings> {
   return settings;
 }
 
-export async function fetchNiches(): Promise<Niche[]> {
+export function fetchNiches(): Promise<Niche[]> {
+  return cachedServer("niches", fetchNichesUncached);
+}
+
+async function fetchNichesUncached(): Promise<Niche[]> {
   const supabase = await getSupabase();
   if (!supabase) return (await loadSample()).sampleNiches;
   const { data, error } = await supabase
@@ -184,7 +209,11 @@ export function buscar(posts: Post[], search: string) {
   });
 }
 
-export async function fetchPosts(f: PostFilter = {}): Promise<Post[]> {
+export function fetchPosts(f: PostFilter = {}): Promise<Post[]> {
+  return cachedServer(`posts:${JSON.stringify(f)}`, () => fetchPostsUncached(f));
+}
+
+async function fetchPostsUncached(f: PostFilter = {}): Promise<Post[]> {
   const supabase = await getSupabase();
   const limit = f.limit ?? 12;
   const offset = f.offset ?? 0;
@@ -215,7 +244,11 @@ export async function fetchPosts(f: PostFilter = {}): Promise<Post[]> {
   return (data as unknown as RawPost[]).map(normalize);
 }
 
-export async function fetchPost(slug: string): Promise<Post | null> {
+export function fetchPost(slug: string): Promise<Post | null> {
+  return cachedServer(`post:${slug}`, () => fetchPostUncached(slug));
+}
+
+async function fetchPostUncached(slug: string): Promise<Post | null> {
   const supabase = await getSupabase();
   if (!supabase) return (await loadSample()).samplePosts.find((p) => p.slug === slug) ?? null;
   const { data, error } = await supabase
@@ -276,7 +309,15 @@ export async function fetchComments(postId: string): Promise<Comment[]> {
  *
  * Uma consulta paginada só de IDs substitui uma requisição por assunto.
  */
-export async function fetchNicheCounts(niches: { id: string }[]): Promise<Record<string, number>> {
+export function fetchNicheCounts(niches: { id: string }[]): Promise<Record<string, number>> {
+  return cachedServer(`niche-counts:${niches.map((n) => n.id).join(",")}`, () =>
+    fetchNicheCountsUncached(niches),
+  );
+}
+
+async function fetchNicheCountsUncached(
+  niches: { id: string }[],
+): Promise<Record<string, number>> {
   const supabase = await getSupabase();
   const out: Record<string, number> = {};
   if (!supabase) {
@@ -321,7 +362,11 @@ export interface TagCount {
  * Conta quantas vezes cada tag aparece nos artigos publicados, somando o site todo.
  * Uma passada paginada; o resultado é cacheado por 5 minutos.
  */
-export async function fetchTagCounts(): Promise<TagCount[]> {
+export function fetchTagCounts(): Promise<TagCount[]> {
+  return cachedServer("tag-counts", fetchTagCountsUncached);
+}
+
+async function fetchTagCountsUncached(): Promise<TagCount[]> {
   const supabase = await getSupabase();
   const acc = new Map<string, TagCount>();
   const add = (slug: string, name: string, assunto: string) => {
