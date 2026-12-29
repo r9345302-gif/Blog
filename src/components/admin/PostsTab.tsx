@@ -101,7 +101,7 @@ export function PostsTab() {
               onClick={() => setFilter(f)}
               className={`px-3 py-1.5 text-sm font-semibold ${filter === f ? "bg-ink text-ink-foreground" : "bg-card"}`}
             >
-              {{ all: "Todos", published: "Publicados", pending: "Revisão", draft: "Rascunhos" }[f]}
+              {{ all: "Todos", published: "Publicados", pending: "Reparo automático", draft: "Rascunhos" }[f]}
             </button>
           ))}
         </div>
@@ -123,7 +123,7 @@ export function PostsTab() {
                 <td className="py-2 pr-4 font-semibold">{p.title}</td>
                 <td>{p.niche?.name ?? "—"}</td>
                 <td>
-                  {{ published: "Publicado", pending: "Revisão", draft: "Rascunho" }[p.status]}
+                  {{ published: "Publicado", pending: "Reparo automático", draft: "Rascunho" }[p.status]}
                 </td>
                 <td>{p.word_count}</td>
                 <td className="space-x-2 whitespace-nowrap py-2 text-right">
@@ -133,7 +133,7 @@ export function PostsTab() {
                     </button>
                   )}
                   <button className={btnGhost} onClick={() => setEditing(p)}>
-                    {p.status === "published" ? "Editar" : "Revisar e publicar"}
+                    {p.status === "published" ? "Editar" : "Ver reparo automático"}
                   </button>
                 </td>
               </tr>

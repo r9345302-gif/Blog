@@ -387,12 +387,12 @@ test("modo fontes: sem citar fontes quando desligado", async () => {
   }
 });
 
-test("modo fontes: texto copiado aguarda revisão mesmo com aprovação automática", async () => {
+test("modo fontes: texto copiado descarta automático sem pendente", async () => {
   const w = await world({ min_words: 600 }, { "*": "copia" });
   try {
-    assert.equal((await runNiche(w.ctx)).status, "pending");
+    assert.equal((await runNiche(w.ctx)).status, "descartado");
+    assert.equal(w.st.db.posts.length, 0);
     assert.ok(w.st.db.pipeline_runs.some((x: any) => /trechos iguais ao original/.test(x.message)));
-    assert.ok(w.st.db.pipeline_runs.some((x: any) => /Aguardando revisão:/.test(x.message)));
   } finally {
     w.restore();
   }
@@ -418,10 +418,11 @@ test("modo fontes: número ausente na fonte é saneado e não publica inventado"
   }
 });
 
-test("modo fontes: cópia e número fora da fonte esperam revisão quando o nicho pede revisão", async () => {
+test("modo fontes: número fora da fonte é saneado e publica automático mesmo com revisão do nicho", async () => {
   const w = await world({ min_words: 600, require_review: true }, { "*": "inventa" });
   try {
-    assert.equal((await runNiche(w.ctx)).status, "pending");
+    assert.equal((await runNiche(w.ctx)).status, "published");
+    assert.doesNotMatch(w.st.db.posts[0].content, /R\$ 4\.999|desde 2019/);
   } finally {
     w.restore();
   }

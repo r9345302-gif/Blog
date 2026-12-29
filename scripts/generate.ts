@@ -250,7 +250,7 @@ async function pendingQueue(): Promise<PendingRow[]> {
   const { data, error } = await db
     .from("posts")
     .select(
-      "id,niche_id,title,slug,excerpt,meta_description,content,hero_facts,published_at,created_at",
+      "id,niche_id,subtopic_id,title,slug,excerpt,meta_description,content,hero_facts,published_at,created_at",
     )
     .eq("status", "pending")
     .order("created_at", { ascending: true })
@@ -281,7 +281,7 @@ async function alertPendingQueue() {
       .limit(100);
     if ((recentes ?? []).some((r: { message?: string }) => String(r.message ?? "").includes(chave)))
       return;
-    const msg = `Fila de revisão do Pauta: ${fila.length} post(s) aguardando; o mais antigo é "${oldest.title}" (${oldest.slug}), há ${Math.round(ageHours)} h. Veja Admin → Saúde do robô.`;
+    const msg = `Reparo automático do Pauta: ${fila.length} post(s) em reparo; o mais antigo é "${oldest.title}" (${oldest.slug}), há ${Math.round(ageHours)} h. Sem ação humana: repara, reescreve ou descarta sozinho.`;
     await db.from("pipeline_runs").insert({
       niche_id: oldest.niche_id,
       step: "alert",
@@ -289,10 +289,10 @@ async function alertPendingQueue() {
       message: `${chave} — ${msg}`.slice(0, 2000),
       source: "robot",
     });
-    await alert(msg);
+    console.log(msg);
   } catch (e) {
     console.warn(
-      "Não foi possível conferir a fila de revisão:",
+      "Não foi possível conferir a fila de reparo automático:",
       e instanceof Error ? e.message : e,
     );
   }
@@ -342,8 +342,8 @@ async function reprocessOldestPending(
     const niche = nicheById.get(post.niche_id);
     // Pulo silencioso aqui prendia o item do cluster: a rodada concluía
     // "com sucesso", nada publicava e nenhuma tentativa era contada.
-    if (!niche || niche.require_review || niche.sensitive) {
-      motivoPulo = `${post.slug}: nicho ${!niche ? "não encontrado" : niche.require_review ? "com revisão obrigatória" : "sensível"} — reprocessamento automático não publica`;
+    if (!niche) {
+      motivoPulo = `${post.slug}: nicho não encontrado — sem nicho não há como reparar`;
       console.log(`  ↻ pendente pulado: ${motivoPulo}`);
       continue;
     }
@@ -397,18 +397,18 @@ async function reprocessOldestPending(
         .from("pipeline_runs").select("id").eq("step", "alert")
         .like("message", `%${chave}%`).limit(1);
       if (!ja?.length) {
-        const msg = `Pendente preso no Pauta: "${post.title}" (${post.slug}) segue em revisão após ${(totalTentativas ?? attempts) + 1} tentativas automáticas. Motivo: ${r.motivo || "ver Saúde do robô"}. A reescrita automática já foi tentada; precisa de olho humano no Admin → Saúde do robô.`;
+        const msg = `Pendente preso no Pauta: "${post.title}" (${post.slug}) segue em revisão após ${(totalTentativas ?? attempts) + 1} tentativas automáticas. Motivo: ${r.motivo || "ver Saúde do robô"}. A reescrita automática já foi tentada; será descartado e regerado automaticamente se o defeito persistir.`;
         await db.from("pipeline_runs").insert({
           niche_id: post.niche_id, step: "alert", status: "error",
           message: `${chave} — ${msg}`.slice(0, 2000), source: "robot",
         });
-        await alert(msg);
+        console.log(msg);
       }
     }
     return {
       published: r.status === "published" ? 1 : 0,
       pending: r.status === "published" ? 0 : 1,
-      motivo: r.motivo || (r.status === "published" ? "" : `${r.slug} continua em revisão`),
+      motivo: r.motivo || (r.status === "published" ? "" : `${r.slug} continua em reparo automático`),
     };
   }
   return { published: 0, pending: 0, motivo: motivoPulo || "nenhum pendente elegível" };
@@ -684,10 +684,7 @@ async function main() {
           return { publicou: true, motivo: "" };
         }
         pending++;
-        const motivo = `${r.slug} ficou em revisão${r.motivo ? `: ${r.motivo}` : ""}`;
-        await alert(
-          `Post caiu em revisão no Pauta: "${r.slug}" (nicho ${niche.name})${r.motivo ? ` — ${r.motivo.slice(0, 300)}` : ""}. Veja Admin → Saúde do robô.`,
-        );
+        const motivo = `${r.slug} ${r.status === "descartado" ? "descartado após reparos automáticos" : "em reparo automático"}${r.motivo ? `: ${r.motivo}` : ""}`;
         console.log(`  ↻ ${motivo}; janela das ${cadence.currentWindow}h continua livre.`);
         return { publicou: false, motivo, slug: r.slug };
       } catch (e) {
@@ -824,7 +821,7 @@ async function main() {
             await registrarTentativaCluster(atual.rotulo, ordem, atual.nicheId, "publicado", atual.pendenteSlug ?? "");
             break;
           }
-          const motivo = r.motivo || `${atual.pendenteSlug} continua em revisão`;
+          const motivo = r.motivo || `${atual.pendenteSlug} continua em reparo automático`;
           motivos.push(`${atual.rotulo} item ${ordem}/8: ${motivo}`);
           await registrarTentativaCluster(atual.rotulo, ordem, atual.nicheId, "não publicou no reprocessamento", motivo);
         } catch (e) {
@@ -939,7 +936,7 @@ async function main() {
       summary = msg.slice(0, 500);
     } else {
       summary =
-        `${attempted} nicho(s) tentado(s): ${published} publicado(s), ${pending} em revisão, ${failed} com falha.` +
+        `${attempted} nicho(s) tentado(s): ${published} publicado(s), ${pending} descartado(s)/em reparo, ${failed} com falha.` +
         (motivos.length ? ` Antes de publicar: ${motivos.join(" | ")}` : "") +
         summary;
     }

@@ -3289,6 +3289,20 @@ interface PostExtra {
   reviewIssues?: ProblemaAuditoria[] | undefined;
   /** Conteúdo do artigo publicado anterior, para comparar o esqueleto. */
   anteriorConteudo?: string | undefined;
+  /** Reparos automáticos já tentados nesta geração (100% automático, 29/12). */
+  reparosAutomaticos?: number;
+}
+
+/**
+ * Destino 100% automático (decisão de Augusto, 29/12/2026: "não quero
+ * revisar nada, quero que tudo vá 100% automático"). Bloqueio nunca vira
+ * fila humana: repara/reescreve até o teto e, persistindo defeito
+ * conhecido, descarta o rascunho sem publicar e sem gravar pendente —
+ * a janela cai para o próximo candidato na mesma rodada.
+ */
+export function destinoAutomatico(bloqueios: number, reparosFeitos: number, maxReparos = 2) {
+  if (bloqueios <= 0) return "publicar" as const;
+  return reparosFeitos < maxReparos ? ("reparar" as const) : ("descartar" as const);
 }
 
 /**
@@ -3606,12 +3620,8 @@ ${draftContent.slice(0, 3500)}`;
       severidade: "bloqueante",
       mensagem: `caracteres de outro idioma: ${foreignInitial.join(" ")}`,
     });
-  if (slug !== proposedSlug)
-    problemasExtra.push({
-      tipo: "slug-repetido",
-      severidade: "bloqueante",
-      mensagem: "endereço já usado: verificar sobreposição de intenção",
-    });
+  // Slug repetido já ganhou sufixo acima; não é defeito do texto nem
+  // motivo para fila humana (100% automático, 29/12/2026).
   if (extra.reviewReason && !extra.reviewIssues?.length)
     problemasExtra.push({
       tipo: "revisao-fonte",
@@ -3719,12 +3729,10 @@ ${draftContent.slice(0, 3500)}`;
   // sensível/sem revisão obrigatória = publica com aviso registrado.
   const auditoriaForaMasLimpo =
     avaliacao.auditoria.indisponivel && segurando.length === 0 && !foreign.length && !incomplete;
-  const needsReview =
-    c.niche.require_review ||
-    !!c.niche.sensitive ||
-    incomplete ||
-    foreign.length > 0 ||
-    segurando.length > 0;
+  // 100% automático (29/12/2026): require_review/sensitive do nicho não
+  // seguram mais publicação — sensível mantém o aviso no texto. Só defeito
+  // conhecido segura, e segura para reparo/descarte, nunca para humano.
+  const needsReview = incomplete || foreign.length > 0 || segurando.length > 0;
   const avisos = [
     ...segurando.map((x) => x.mensagem),
     ...(auditoriaForaMasLimpo
@@ -3751,7 +3759,49 @@ ${draftContent.slice(0, 3500)}`;
   ]
     .filter(Boolean)
     .join("; ");
-  const status = needsReview ? "pending" : "published";
+  if (needsReview) {
+    const motivoBloqueio = [
+      incomplete ? `texto incompleto (${finalWords} de ${min} palavras)` : "",
+      ...segurando.map((x) => x.mensagem),
+      foreign.length ? `caracteres de outro idioma: ${foreign.join(" ")}` : "",
+    ].filter(Boolean).join("; ");
+    const reparos = extra.reparosAutomaticos ?? 0;
+    if (destinoAutomatico(1, reparos) === "reparar") {
+      try {
+        const out = await callGemini<{ title: string; excerpt: string; blocks: Block[]; facts: unknown }>(
+          c.gemini,
+          `REPARO AUTOMÁTICO ${reparos + 1}/2. Reescreva o artigo abaixo corrigindo TODOS estes bloqueios: ${motivoBloqueio}. Mantenha o tema e o título se ele não for o defeito. Não invente número, taxa, prazo ou regra: número só com evidência oficial nomeada ou exemplo fictício declarado com conta conferível; sem fonte, retire a afirmação. Português brasileiro, alfabeto latino, 4 a 6 subtítulos h2 declarativos, excerpt sem Descubra/Aprenda/Confira, facts com EXATAMENTE 3 dados reais literais do texto (nunca de exemplo fictício), sem frase de bastidor, sem resíduo em inglês, promessa contável igual aos itens listados.
+${instrucoesFontes(pesquisa)}
+TÍTULO: ${campos.title}
+RESUMO: ${campos.excerpt}
+TEXTO:
+${content.slice(0, 12000)}`,
+          { type: "object", properties: { title: { type: "string" }, excerpt: { type: "string" }, blocks: blocksSchema, facts: factsSchema }, required: ["title", "excerpt", "blocks", "facts"] },
+        );
+        const conteudoNovo = blocksToMarkdown(out.blocks ?? []);
+        if (conteudoNovo) {
+          await log(c, "publish", "error", `Reparo automático ${reparos + 1}/2 de ${slug}: ${motivoBloqueio.slice(0, 400)}`);
+          return finishPost(c, {
+            title: out.title || campos.title,
+            excerpt: out.excerpt || campos.excerpt,
+            content: conteudoNovo,
+            blocks: out.blocks ?? [],
+            ...(extra.photoKeyword ? { photoKeyword: extra.photoKeyword } : {}),
+            facts: normalizeFacts(out.facts, conteudoNovo),
+          }, { ...extra, reviewReason: undefined, reviewIssues: undefined, reparosAutomaticos: reparos + 1 });
+        }
+      } catch (e) {
+        if (e instanceof QuotaError) throw e;
+        await log(c, "publish", "error", `Reparo automático de ${slug} falhou: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    // Persistiu defeito conhecido após os reparos: descarta sem gravar
+    // pendente e sem publicar. Subtema NÃO é marcado usado; a janela cai
+    // para o próximo candidato e o tema pode ser regerado depois.
+    await log(c, "publish", "error", `Descartado automaticamente (sem revisão humana): ${slug} — ${motivoBloqueio.slice(0, 500)}`);
+    return { id: "", slug, status: "descartado", motivo: motivoBloqueio };
+  }
+  const status = "published";
   const urls = [...new Set([...(extra.sourceUrls ?? []), ...fontesUsadas.map((f) => f.url)])];
   const post = must<{ id: string }>(
     await c.db
@@ -3801,24 +3851,12 @@ ${draftContent.slice(0, 3500)}`;
       `Post salvo, mas as tags falharam: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
-  const motivo = needsReview
-    ? [
-        c.niche.require_review ? "revisão obrigatória do nicho" : "",
-        c.niche.sensitive ? "tema sensível (revisão obrigatória)" : "",
-        incomplete ? `texto incompleto (${finalWords} de ${min} palavras)` : "",
-        ...segurando.map((x) => x.mensagem),
-        foreign.length ? `caracteres de outro idioma: ${foreign.join(" ")}` : "",
-      ]
-        .filter(Boolean)
-        .join("; ")
-    : "";
+  const motivo = "";
   await log(
     c,
     "publish",
-    status === "published" ? "ok" : "error",
-    status === "published"
-      ? `Publicado: /post/${slug}${avisos ? ` | avisos: ${avisos}` : ""}`
-      : `Aguardando revisão: ${slug} — ${motivo}${avisos ? ` | avisos: ${avisos}` : ""}`,
+    "ok",
+    `Publicado: /post/${slug}${avisos ? ` | avisos: ${avisos}` : ""}`,
   );
   return { id: post.id, slug, status, motivo };
 }
@@ -3833,6 +3871,7 @@ export interface PostPendente {
   hero_facts?: unknown;
   published_at?: string | null;
   created_at?: string | null;
+  subtopic_id?: string | null;
 }
 
 /**
@@ -3949,7 +3988,7 @@ export async function reprocessarPendente(
     problemasExtra.push({
       tipo: "revisao-fonte",
       severidade: "bloqueante",
-      mensagem: "cópia ou seleção inválida de fontes registrada na geração; exige revisão humana",
+      mensagem: "cópia ou seleção inválida de fontes registrada na geração; será reescrito automaticamente",
     });
   const pesquisa = await pesquisarFontes(
     [camposIniciais.title, camposIniciais.excerpt, camposIniciais.meta_description, camposIniciais.content]
@@ -3977,7 +4016,7 @@ export async function reprocessarPendente(
       ? ['bloco "O tema em números" sem 3 dados sustentáveis no texto']
       : []),
   ];
-  if (tentativa >= 3 && bloqueiosReescrita.length) {
+  if (bloqueiosReescrita.length) {
     const motivoReescrita = bloqueiosReescrita.join("; ");
     try {
       const out = await callGemini<{
@@ -4121,22 +4160,29 @@ ${camposIniciais.content.slice(0, 12000)}`,
   );
   const segurando = seguramPublicacao(avaliacao.problemas);
   const publicar =
-    !c.niche.require_review &&
-    !c.niche.sensitive &&
     !incomplete &&
     !foreign.length &&
     segurando.length === 0;
   const motivo = publicar
     ? ""
     : [
-        c.niche.require_review ? "revisão obrigatória do nicho" : "",
-        c.niche.sensitive ? "tema sensível (revisão obrigatória)" : "",
         incomplete ? `texto incompleto (${finalWords} de ${c.niche.min_words} palavras)` : "",
         ...segurando.map((x) => x.mensagem),
         foreign.length ? `caracteres de outro idioma: ${foreign.join(" ")}` : "",
       ]
         .filter(Boolean)
         .join("; ");
+  if (!publicar && tentativa >= 4) {
+    // Saída real do pendente antigo (100% automático): após reparos e
+    // reescritas, defeito conhecido persistente descarta o post e libera
+    // o subtema para regeração futura. Nada fica esperando humano e nada
+    // defeituoso publica para limpar a fila.
+    await c.db.from("posts").delete().eq("id", post.id).eq("status", "pending");
+    if (post.subtopic_id)
+      await c.db.from("subtopics").update({ status: "new" }).eq("id", post.subtopic_id);
+    await log(c, "reprocess", "error", `post ${post.id}: tentativa ${tentativa} — descartado automaticamente após reparos: ${post.slug} — ${motivo.slice(0, 400)}`);
+    return { id: post.id, slug: post.slug, status: "descartado", motivo };
+  }
   const alterou =
     campos.title !== (post.title ?? "") ||
     campos.excerpt !== (post.excerpt ?? "") ||
@@ -4169,7 +4215,7 @@ ${camposIniciais.content.slice(0, 12000)}`,
     c,
     "reprocess",
     publicar ? "ok" : "error",
-    `post ${post.id}: tentativa ${tentativa} — ${publicar ? `publicado após reprocessamento: /post/${post.slug}` : `continua em revisão: ${post.slug} — ${motivo}`}${avaliacao.alteracoes.length ? ` | autocorreção: ${avaliacao.alteracoes.join("; ")}` : ""}${avaliacao.auditoria.indisponivel ? ` | auditoria indisponível: ${avaliacao.auditoria.causa ?? ""}` : ""}`,
+    `post ${post.id}: tentativa ${tentativa} — ${publicar ? `publicado após reprocessamento: /post/${post.slug}` : `continua em reparo automático: ${post.slug} — ${motivo}`}${avaliacao.alteracoes.length ? ` | autocorreção: ${avaliacao.alteracoes.join("; ")}` : ""}${avaliacao.auditoria.indisponivel ? ` | auditoria indisponível: ${avaliacao.auditoria.causa ?? ""}` : ""}`,
   );
   return { id: post.id, slug: post.slug, status, motivo };
 }

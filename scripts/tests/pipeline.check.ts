@@ -428,14 +428,10 @@ test("idioma: artigo com caractere de outro idioma é refeito e publica limpo", 
   });
 });
 
-test("idioma: se o modelo insistir no caractere estrangeiro, o artigo espera revisão e não publica com o erro", async () => {
+test("idioma: caractere estrangeiro persistente descarta automático, sem pendente nem publicação", async () => {
   await inWorld({ gem: { "*": "estrangeiro-sempre" } }, async ({ st, ctx }) => {
-    assert.equal((await runNiche(ctx)).status, "pending");
-    assert.equal(st.db.posts[0].status, "pending");
-    assert.ok(
-      st.db.posts[0].content.includes("십"),
-      "o texto fica salvo para revisão humana, não some",
-    );
+    assert.equal((await runNiche(ctx)).status, "descartado");
+    assert.equal(st.db.posts.length, 0);
     assert.ok(
       st.db.pipeline_runs.some((x: any) => /caracteres de outro idioma/.test(x.message)),
       "o motivo fica registrado",
@@ -455,18 +451,18 @@ test("portão de qualidade: texto curto publica com aviso quando a revisão est�
   });
 });
 
-test("portão de qualidade: texto incompleto (menos de 40% do mínimo) espera revisão mesmo com a revisão desligada", async () => {
+test("portão de qualidade: texto incompleto descarta automático sem pendente", async () => {
   await inWorld({ niche: { min_words: 3000 }, gem: { "*": "curto" } }, async ({ st, ctx }) => {
-    assert.equal((await runNiche(ctx)).status, "pending");
-    assert.equal(st.db.posts[0].status, "pending");
+    assert.equal((await runNiche(ctx)).status, "descartado");
+    assert.equal(st.db.posts.length, 0);
   });
 });
 
-test("tema sensível: sempre revisão, com o aviso configurado no fim (sem repetir)", async () => {
+test("tema sensível: publica automático com aviso no fim (sem repetir)", async () => {
   await inWorld(
     { niche: { sensitive: true }, settings: { sensitive_disclaimer: "Procure um profissional." } },
     async ({ st, ctx }) => {
-      assert.equal((await runNiche(ctx)).status, "pending");
+      assert.equal((await runNiche(ctx)).status, "published");
       const post = st.db.posts[0];
       assert.ok(post.content.trimEnd().endsWith("> **Aviso:** Procure um profissional."));
       assert.equal(post.content.split("Procure um profissional.").length - 1, 1);
@@ -474,9 +470,9 @@ test("tema sensível: sempre revisão, com o aviso configurado no fim (sem repet
   );
 });
 
-test("nicho com 'revisar antes de publicar' nunca publica sozinho", async () => {
+test("nicho com revisão obrigatória publica sozinho no modo 100% automático", async () => {
   await inWorld({ niche: { require_review: true } }, async ({ ctx }) => {
-    assert.equal((await runNiche(ctx)).status, "pending");
+    assert.equal((await runNiche(ctx)).status, "published");
   });
 });
 
@@ -600,11 +596,8 @@ test("auditoria: rejeição genérica e ano divergente continuam segurando a pub
   for (const behavior of ["reprovar", "ano-antigo"]) {
     await inWorld({ gem: { "*": behavior } }, async ({ st, ctx }) => {
       const result = await runNiche(ctx);
-      assert.equal(result.status, "pending", behavior);
-      const post = st.db.posts[0];
-      assert.equal(post.published_at, null);
-      assert.equal(post.hero_facts.length, 3);
-      if (behavior === "ano-antigo") assert.match(post.title, /2021/);
+      assert.equal(result.status, "descartado", behavior);
+      assert.equal(st.db.posts.length, 0);
     });
   }
 });
@@ -626,8 +619,8 @@ test("autocorreção: afirmação pontual sem prova é saneada, reaudita e publi
 test("destaque falso no bloco de números é auditado e segura a publicação", async () => {
   await inWorld({ gem: { "*": "fato-falso" } }, async ({ st, ctx }) => {
     const result = await runNiche(ctx);
-    assert.equal(result.status, "pending");
-    assert.equal(st.db.posts[0].hero_facts.length, 3);
+    assert.equal(result.status, "descartado");
+    assert.equal(st.db.posts.length, 0);
   });
 });
 

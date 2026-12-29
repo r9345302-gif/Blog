@@ -300,7 +300,7 @@ export function HealthTab() {
             </div>
             <div>
               <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                Posts aguardando revisão
+                Posts em reparo automático
               </dt>
               <dd>
                 {pending.data?.length ?? 0}
@@ -311,10 +311,10 @@ export function HealthTab() {
         </Panel>
       </div>
 
-      <Panel title="Posts aguardando revisão">
+      <Panel title="Posts em reparo automático">
         {(pending.data ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Nenhum post preso em revisão. O robô corrige sozinho o que é pontual e reprocessa o
+            Nenhum post em reparo. O robô corrige, reescreve ou descarta sozinho e reprocessa o
             pendente mais antigo a cada rodada.
           </p>
         ) : (

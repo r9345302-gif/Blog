@@ -146,7 +146,7 @@ export interface ClusterEstado {
   item?: ClusterItem;
   nicheId?: string;
   subtopicId?: string;
-  /** Post do item da vez já gerado e aguardando revisão/reprocessamento. */
+  /** Post do item da vez já gerado e em reparo automático/reprocessamento. */
   pendentePostId?: string;
   pendenteSlug?: string;
 }
@@ -286,6 +286,21 @@ export async function prepararCluster(
       postsDoCluster.find((p) => normalizar(p.title) === normalizar(item.titulo));
 
     if (post?.status === "published") continue; // item feito; próximo da ordem
+    if (!post) {
+      // 100% automático: geração descartada após reparos não grava post.
+      // Sem destrave por tentativas registradas, o mesmo item voltaria
+      // toda janela e a sequência nunca avançaria.
+      const { count: descartes } = await db
+        .from("pipeline_runs")
+        .select("id", { count: "exact", head: true })
+        .eq("step", "cluster")
+        .like("message", `${rotulo} item ${item.ordem}/8: não publicou%descartado%`);
+      if ((descartes ?? 0) >= CLUSTER_MAX_TENTATIVAS_PENDENTE) {
+        pulados.push(`${item.ordem}/8 (descartado ${descartes}x após reparos)`);
+        log(`${rotulo}: item ${item.ordem}/8 "${item.titulo}" descartado ${descartes}x após reparos automáticos; sequência destravada para o próximo item, sem publicar defeituoso.`);
+        continue;
+      }
+    }
     if (post) {
       const tentativas = tentativasPorPost.get(post.id) ?? 0;
       const idadeHoras = post.created_at
@@ -300,13 +315,13 @@ export async function prepararCluster(
         // reprocessamento diário continua tentando fora da sequência.
         pulados.push(`${item.ordem}/8 (${post.slug})`);
         log(
-          `${rotulo}: item ${item.ordem}/8 "${item.titulo}" segue em revisão (${post.slug}) após ${tentativas} tentativa(s) automática(s) e ${Math.round(idadeHoras)} h; sequência destravada para o próximo item, sem publicar incompleto.`,
+          `${rotulo}: item ${item.ordem}/8 "${item.titulo}" segue em reparo automático (${post.slug}) após ${tentativas} tentativa(s) automática(s) e ${Math.round(idadeHoras)} h; sequência destravada para o próximo item, sem publicar incompleto.`,
         );
         continue;
       }
-      // Já gerado e aguardando revisão: a sequência espera este item.
+      // Já gerado e em reparo automático: a sequência espera este item.
       log(
-        `${rotulo}: item ${item.ordem}/8 "${item.titulo}" já gerado e aguardando revisão (${post.slug}, status ${post.status}); a sequência espera ele publicar.`,
+        `${rotulo}: item ${item.ordem}/8 "${item.titulo}" já gerado e em reparo automático (${post.slug}, status ${post.status}); a sequência espera ele publicar.`,
       );
       return {
         ativo: true,
@@ -385,7 +400,7 @@ export async function prepararCluster(
 
   if (pulados.length) {
     log(
-      `${rotulo}: sequência terminou com item(ns) em revisão: ${pulados.join(", ")}. Cluster não concluído; pendente(s) visível(is) na Saúde do robô e reprocessando fora da sequência.`,
+      `${rotulo}: sequência terminou com item(ns) em reparo/descartado(s): ${pulados.join(", ")}. Cluster não concluído; pendente(s) visível(is) na Saúde do robô e reprocessando fora da sequência.`,
     );
     return { ativo: false };
   }

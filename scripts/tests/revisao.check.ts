@@ -431,7 +431,7 @@ test("fila de revisão grande e antiga gera alerta registrado (sem repetir a cad
       (r: any) => r.step === "alert" && /fila-revisao:/.test(r.message),
     );
     assert.equal(alertas.length, 1, "alerta da fila deduplicado em 24 h");
-    assert.match(alertas[0].message, /Fila de revisão/);
+    assert.match(alertas[0].message, /Reparo automático/);
     // A janela livre vazia gera o alerta próprio dela (2026-12-26), também
     // deduplicado por janela — não é repetição do alerta da fila.
     assert.equal(

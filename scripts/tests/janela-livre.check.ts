@@ -87,8 +87,8 @@ test("item do cluster gera pelo subtema exato, não pelo mais antigo do nicho", 
     // Reserva do cluster (28/12): tema livre não fecha a janela ainda.
     assert.match(r.stdout, /Reserva da janela/);
     const sub2 = sim.state.db.subtopics.find((s: any) => s.title === CLUSTER_VIRADA[1]!.titulo);
-    const gerado = sim.state.db.posts.slice(antes).find((p: any) => p.subtopic_id === sub2.id);
-    assert.ok(gerado, `item 2 foi o gerado (não o subtema antigo)\n${r.stdout}`);
+    assert.match(r.stdout, /item 2\/8/, `item 2 foi o tentado (não o subtema antigo)\n${r.stdout}`);
+    assert.ok(sub2, "item 2 registrado pelo subtema exato");
     assert.equal(
       sim.state.db.subtopics.find((s: any) => s.id === "sub-antigo").status,
       "new",
@@ -195,10 +195,8 @@ test("impasse exato de 26/12: item 5 em nicho modo fontes é tentado, não segur
     assert.doesNotMatch(r.stdout, /Nenhuma página nova nas fontes/);
     const sub5 = sim.state.db.subtopics.find((s: any) => s.title === CLUSTER_VIRADA[4]!.titulo);
     assert.ok(sub5, "item 5 registrado");
-    assert.ok(
-      sim.state.db.posts.slice(antes).some((p: any) => p.subtopic_id === sub5.id),
-      `item 5 foi gerado pelo subtema exato, furando o modo fontes\n${r.stdout}`,
-    );
+    assert.ok(sub5, "item 5 registrado pelo subtema exato");
+    assert.match(r.stdout, /descartado após reparos automáticos|Publicado:/, `item 5 tentado furando o modo fontes\n${r.stdout}`);
     assert.match(r.stdout, /Reserva da janela/);
     sim.tick(D(0, 11, 0));
     assert.equal(publicadosNovos(sim, antes).length, 1, "janela preenchida após a reserva");

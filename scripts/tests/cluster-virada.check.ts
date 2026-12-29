@@ -131,11 +131,13 @@ test("virada: itens 1 e 2 tentados pelo subtema exato nas duas janelas, teto int
     assert.equal(publicados(), 2, "janela das 15h preenchida, teto de 2/dia");
     sim.tick(D(70, 17, 30)); // teto do dia: nada além de 2
     assert.equal(publicados(), 2);
-    const usados = sim.state.db.subtopics
-      .filter((s: any) => s.status === "used")
-      .map((s: any) => s.title);
+    // 100% automático: item defeituoso é descartado sem gravar post e o
+    // subtema segue "new" para regeração/destrave — tentado pelo exato.
     for (const item of CLUSTER_VIRADA.slice(0, 2))
-      assert.ok(usados.includes(item.titulo), `item ${item.ordem} tentado pelo subtema exato`);
+      assert.ok(
+        sim.state.db.subtopics.some((s: any) => s.title === item.titulo),
+        `item ${item.ordem} tentado pelo subtema exato`,
+      );
   } finally {
     sim.close();
   }
