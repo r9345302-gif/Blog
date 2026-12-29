@@ -89,7 +89,9 @@ test("título sem acento detectável: correção determinística resolve os caso
 
 test("ajuste de dados fracos: só age com marcador fraco e valida no trecho", () => {
   assert.deepEqual(Object.keys(AJUSTES_DADOS_FRACOS).sort(), [
+    "como-consultar-o-cpf-de-graca-pelo-celular",
     "como-organizar-financas-sem-planilhas",
+    "diferenca-reserva-emergencia-fundo-mes-fraco-pj",
     "dividas-caras-e-baratas-qual-credor-pagar-primeiro",
   ]);
   // Marcador fraco presente: precisa ajustar; já ajustado: nunca mais.

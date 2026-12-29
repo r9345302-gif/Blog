@@ -52,6 +52,25 @@ export const AJUSTES_DADOS_FRACOS: Record<
       { value: "15 minutos", label: "Conferência semanal do papel na geladeira, sem planilha" },
     ],
   },
+  // 28/12/2026: "30 dias" da cena de abertura (cliente pediu trinta dias a
+  // mais) virou destaque; bloco refeito só com dado sustentado do texto.
+  "diferenca-reserva-emergencia-fundo-mes-fraco-pj": {
+    marcadores: ["30 dias"],
+    fatos: [
+      { value: "13,75%", label: "Meta da taxa Selic definida pelo Copom ao ano" },
+      { value: "3 a 6 meses", label: "Período de cobertura do custo de vida familiar para emergências reais" },
+      { value: "2 bolsos", label: "Reserva pessoal e fundo de mês fraco separados, sem misturar as contas" },
+    ],
+  },
+  // 28/12/2026: rótulo com resíduo "(Text excerpt)"; mesmo dado, rótulo limpo.
+  "como-consultar-o-cpf-de-graca-pelo-celular": {
+    marcadores: ["Text excerpt"],
+    fatos: [
+      { value: "0 a 1000", label: "Escala numérica utilizada para medir a pontuação de crédito" },
+      { value: "5 dias úteis", label: "Prazo legal para retirada do nome após a quitação do débito" },
+      { value: "menos de 5 minutos", label: "Tempo necessário para realizar o processo de consulta" },
+    ],
+  },
   "dividas-caras-e-baratas-qual-credor-pagar-primeiro": {
     marcadores: ["300%", "130%"],
     fatos: [
@@ -62,14 +81,16 @@ export const AJUSTES_DADOS_FRACOS: Record<
   },
 };
 
-/** true se o bloco atual ainda carrega o número fraco antigo do ajuste. */
+/** true se o bloco atual ainda carrega o marcador fraco antigo do ajuste
+ *  (valor ou rótulo — "(Text excerpt)" mora no rótulo, 28/12/2026). */
 export function precisaAjusteDados(slug: string, heroFacts: unknown): boolean {
   const ajuste = AJUSTES_DADOS_FRACOS[slug];
   if (!ajuste || !Array.isArray(heroFacts)) return false;
-  const valores = heroFacts.map((f) =>
-    String((f as { value?: unknown })?.value ?? ""),
+  const textos = heroFacts.map(
+    (f) =>
+      `${String((f as { value?: unknown })?.value ?? "")} ${String((f as { label?: unknown })?.label ?? "")}`,
   );
-  return ajuste.marcadores.some((m) => valores.some((v) => v.includes(m)));
+  return ajuste.marcadores.some((m) => textos.some((v) => v.includes(m)));
 }
 
 /**
@@ -910,17 +931,33 @@ export async function completarFatosAntigos(
   for (const post of (posts ?? []) as PostFatos[]) {
     const titulo = corrigirAcentos(post.title ?? "");
     const meta = corrigirAcentos(post.meta_description ?? "");
-    if (titulo === post.title && meta === (post.meta_description ?? "")) continue;
+    // 29/12/2026: cedilha e resíduo também no corpo/resumo publicados
+    // ("Checkpoint:" e "(Text excerpt)" no artigo do CPF de 28/12).
+    const limparResiduo = (t: string) =>
+      corrigirAcentosConteudo(t)
+        .replace(/\s*\(Text excerpt\)/giu, "")
+        .replace(/^Checkpoint:/gmu, "Atenção:");
+    const conteudo = limparResiduo(post.content ?? "");
+    const resumo = limparResiduo(post.excerpt ?? "");
+    if (
+      titulo === post.title &&
+      meta === (post.meta_description ?? "") &&
+      conteudo === (post.content ?? "") &&
+      resumo === (post.excerpt ?? "")
+    )
+      continue;
     const { error: upErr } = await db
       .from("posts")
-      .update({ title: titulo, meta_description: meta })
+      .update({ title: titulo, meta_description: meta, content: conteudo, excerpt: resumo })
       .eq("id", post.id)
       .eq("status", "published");
     if (upErr) continue;
     correcoesAplicadas++;
     post.title = titulo;
     post.meta_description = meta;
-    console.log(`📌 CORREÇÃO: ${post.slug} título/meta acentuados no banco.`);
+    post.content = conteudo;
+    post.excerpt = resumo;
+    console.log(`📌 CORREÇÃO: ${post.slug} título/meta/corpo acentuados e sem resíduo no banco.`);
   }
   // Passe de links internos em lote (12 por rodada, idempotente).
   let linksAplicados = 0;

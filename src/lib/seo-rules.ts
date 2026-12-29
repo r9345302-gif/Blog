@@ -266,6 +266,22 @@ const ACENTOS_INEQUIVOCOS: Record<string, string> = {
   ficticios: "fictícios",
   ficticias: "fictícias",
   alem: "além",
+  // 29/12/2026: "Diferenca"/"graca"/"Conheca" nos títulos e metas de 28/12 —
+  // cedilha não tinha família no detector de suspeitas nem entrada aqui.
+  diferenca: "diferença",
+  diferencas: "diferenças",
+  graca: "graça",
+  conheca: "conheça",
+  autonomo: "autônomo",
+  autonoma: "autônoma",
+  autonomos: "autônomos",
+  autonomas: "autônomas",
+  presenca: "presença",
+  doenca: "doença",
+  doencas: "doenças",
+  sentenca: "sentença",
+  licenca: "licença",
+  crenca: "crença",
 };
 
 /**
@@ -371,7 +387,9 @@ export function palavrasSuspeitasSemAcento(texto: string): string[] {
           /^[a-z]+$/.test(w) &&
           !EXCECOES_SUSPEITAS.has(w) &&
           corrigirAcentos(w) === w &&
-          /(?:icos|icas|ico|ica|ices|ice|imos|imas|imo|ima|ulos|ulas|ulo|ula)$/.test(w),
+          // -ença(s) idem: "diferenca/presenca/doenca" sem cedilha escaparam
+          // em 28/12/2026 porque a família não existia no detector.
+          /(?:icos|icas|ico|ica|ices|ice|imos|imas|imo|ima|ulos|ulas|ulo|ula|encas|enca)$/.test(w),
       ),
     ),
   ];

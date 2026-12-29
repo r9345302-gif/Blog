@@ -417,7 +417,7 @@ function frasesComValor(value: string, content: string): string[] {
     if (!numero) return false;
     // "3 semanas" no bloco, "três semanas" no texto: mesmo dado.
     for (const m of frase.matchAll(
-      /\b(um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|mês|anos|semanas|horas|minutos|reais|salários|vezes|etapas|passos|contas|aplicativos|bancos|meta|metas)\b/gi,
+      /\b(um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|mês|anos|semanas|horas|minutos|reais|salários|vezes|etapas|passos|contas|aplicativos|bancos|meta|metas|bolsos|caixas)\b/gi,
     )) {
       const n = EXTENSO_NUM[m[1]!.toLowerCase()];
       const unidade = m[2]!.toLowerCase() === "reais" ? "" : m[2]!.toLowerCase();
@@ -450,6 +450,27 @@ export function rotuloCompleto(label: string): string {
   return out;
 }
 
+/**
+ * Cena narrativa de abertura sem marcador de exemplo (reserva PJ, 28/12/2026:
+ * "Um boleto do aluguel venceu hoje e o único cliente grande do mês pediu
+ * trinta dias a mais para pagar a fatura" virou dado "30 dias"). A trava de
+ * 27/12 só reconhecia "imagine/exemplo/suponha"; cena em segunda pessoa com
+ * evento específico e sem atribuição/regra é hipótese do mesmo jeito.
+ * Atribuição (segundo/lei/prazo legal/meta/escala) salva a frase: número
+ * sustentado não vira cena só por estar na abertura.
+ */
+export function fraseDeCenaNarrativa(frase: string): boolean {
+  const f = String(frase ?? "");
+  if (/\b(?:segundo|de acordo com|lei|decreto|prazo legal|meta|escala|regra|banco central|inss|receita|procon|ibge)\b/iu.test(f))
+    return false;
+  const evento =
+    /\b(?:venceu hoje|chegou hoje|disparou na hora|pediu [^.]{0,40} a mais|na correria|você (?:abre|mexe|digita|recebeu|percebeu)|coração disparou)\b/iu.test(f);
+  const segundaPessoa = /\bvocê\b/iu.test(f);
+  const passadoEspecifico =
+    /\b(?:venceu|pediu|chegou|disparou|atrasou|cobrou|ligou|mandou)\b/iu.test(f);
+  return evento || (segundaPessoa && passadoEspecifico);
+}
+
 /** Por que um dado de destaque não é sustentado pelo próprio artigo ("" = ok). */
 export function problemaDoFato(fact: HeroFact, content: string): string {
   const value = String(fact?.value ?? "").trim();
@@ -469,8 +490,14 @@ export function problemaDoFato(fact: HeroFact, content: string): string {
   // era reconhecido como hipotético.
   if (/\b(?:exemplo|imaginad\w*|fict[íi]ci\w*|simula[çc][ãa]o|recomendad\w*)\b/iu.test(label))
     return `dado "${value}" é de exemplo/simulação/recomendação e não pode ser destaque: "${label}"`;
+  // Resíduo de bastidor no rótulo (CPF, 28/12/2026: "Tempo necessário para
+  // realizar o processo (Text excerpt)"): placeholder em inglês do modelo
+  // não é rótulo, é vazamento — reprova como qualquer placeholder.
+  if (/\b(?:text excerpt|excerpt|placeholder|lorem ipsum)\b/iu.test(label))
+    return `rótulo com resíduo de bastidor no dado "${value}": "${label}"`;
   const hipotetica = frases.every((f) =>
-    /\b(?:imagine|exemplo|suponha|cen[áa]rio fict[íi]cio|simula[çc][ãa]o|valores fict[íi]cios)\b/iu.test(f),
+    /\b(?:imagine|exemplo|suponha|cen[áa]rio fict[íi]cio|simula[çc][ãa]o|valores fict[íi]cios)\b/iu.test(f) ||
+    fraseDeCenaNarrativa(f),
   );
   if (hipotetica)
     return `dado "${value}" vem de cena imaginada/exemplo do texto, não de dado real sustentado: "${label}"`;
@@ -558,7 +585,7 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
     if (frase.length < 35 || frase.length > 200) continue;
     // Cena imaginada/exemplo não vira dado determinístico: o rótulo seria a
     // frase do exemplo vestida de fato (foi o "3 semanas" de 2026-12-22).
-    if (/\b(?:imagine|exemplo|suponha|cen[áa]rio fict[íi]cio|simula[çc][ãa]o)\b/iu.test(frase)) continue;
+    if (/\b(?:imagine|exemplo|suponha|cen[áa]rio fict[íi]cio|simula[çc][ãa]o)\b/iu.test(frase) || fraseDeCenaNarrativa(frase)) continue;
     for (const m of frase.matchAll(padrao)) {
       const value = m[0].replace(/\s+/g, " ").trim();
       const chave = value.replace(/\s/g, "");
@@ -580,7 +607,7 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
     /\b(dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|anos|semanas|horas|minutos|contas|passos|vezes|reais|salários|etapas|aplicativos)\b/gi;
   for (const frase of frases) {
     if (frase.length < 35 || frase.length > 200) continue;
-    if (/\b(?:imagine|exemplo|suponha|cen[áa]rio fict[íi]cio|simula[çc][ãa]o)\b/iu.test(frase)) continue;
+    if (/\b(?:imagine|exemplo|suponha|cen[áa]rio fict[íi]cio|simula[çc][ãa]o)\b/iu.test(frase) || fraseDeCenaNarrativa(frase)) continue;
     for (const m of frase.matchAll(padraoExtenso)) {
       const n = porExtenso[m[1]!.toLowerCase()];
       if (!n) continue;
@@ -1550,6 +1577,12 @@ export function errosMecanicos(title: string, excerpt: string, content: string):
     out.push("comentário/marcador HTML no corpo do artigo (vaza como texto visível ao leitor)");
   out.push(...tabelaSemLinhas(content));
   out.push(...placeholderDeFonte(content));
+  // Resíduo de bastidor em inglês (CPF, 28/12/2026: "(Text excerpt)" no
+  // rótulo e "Checkpoint:" no corpo): placeholder do modelo não publica.
+  if (/\b(?:text excerpt|placeholder|lorem ipsum)\b/iu.test(texto))
+    out.push("resíduo de bastidor em inglês no texto (Text excerpt/placeholder)");
+  if (/^\s*(?:checkpoint|warning|note)\s*:/imu.test(content))
+    out.push("rótulo em inglês no corpo (Checkpoint/Warning/Note): escreva em português");
   out.push(...exemploPendente(content));
   // Palavra conhecida sem acento no corpo (tabela do body doubling saiu com
   // "vitorias/comecar/silencio"): a correção determinística deveria ter
