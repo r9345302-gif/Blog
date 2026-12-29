@@ -3,11 +3,17 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { AdminApp } from "@/components/admin/AdminApp";
-import "../styles/admin.css";
+// ?url + link no head desta rota: import de efeito colateral fazia o Vite
+// agregar o CSS do admin no bundle público (index.css em toda página), e os
+// utilitários duplicados dele, carregados depois, venciam variantes
+// responsivas do CSS público (ex.: .hidden sobre lg:flex da lateral do
+// artigo, que sumia e jogava o texto na coluna de 220px — 29/12/2026).
+import adminCss from "../styles/admin.css?url";
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
   head: () => ({
+    links: [{ rel: "stylesheet", href: adminCss }],
     meta: [
       { title: "Painel" },
       { name: "robots", content: "noindex, nofollow" },

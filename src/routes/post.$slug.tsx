@@ -447,7 +447,10 @@ function PostPage() {
               empurrando a leitura para baixo da dobra): agora ela só existe
               no desktop; no celular o texto vem logo depois do hero e a
               continuação fica no meio/fim do artigo. */}
-          <aside className="order-2 hidden min-w-0 flex-col gap-5 lg:order-1 lg:flex lg:sticky lg:top-7 lg:max-h-[calc(100dvh-3.5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pb-1 lg:pr-1 [scrollbar-width:thin]">
+          {/* max-lg:hidden em vez de hidden + lg:flex: nenhuma regra base
+              pode vencer a variante responsiva e sumir com a lateral no
+              desktop (foi o defeito de 29/12, artigo na coluna de 220px). */}
+          <aside className="flex min-w-0 flex-col gap-5 max-lg:hidden lg:order-1 lg:sticky lg:top-7 lg:max-h-[calc(100dvh-3.5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pb-1 lg:pr-1 [scrollbar-width:thin]">
             <SumarioLateral itens={sumario} />
             <div className="rounded-[18px] bg-dark-card p-[24px] text-dark-card-ink">
               <h2 className="m-0 mb-2 text-[20px] font-extrabold">Depois deste guia</h2>
@@ -488,7 +491,7 @@ function PostPage() {
             </div>
           </aside>
 
-          <article className="order-1 min-w-0 [overflow-wrap:anywhere] lg:order-2">
+          <article className="min-w-0 [overflow-wrap:anywhere] lg:order-2">
             <PostFacts facts={post.hero_facts} />
             <CorpoDoArtigo
               markdown={post.content}

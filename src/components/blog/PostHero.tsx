@@ -141,7 +141,7 @@ export function PostFacts({ facts }: { facts?: Post["hero_facts"] }) {
   return (
     <section
       aria-label="O tema em números"
-      className="my-8 rounded-[18px] border border-border bg-surface-2 p-[24px_26px]"
+      className="my-8 rounded-[18px] border border-border bg-surface-2 p-[24px_26px] [overflow-wrap:normal]"
     >
       <h2 className="m-0 mb-4 text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text">
         O tema em números
