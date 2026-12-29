@@ -12,6 +12,7 @@ const DEFAULTS = {
   subtopics: { status: "new" },
   pipeline_runs: { source: "robot" },
   posts: { cover_url: "", cover_thumb_url: "", cover_alt: "" },
+  editorial_jobs: { status: "queued", attempts: 0, max_attempts: 4, priority: 50, payload: {} },
 };
 const table = (n) => S().db[n] || [];
 
@@ -77,6 +78,8 @@ class Query {
       return this.finish(out.map((r) => ({ ...r })));
     }
     if (this.mode === "insert") {
+      if (this.t === "editorial_jobs" && this.payload.some((r) => rows.some((x) => x.idempotency_key === r.idempotency_key)))
+        return { data: null, error: { message: "duplicate key value violates unique constraint" } };
       const ins = this.payload.map((r) => ({ id: uid(), created_at: new Date().toISOString(), ...(DEFAULTS[this.t] || {}), ...r }));
       rows.push(...ins);
       const publishedPost = this.t === "posts" && ins.some((r) => r.status === "published");
@@ -150,6 +153,19 @@ export function createClient() {
         return { data: false, error: null };
       }
       if (name === "release_pipeline_lock") st.lock = 0;
+      if (name === "claim_editorial_jobs") {
+        const rows = st.db.editorial_jobs;
+        if (!rows) return { data: null, error: { message: "function public.claim_editorial_jobs does not exist" } };
+        const now = Date.now();
+        const due = rows
+          .filter((j) => (!args._kinds || args._kinds.includes(j.kind)) &&
+            ((["queued", "failed"].includes(j.status) && new Date(j.run_after).getTime() <= now) ||
+             (j.status === "running" && j.locked_until && new Date(j.locked_until).getTime() < now)))
+          .sort((a, b) => a.priority - b.priority || String(a.created_at).localeCompare(String(b.created_at)))
+          .slice(0, args._limit || 3);
+        for (const j of due) { j.status = "running"; j.attempts = (j.attempts || 0) + 1; j.locked_until = new Date(now + 20 * 60000).toISOString(); }
+        return { data: due.map((j) => ({ ...j })), error: null };
+      }
       return { data: null, error: null };
     },
   };

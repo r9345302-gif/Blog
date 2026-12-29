@@ -7,6 +7,10 @@
  * são visuais, sem palavras em outro idioma e sempre no ano corrente.
  */
 
+let photoTelemetry: ((e: { provider: string; model: string; task: string; status: "ok" | "error" | "quota"; latencyMs?: number; error?: string; inputTokens?: number | null; outputTokens?: number | null; totalTokens?: number | null }) => void) | null = null;
+/** Telemetria de IA do revisor de fotos (Fase 1). */
+export function setPhotoTelemetry(fn: typeof photoTelemetry) { photoTelemetry = fn; }
+
 export interface PhotoVerdict {
   ok: boolean;
   motivo?: string;
@@ -126,6 +130,7 @@ Se a imagem estiver limpa, responda {"ok":true,"motivo":"limpa"}. Caso contrári
         }
         try {
           const json = JSON.parse(text);
+          try { photoTelemetry?.({ provider: "gemini", model, task: "conferencia_visual", status: "ok", inputTokens: json?.usageMetadata?.promptTokenCount ?? null, outputTokens: json?.usageMetadata?.candidatesTokenCount ?? null, totalTokens: json?.usageMetadata?.totalTokenCount ?? null }); } catch { /* telemetria nunca derruba a revisão */ }
           const parts: { text?: string }[] = json?.candidates?.[0]?.content?.parts ?? [];
           const raw = parts.map((p) => p.text ?? "").join("");
           const out = JSON.parse(raw) as { ok?: boolean; motivo?: string };

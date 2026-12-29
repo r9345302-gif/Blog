@@ -7,6 +7,14 @@ import {
   evaluateCadence,
   startOfLocalDay,
 } from "@/lib/cadencia";
+import {
+  buildRadar,
+  summarizeAiUsage,
+  summarizeJobs,
+  JOB_LABELS,
+  type AiUsageRow,
+  type EditorialJob,
+} from "@/lib/operacao";
 
 const db = () => supabase!;
 const STALE_MIN = 60; // o robô tenta a cada ~5 min; 1 h sem nada já merece atenção
@@ -174,6 +182,31 @@ export function HealthTab() {
       return rows.map((post) => ({ ...post, motivo: motivos.get(post.id) ?? "" }));
     },
   });
+  // Fase 1 (29/12/2026): fila, radar e telemetria de IA. Sem o patch 014,
+  // as consultas falham e o painel mostra só o aviso — nada quebra.
+  const fase1 = useQuery({
+    queryKey: ["health-fase1"],
+    refetchInterval: REFRESH,
+    queryFn: async () => {
+      const since = startOfLocalDay(new Date()).toISOString();
+      const [jobs, ai, posts] = await Promise.all([
+        db().from("editorial_jobs").select("*").order("created_at", { ascending: false }).limit(100),
+        db().from("ai_usage").select("*").gte("created_at", since).limit(1000),
+        db()
+          .from("posts")
+          .select("slug,title,status,created_at,published_at,cover_url,cover_credit,hero_facts,meta_description")
+          .in("status", ["published", "pending"])
+          .order("created_at", { ascending: false })
+          .limit(300),
+      ]);
+      return {
+        missing: !!(jobs.error || ai.error),
+        jobs: (jobs.data ?? []) as EditorialJob[],
+        ai: (ai.data ?? []) as AiUsageRow[],
+        posts: posts.data ?? [],
+      };
+    },
+  });
   const errors = useQuery({
     queryKey: ["health-errors"],
     refetchInterval: REFRESH,
@@ -212,6 +245,20 @@ export function HealthTab() {
   const changedAt = site.data ? new Date(site.data.content_changed_at).getTime() : 0;
   const requestedAt = site.data ? new Date(site.data.deploy_requested_at).getTime() : 0;
   const waitingDeploy = !!site.data && changedAt > requestedAt;
+  const radar = fase1.data && !fase1.data.missing
+    ? buildRadar({
+        now: new Date(),
+        posts: fase1.data.posts as never,
+        jobs: fase1.data.jobs,
+        aiToday: fase1.data.ai,
+        niches: niches.data ?? [],
+        windowOpenWithoutPost: !!cad?.canPublish && cad.publishedToday === 0,
+        windowLabel: cad ? `Janela das ${cad.currentWindow}h` : undefined,
+        lastRunAt: row?.last_run_at ?? null,
+      })
+    : [];
+  const jobCounts = summarizeJobs(fase1.data?.jobs ?? []);
+  const aiSummary = summarizeAiUsage(fase1.data?.ai ?? []);
 
   return (
     <div className="space-y-6">
@@ -355,6 +402,133 @@ export function HealthTab() {
           </ul>
         )}
       </Panel>
+
+      <Panel title="Radar editorial — nada morre no silêncio">
+        {fase1.data?.missing ? (
+          <p className="text-sm text-muted-foreground">
+            Fase 1 ainda não ativada: rode o patch SQL 014 no Supabase para ligar a fila de
+            manutenção, o radar e a telemetria de IA. Sem ele, o robô segue no comportamento
+            anterior.
+          </p>
+        ) : radar.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Carregando…</p>
+        ) : (
+          <ul className="divide-y text-sm">
+            {radar.map((item) => (
+              <li key={item.title} className="py-2">
+                <span
+                  className={`mr-2 inline-block px-2 py-0.5 text-xs font-bold ${
+                    item.severity === "critico"
+                      ? "bg-red-100 text-red-800"
+                      : item.severity === "atencao"
+                        ? "bg-amber-100 text-amber-900"
+                        : "bg-green-100 text-green-900"
+                  }`}
+                >
+                  {item.severity === "critico" ? "Crítico" : item.severity === "atencao" ? "Atenção" : "Em dia"}
+                </span>
+                <span className="font-semibold">{item.title}</span>
+                {item.count ? <span className="text-muted-foreground"> · {item.count}</span> : null}
+                <span className="block text-muted-foreground">{item.detail}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-xs text-muted-foreground">
+          O radar não é fila de revisão: cada item é resolvido pelo robô sozinho (reparo,
+          manutenção ou próxima janela).
+        </p>
+      </Panel>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Fila de trabalhos de manutenção">
+          {fase1.data?.missing ? (
+            <p className="text-sm text-muted-foreground">Aguardando o patch 014.</p>
+          ) : (
+            <>
+              <p className="text-sm">
+                Na fila: <strong>{jobCounts.queued ?? 0}</strong> · rodando:{" "}
+                <strong>{jobCounts.running ?? 0}</strong> · aguardando tentativa:{" "}
+                <strong>{jobCounts.failed ?? 0}</strong> · esgotados:{" "}
+                <strong>{jobCounts.dead ?? 0}</strong> · concluídos (últimos 100):{" "}
+                <strong>{jobCounts.done ?? 0}</strong>
+              </p>
+              <ul className="mt-3 divide-y text-sm">
+                {(fase1.data?.jobs ?? []).slice(0, 8).map((job) => (
+                  <li key={job.id} className="py-2">
+                    <span className="font-semibold">{JOB_LABELS[job.kind] ?? job.kind}</span>{" "}
+                    <span className="text-muted-foreground">
+                      · {job.status} · tentativa {job.attempts}/{job.max_attempts} · {ago(job.created_at)}
+                    </span>
+                    {job.last_error ? (
+                      <span className="block break-words text-red-700">{job.last_error.slice(0, 240)}</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              {(fase1.data?.jobs ?? []).length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Nenhum trabalho ainda — a próxima rodada do robô enfileira fatos, capas e radar.
+                </p>
+              ) : null}
+            </>
+          )}
+        </Panel>
+
+        <Panel title="IA hoje — chamadas e orçamento por tarefa">
+          {fase1.data?.missing ? (
+            <p className="text-sm text-muted-foreground">Aguardando o patch 014.</p>
+          ) : aiSummary.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nenhuma chamada registrada hoje ainda. Cada chamada do Gemini/Cloudflare entra aqui
+              com tarefa, tokens/neurons estimados e latência — sem chave nem prompt.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className="py-2 pr-3">Tarefa</th>
+                    <th className="py-2 pr-3">Chamadas</th>
+                    <th className="py-2 pr-3">Erros/cota</th>
+                    <th className="py-2 pr-3">Tokens/neurons</th>
+                    <th className="py-2">Orçamento</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {aiSummary.map((row) => (
+                    <tr key={row.task} className="border-t align-top">
+                      <td className="py-2 pr-3 font-semibold">{row.label}</td>
+                      <td className="py-2 pr-3">{row.calls}</td>
+                      <td className="py-2 pr-3">
+                        {row.errors}/{row.quota}
+                      </td>
+                      <td className="py-2 pr-3">
+                        {row.tokens.toLocaleString("pt-BR")}
+                        {row.neurons ? ` · ~${row.neurons.toLocaleString("pt-BR")} neurons` : ""}
+                        {row.avgLatencyMs != null ? (
+                          <span className="block text-xs text-muted-foreground">
+                            latência média {(row.avgLatencyMs / 1000).toFixed(1)}s
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="py-2">
+                        {row.calls}/{row.budget} ({row.budgetUsedPct}%)
+                        <span className="mt-1 block h-1.5 w-24 bg-secondary">
+                          <span
+                            className={`block h-full ${row.budgetUsedPct >= 90 ? "bg-red-600" : "bg-green-600"}`}
+                            style={{ width: `${row.budgetUsedPct}%` }}
+                          />
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+      </div>
 
       <Panel title="Nichos">
         <div className="overflow-x-auto">

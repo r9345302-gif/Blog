@@ -31,7 +31,7 @@ export function niche(name: string, extra: Record<string, unknown> = {}) {
 export function freshDb(settings: Record<string, unknown> = {}, withoutNewTables = false): Record<string, any[]> {
   const db: Record<string, any[]> = {
     niches: [], ideas: [], subtopics: [], posts: [], tags: [], post_tags: [], pipeline_runs: [], comments: [], ratings: [],
-    niche_api_keys: [],
+    niche_api_keys: [], editorial_jobs: [], ai_usage: [],
     secret_settings: [{ id: 1, gemini_api_key: "k", gemini_model: null }],
     site_settings: [{ id: 1, language: "pt-BR", region: "BR", timezone: "UTC", post_structure: "1. Introdução", site_name: "Pauta", site_url: "", ...settings }],
     robot_status: [{ id: 1, last_run_at: null, last_result: "", last_publish_at: null, last_error: "", last_error_at: null }],
@@ -40,6 +40,8 @@ export function freshDb(settings: Record<string, unknown> = {}, withoutNewTables
   if (withoutNewTables) {
     delete db.robot_status;
     delete db.site_state;
+    delete db.editorial_jobs;
+    delete db.ai_usage;
   }
   return db;
 }

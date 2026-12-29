@@ -22,12 +22,13 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { appendFileSync } from "node:fs";
-import { makeCovers } from "./covers.ts";
+import { makeCovers, setCoverTelemetry } from "./covers.ts";
 import { fetchSourcesFor } from "./sources.ts";
 import { addSourceCovers } from "./source-covers.ts";
 import { addInlineImages } from "./inline-images.ts";
 import { addStockPhotos } from "./stock-photos.ts";
-import { makePhotoChecker } from "./image-check.ts";
+import { makePhotoChecker, setPhotoTelemetry } from "./image-check.ts";
+import { aiBudgetAllows, drainJobs, enqueueJob, recordAiUsage, runRadarJob } from "./jobs.ts";
 import {
   describeCadence,
   evaluateCadence,
@@ -47,6 +48,7 @@ import {
   reformatFlatContent,
   reprocessarPendente,
   runNiche,
+  setAiTelemetry,
   type PipelineNiche,
 } from "../src/lib/pipeline-core.ts";
 
@@ -57,6 +59,14 @@ if (!url || !key) {
   process.exit(1);
 }
 const db = createClient(url, key, { auth: { persistSession: false } });
+// Fase 1 (29/12/2026): telemetria/orçamento de IA por tarefa. Sem o patch
+// 014, registrar/checar falha em silêncio e libera — nunca bloqueia a rodada.
+let siteTimezone: string | null = null;
+const recordAi = (e: { provider: string; model: string; task: string; status: "ok" | "error" | "quota"; nicheId?: string | null; inputTokens?: number | null; outputTokens?: number | null; totalTokens?: number | null; neuronsEstimate?: number | null; latencyMs?: number | null; error?: string | null }) =>
+  void recordAiUsage(db, e);
+setAiTelemetry(recordAi, (task) => aiBudgetAllows(db, task, siteTimezone));
+setCoverTelemetry(recordAi);
+setPhotoTelemetry(recordAi);
 const maxNiches = Number(process.env.MAX_POSTS_PER_RUN) || 2;
 // Cadência escolhida pelo Augusto: 2 artigos por dia, um às 9h e um às 15h
 // (fuso configurado do site). MAX_POSTS_PER_DAY só pode baixar esse teto,
@@ -305,7 +315,7 @@ async function alertPendingQueue() {
  * para publicar (continua decisão humana) e caractere estrangeiro nunca sai.
  */
 async function reprocessOldestPending(
-  keysByNiche: Map<string, { apiKey: string; model: string }>,
+  keysByNiche: Map<string, { apiKey: string; model: string; nicheId?: string }>,
   settings: Record<string, unknown>,
   onlyPostId?: string,
   excluirSlugs: ReadonlySet<string> = new Set(),
@@ -433,6 +443,7 @@ async function main() {
     await beat({ last_run_at: new Date().toISOString() });
     const { data: secret } = await db.from("secret_settings").select("*").eq("id", 1).single();
     const { data: settings } = await db.from("site_settings").select("*").eq("id", 1).single();
+    siteTimezone = settings?.timezone ?? null;
     // Cluster de dívidas aprovado pelo Augusto (gancho temporário, ver
     // scripts/cluster-dividas.ts): registra o item da vez na fila também fora
     // da janela, sem gerar/publicar nada. Erro aqui interrompe a rodada para
@@ -452,8 +463,28 @@ async function main() {
     // tentativa de publicação: manutenção antes da geração podia consumir
     // o orçamento da rodada e a janela ficava vazia sem motivo visível.
     const completarAgora = async () => {
+      // Fase 1: manutenção pela fila explícita (idempotente por hora, com
+      // tentativas/motivo). Sem a tabela (patch 014), caminho direto antigo.
       try {
-        fatosAtualizados = (await completarFatosAntigos(db)).atualizados;
+        await enqueueJob(db, "completar_fatos");
+        await enqueueJob(db, "radar");
+        const drained = await drainJobs(
+          db,
+          {
+            completar_fatos: async () => {
+              const r = await completarFatosAntigos(db);
+              fatosAtualizados = r.atualizados;
+              return { atualizados: r.atualizados };
+            },
+            radar: async () =>
+              runRadarJob(db, {
+                windowOpenWithoutPost: !!cadenceState?.canPublish && published === 0,
+                windowLabel: cadenceState ? `Janela das ${cadenceState.currentWindow}h` : undefined,
+              }),
+          },
+          { limit: 3, kinds: ["completar_fatos", "radar"] },
+        );
+        if (drained === null) fatosAtualizados = (await completarFatosAntigos(db)).atualizados;
       } catch (e) {
         console.warn(`📌 FATOS: manutenção falhou nesta rodada: ${e instanceof Error ? e.message : e}`);
       }
@@ -497,13 +528,14 @@ async function main() {
       .select("niche_id,api_key,model");
     if (keyErr)
       console.warn(`(chaves por nicho indisponíveis — rode o patch 011: ${keyErr.message})`);
-    const keysByNiche = new Map<string, { apiKey: string; model: string }>();
+    const keysByNiche = new Map<string, { apiKey: string; model: string; nicheId: string }>();
     for (const k of keyRows ?? []) {
       const apiKey = String(k.api_key ?? "").trim();
       if (k.niche_id && apiKey)
         keysByNiche.set(k.niche_id, {
           apiKey,
           model: String(k.model ?? "").trim() || "gemini-2.5-flash",
+          nicheId: k.niche_id,
         });
     }
     if (!keysByNiche.size) {
@@ -520,7 +552,7 @@ async function main() {
     const nextKey = () => keyList[keyTurn++ % keyList.length]!;
     const checkers = new Map<string, ReturnType<typeof makePhotoChecker>>();
     // Revisor de visão: capa e foto do corpo não podem ter texto, marca nem ano diferente do atual.
-    const checkPhotoFor = (gemini: { apiKey: string; model: string }) => {
+    const checkPhotoFor = (gemini: { apiKey: string; model: string; nicheId?: string }) => {
       let checker = checkers.get(gemini.apiKey);
       if (!checker) {
         checker = makePhotoChecker({
@@ -575,18 +607,29 @@ async function main() {
       }
       if (Date.now() - startedAt < budgetMs) {
         const hk = nextKey();
-        const covers = await makeCovers({
+        const runCovers = () =>
+          makeCovers({
+            db,
+            apiKey: hk.apiKey,
+            textModel: hk.model,
+            imageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image",
+            settings,
+            pexelsKey: process.env.PEXELS_API_KEY || secret?.pexels_api_key,
+            cloudflare: cloudflareDb,
+            maxPerRun: 2,
+            maxPerDay: Number(process.env.MAX_COVERS_PER_DAY) || 20,
+            hasTime: () => Date.now() - startedAt < budgetMs,
+          });
+        // Fase 1: capas pela fila explícita; sem a tabela, direto como antes.
+        // Tetos de rodada/dia e fallback Pexels continuam dentro de makeCovers.
+        await enqueueJob(db, "capas");
+        let covers = 0;
+        const drained = await drainJobs(
           db,
-          apiKey: hk.apiKey,
-          textModel: hk.model,
-          imageModel: process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image",
-          settings,
-          pexelsKey: process.env.PEXELS_API_KEY || secret?.pexels_api_key,
-          cloudflare: cloudflareDb,
-          maxPerRun: 2,
-          maxPerDay: Number(process.env.MAX_COVERS_PER_DAY) || 20,
-          hasTime: () => Date.now() - startedAt < budgetMs,
-        });
+          { capas: async () => ({ capas: (covers = await runCovers()) }) },
+          { limit: 1, kinds: ["capas"], hasTime: () => Date.now() - startedAt < budgetMs },
+        );
+        if (drained === null) covers = await runCovers();
         if (covers) summary += ` ${covers} capa(s) gerada(s).`;
       }
       if (Date.now() - startedAt < budgetMs) {

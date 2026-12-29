@@ -13,7 +13,12 @@
  * Sem os secrets da Cloudflare, o comportamento anterior é preservado
  * (Gemini/Pollinations conforme IMAGE_PROVIDER, Pexels nos nichos de banco gratuito).
  */
-import { callGemini, QuotaError } from "../src/lib/pipeline-core.ts";
+import { callGemini, QuotaError, type AiTelemetryEvent } from "../src/lib/pipeline-core.ts";
+
+let coverTelemetry: ((e: AiTelemetryEvent & { neuronsEstimate?: number | null }) => void) | null = null;
+/** Telemetria de IA das capas (Fase 1): o robô registra; testes/sem registro = sem efeito. */
+export function setCoverTelemetry(fn: typeof coverTelemetry) { coverTelemetry = fn; }
+function emitCover(e: AiTelemetryEvent & { neuronsEstimate?: number | null }) { try { coverTelemetry?.(e); } catch { /* nunca derruba a capa */ } }
 import { searchPexels } from "./stock-photos.ts";
 
 type DB = any;
@@ -53,6 +58,7 @@ interface Img {
 
 /** Uma chamada ao modelo de imagem do Gemini; devolve os bytes da primeira imagem da resposta. */
 async function generateImage(apiKey: string, model: string, prompt: string, withAspect = true, attempt = 1): Promise<{ data: Buffer; mime: string }> {
+  const started = Date.now();
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const body = {
     contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -74,7 +80,7 @@ async function generateImage(apiKey: string, model: string, prompt: string, with
   }
   if (res.status === 429) {
     const hint = /limit"?\s*:\s*0|free.?tier/i.test(text) ? " A API de imagens do Gemini exige plano pago (faturamento ativado no projeto da chave)." : "";
-    throw new QuotaError(`Gemini: limite de uso atingido (429) na geração de imagem.${hint} ${text.slice(0, 200)}`);
+    emitCover({ provider: "gemini", model, task: "capa", status: "quota", latencyMs: Date.now() - started, error: "429 imagem" }); throw new QuotaError(`Gemini: limite de uso atingido (429) na geração de imagem.${hint} ${text.slice(0, 200)}`);
   }
   if (res.status === 400 && withAspect) return generateImage(apiKey, model, prompt, false, attempt); // modelo sem imageConfig
   if (res.status >= 500 && attempt < 2) return generateImage(apiKey, model, prompt, withAspect, attempt + 1);
@@ -91,7 +97,7 @@ async function generateImage(apiKey: string, model: string, prompt: string, with
     const why = json?.candidates?.[0]?.finishReason ?? json?.promptFeedback?.blockReason ?? "sem motivo informado";
     throw new Error(`O Gemini não devolveu imagem (${why}).`);
   }
-  return { data: Buffer.from(part.inlineData.data, "base64"), mime: part.inlineData.mimeType || "image/png" };
+  emitCover({ provider: "gemini", model, task: "capa", status: "ok", latencyMs: Date.now() - started }); return { data: Buffer.from(part.inlineData.data, "base64"), mime: part.inlineData.mimeType || "image/png" };
 }
 
 /**
@@ -266,6 +272,9 @@ export async function generateCloudflare(
 ): Promise<{ data: Buffer; mime: string }> {
   const cfg = cloudflareConfig(env, fromDb);
   if (!cfg) throw new Error("Faltam o Account ID e o token da Cloudflare (Configurações gerais → Capas ilustradas).");
+  const started = Date.now();
+  const cfModel = "@cf/black-forest-labs/flux-1-schnell";
+  const cfFail = (e: Error): never => { emitCover({ provider: "cloudflare", model: cfModel, task: "capa", status: e instanceof QuotaError ? "quota" : "error", latencyMs: Date.now() - started, error: e.message }); throw e; };
   // FLUX.1 schnell no Workers AI aceita só prompt + steps (sem width/height) e devolve JPEG quadrado
   // em base64; o recorte 16:9 é feito depois, no optimize(). 8 steps é o máximo do modelo e cabe
   // na cota gratuita com folga no ritmo do blog (teto próprio de 20 capas/dia).
@@ -279,22 +288,24 @@ export async function generateCloudflare(
     },
   );
   const text = await res.text();
-  if (res.status === 429) throw new QuotaError("Cloudflare: limite diário gratuito atingido (429).");
-  if (!res.ok) throw new Error(`Cloudflare (imagem) respondeu ${res.status}: ${text.slice(0, 300)}`);
+  if (res.status === 429) return cfFail(new QuotaError("Cloudflare: limite diário gratuito atingido (429)."));
+  if (!res.ok) return cfFail(new Error(`Cloudflare (imagem) respondeu ${res.status}: ${text.slice(0, 300)}`));
   let json: any;
   try {
     json = JSON.parse(text);
   } catch {
-    throw new Error("A Cloudflare devolveu uma resposta ilegível ao gerar a imagem.");
+    return cfFail(new Error("A Cloudflare devolveu uma resposta ilegível ao gerar a imagem."));
   }
   if (json?.success === false) {
     const detail = Array.isArray(json.errors) ? json.errors.map((e: any) => e?.message).filter(Boolean).join("; ") : "";
-    throw new Error(`Cloudflare recusou a geração${detail ? `: ${detail.slice(0, 300)}` : ""}.`);
+    return cfFail(new Error(`Cloudflare recusou a geração${detail ? `: ${detail.slice(0, 300)}` : ""}.`));
   }
   const img = json?.result?.image;
-  if (!img || typeof img !== "string") throw new Error("A Cloudflare não devolveu imagem.");
+  if (!img || typeof img !== "string") return cfFail(new Error("A Cloudflare não devolveu imagem."));
   const data = Buffer.from(img, "base64");
   const valid = validateGeneratedImage(data, "image/jpeg");
+  // Estimativa: ~59 neurons a 4 steps (10.000/dia ≈ 170 imagens); 8 steps ≈ 118.
+  emitCover({ provider: "cloudflare", model: cfModel, task: "capa", status: "ok", latencyMs: Date.now() - started, neuronsEstimate: 118 });
   return { data, mime: valid.mime };
 }
 
@@ -312,6 +323,7 @@ export async function capaTemTexto(
   fetchImpl: typeof fetch = fetch,
 ): Promise<boolean | null> {
   if (!apiKey || !model) return null;
+  const started = Date.now();
   try {
     const res = await fetchImpl(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -339,11 +351,12 @@ export async function capaTemTexto(
         signal: AbortSignal.timeout(60_000),
       },
     );
-    if (!res.ok) return null;
+    if (!res.ok) { emitCover({ provider: "gemini", model, task: "conferencia_visual", status: res.status === 429 ? "quota" : "error", latencyMs: Date.now() - started, error: `conferência visual ${res.status}` }); return null; }
     const json: any = await res.json().catch(() => null);
     const text = json?.candidates?.[0]?.content?.parts?.find((p: any) => p?.text)?.text;
     if (!text) return null;
     const parsed = JSON.parse(text);
+    emitCover({ provider: "gemini", model, task: "conferencia_visual", status: "ok", latencyMs: Date.now() - started, inputTokens: json?.usageMetadata?.promptTokenCount ?? null, outputTokens: json?.usageMetadata?.candidatesTokenCount ?? null, totalTokens: json?.usageMetadata?.totalTokenCount ?? null });
     return typeof parsed?.has_text === "boolean" ? parsed.has_text : null;
   } catch {
     return null;
@@ -540,7 +553,7 @@ export async function makeCovers(o: CoverOptions): Promise<number> {
         const style = o.settings?.cover_style?.trim() || PAUTA_COVER_STYLE;
         const nicheName = Array.isArray(p.niche) ? p.niche[0]?.name : p.niche?.name;
         const meta = await callGemini<{ prompt: string; alt: string }>(
-          { apiKey: o.apiKey, model: o.textModel },
+          { apiKey: o.apiKey, model: o.textModel, nicheId: p.niche_id ?? null },
           `Você cria prompts para um gerador de imagens que ilustra artigos de blog.
 Artigo: "${p.title}"
 Resumo: ${p.excerpt}
@@ -550,7 +563,7 @@ Estilo visual do site: ${style}${p.cover_hint ? `\nReferência (descrição suge
 Escreva:
 - "prompt": em INGLÊS, de 40 a 80 palavras, descrevendo UMA cena de capa horizontal (16:9) que represente o tema do artigo. Regras obrigatórias: sem texto, letras, números, legendas, logotipos nem marcas d'água; sem pessoas reais, celebridades ou rostos de pessoas conhecidas; sem personagens, marcas ou franquias existentes (se o tema for anime, jogo, filme ou série, crie cenas e personagens ORIGINAIS inspirados no gênero, nunca os personagens da obra); sem violência explícita. Termine citando o estilo visual.
 - "alt": texto alternativo em ${o.settings?.language || "pt-BR"}, até 120 caracteres, descrevendo a imagem.`,
-          { type: "object", properties: { prompt: { type: "string" }, alt: { type: "string" } }, required: ["prompt", "alt"] },
+          { type: "object", properties: { prompt: { type: "string" }, alt: { type: "string" } }, required: ["prompt", "alt"] }, 0.9, "capa",
         );
         const finalPrompt = buildIllustratedCoverPrompt(meta.prompt);
         img = provider === "pollinations" ? await generatePollinations(finalPrompt, fetchImpl) : await generateImage(o.apiKey, o.imageModel, finalPrompt);
