@@ -130,6 +130,12 @@ test("30/12: limpeza genérica alcança hero_facts e Checkpoint no meio do pará
     limparResiduoIngles(corpo),
     "Navegue até a aba de consultas de débitos para visualizar o relatório completo. Atenção: Nunca utilize computadores públicos ou redes de internet sem fio desconhecidas para consultar documentos pessoais.",
   );
+  // Formato real do callout publicado (30/12, lido ao vivo): negrito antes
+  // dos dois pontos escapava do regex e o leitor via "Checkpoint :".
+  assert.equal(
+    limparResiduoIngles("> **Checkpoint**: Nunca utilize computadores públicos."),
+    "> **Atenção:** Nunca utilize computadores públicos.",
+  );
   // Saneamento (geração/reprocesso) limpa na origem, incl. destaques.
   const saneado = sanearConteudo({
     title: "Como consultar o CPF de graça pelo celular",

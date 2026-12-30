@@ -380,6 +380,8 @@ export function limparResiduoIngles(texto: string): string {
       "",
     )
     .replace(/\b(?:text excerpt|placeholder|lorem ipsum)\b\s*:?\s*/giu, "")
+    .replace(/\*\*\s*(?:checkpoint|warning)\s*\*\*\s*:\s*/gimu, "**Atenção:** ")
+    .replace(/\*\*\s*note\s*\*\*\s*:\s*/gimu, "**Nota:** ")
     .replace(/(^|[\n.!?;]\s+|>\s*|\*\*\s*)(?:checkpoint|warning)\s*:\s*/gimu, "$1Atenção: ")
     .replace(/(^|[\n.!?;]\s+|>\s*|\*\*\s*)note\s*:\s*/gimu, "$1Nota: ")
     .replace(/[ \t]{2,}/g, " ")
