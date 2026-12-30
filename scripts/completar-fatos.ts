@@ -22,6 +22,8 @@ import {
   exemploSemConta,
   frasesDeBastidor,
   limparReferenciasSemRelacao,
+  limparResiduoFatos,
+  limparResiduoIngles,
   metaSemFormula,
   normalizeFacts,
   promessaContavel,
@@ -933,31 +935,48 @@ export async function completarFatosAntigos(
     const meta = corrigirAcentos(post.meta_description ?? "");
     // 29/12/2026: cedilha e resíduo também no corpo/resumo publicados
     // ("Checkpoint:" e "(Text excerpt)" no artigo do CPF de 28/12).
-    const limparResiduo = (t: string) =>
-      corrigirAcentosConteudo(t)
-        .replace(/\s*\(Text excerpt\)/giu, "")
-        .replace(/^Checkpoint:/gmu, "Atenção:");
+    // 30/12/2026: esse passe NÃO tocava hero_facts — o "(Text excerpt)"
+    // morava no rótulo do destaque, fora do alcance da limpeza, e o
+    // "Checkpoint :" real ficava no meio do parágrafo com espaço antes
+    // dos dois pontos. Limpeza genérica compartilhada, incl. destaques,
+    // sem depender do ajuste pontual por slug nem do lote de dados.
+    const limparResiduo = (t: string) => limparResiduoIngles(corrigirAcentosConteudo(t));
     const conteudo = limparResiduo(post.content ?? "");
     const resumo = limparResiduo(post.excerpt ?? "");
+    const fatos = limparResiduoFatos(post.hero_facts ?? []);
+    const fatosMudaram = JSON.stringify(fatos) !== JSON.stringify(post.hero_facts ?? []);
     if (
       titulo === post.title &&
       meta === (post.meta_description ?? "") &&
       conteudo === (post.content ?? "") &&
-      resumo === (post.excerpt ?? "")
+      resumo === (post.excerpt ?? "") &&
+      !fatosMudaram
     )
       continue;
     const { error: upErr } = await db
       .from("posts")
-      .update({ title: titulo, meta_description: meta, content: conteudo, excerpt: resumo })
+      .update({
+        title: titulo,
+        meta_description: meta,
+        content: conteudo,
+        excerpt: resumo,
+        ...(fatosMudaram ? { hero_facts: fatos } : {}),
+      })
       .eq("id", post.id)
       .eq("status", "published");
-    if (upErr) continue;
+    if (upErr) {
+      console.log(`📌 CORREÇÃO: erro ao limpar resíduo de ${post.slug}: ${upErr.message}`);
+      continue;
+    }
     correcoesAplicadas++;
     post.title = titulo;
     post.meta_description = meta;
     post.content = conteudo;
     post.excerpt = resumo;
-    console.log(`📌 CORREÇÃO: ${post.slug} título/meta/corpo acentuados e sem resíduo no banco.`);
+    if (fatosMudaram) post.hero_facts = fatos;
+    console.log(
+      `📌 CORREÇÃO: ${post.slug} título/meta/corpo/destaques acentuados e sem resíduo no banco.`,
+    );
   }
   // Passe de links internos em lote (12 por rodada, idempotente).
   let linksAplicados = 0;

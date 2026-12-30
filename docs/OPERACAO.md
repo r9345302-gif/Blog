@@ -546,3 +546,26 @@ reserva do cluster nem o 100% automático:
   troca cota por risco de janela perdida. O deploy diário agendado
   (06:00 UTC) reconstrói o site mesmo sem mudança — removê-lo exige editar
   o workflow pelo navegador.
+
+## Resíduo de bastidor em inglês — causa e limpeza genérica (30/12/2026, preparado, aguardando cartão)
+
+O rótulo "(Text excerpt)" do artigo do CPF (28/12) seguiu ao vivo em 30/12
+mesmo com a correção de 29/12 publicada. Causa provada no código: o passe
+de manutenção limpava título/meta/corpo/resumo, mas **não tocava
+`hero_facts`** — e o resíduo morava no rótulo do destaque. A única via era
+o ajuste pontual por slug dentro do lote de completar dados (job espaçado
+a cada 6 h pela cota do Supabase), sem radar enxergando (factCount contava
+3). O "Checkpoint :" do corpo também escapou: ficava no meio do parágrafo
+com espaço antes dos dois pontos, e o regex exigia início de linha.
+
+Correção na raiz, sem depender de slug nem de lote: `limparResiduoIngles`/
+`limparResiduoFatos` em `src/lib/seo-rules.ts` (placeholder entre
+parênteses/colchetes ou solto sai; Checkpoint/Warning/Note viram
+Atenção/Nota em qualquer posição de frase), aplicados no saneamento
+(geração/reprocesso, incl. destaques), no passe de manutenção do estoque
+(agora gravando `hero_facts` limpo) e na leitura pública como rede de
+segurança — o leitor não vê resíduo mesmo se o banco ainda o tiver. A
+trava `errosMecanicos` passou a detectar Checkpoint/Warning/Note também
+no meio do parágrafo, e o radar ganhou item "Resíduo de bastidor em
+inglês publicado" (destaque/meta/resumo, sem ler o corpo). Regressão com
+a redação real em `scripts/tests/defeitos-29dez.check.ts`.

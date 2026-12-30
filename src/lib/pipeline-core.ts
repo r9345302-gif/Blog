@@ -5,9 +5,15 @@
  * compartilhada com a leitura pública — importar este arquivo inteiro no
  * navegador arrastava os prompts do robô para o bundle de todo visitante.
  */
-import { corrigirAcentos, corrigirAcentosConteudo, palavrasSuspeitasSemAcento } from "./seo-rules.ts";
+import {
+  corrigirAcentos,
+  corrigirAcentosConteudo,
+  limparResiduoFatos,
+  limparResiduoIngles,
+  palavrasSuspeitasSemAcento,
+} from "./seo-rules.ts";
 
-export { corrigirAcentos, corrigirAcentosConteudo };
+export { corrigirAcentos, corrigirAcentosConteudo, limparResiduoFatos, limparResiduoIngles };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DB = any;
@@ -1619,7 +1625,9 @@ export function errosMecanicos(title: string, excerpt: string, content: string):
   // rótulo e "Checkpoint:" no corpo): placeholder do modelo não publica.
   if (/\b(?:text excerpt|placeholder|lorem ipsum)\b/iu.test(texto))
     out.push("resíduo de bastidor em inglês no texto (Text excerpt/placeholder)");
-  if (/^\s*(?:checkpoint|warning|note)\s*:/imu.test(content))
+  // Posição real do escape: "Checkpoint : Nunca utilize..." no meio do
+  // parágrafo, com espaço antes dos dois pontos — início de linha não basta.
+  if (/(?:^|[\n.!?;]\s+|>\s*|\*\*\s*)(?:checkpoint|warning|note)\s*:/imu.test(content))
     out.push("rótulo em inglês no corpo (Checkpoint/Warning/Note): escreva em português");
   out.push(...exemploPendente(content));
   // Palavra conhecida sem acento no corpo (tabela do body doubling saiu com
@@ -2270,14 +2278,21 @@ export function sanearConteudo(entrada: CamposPendente, opcoes: OpcoesSaneamento
     ...(opcoes.slug ? (OPERACOES_POR_SLUG[opcoes.slug] ?? []) : []),
   ];
   const campos: CamposPendente = {
-    title: corrigirAcentos(entrada.title ?? ""),
-    excerpt: entrada.excerpt ?? "",
-    meta_description: entrada.meta_description ?? "",
-    content: entrada.content ?? "",
-    hero_facts: entrada.hero_facts,
+    title: limparResiduoIngles(corrigirAcentos(entrada.title ?? "")),
+    excerpt: limparResiduoIngles(entrada.excerpt ?? ""),
+    meta_description: limparResiduoIngles(entrada.meta_description ?? ""),
+    content: limparResiduoIngles(entrada.content ?? ""),
+    hero_facts: limparResiduoFatos(entrada.hero_facts),
   };
   if (campos.title !== (entrada.title ?? ""))
     alteracoes.push("title: acentuação corrigida deterministicamente");
+  if (
+    campos.excerpt !== (entrada.excerpt ?? "") ||
+    campos.meta_description !== (entrada.meta_description ?? "") ||
+    campos.content !== (entrada.content ?? "") ||
+    JSON.stringify(campos.hero_facts ?? null) !== JSON.stringify(entrada.hero_facts ?? null)
+  )
+    alteracoes.push("resíduo de bastidor em inglês removido deterministicamente (incl. hero_facts)");
 
   // Frases exatas apontadas pela auditoria.
   for (const frase of opcoes.frasesProblematicas ?? []) {

@@ -305,6 +305,22 @@ export function buildRadar(input: RadarInput): RadarItem[] {
       count: semDados.length,
     });
 
+  // Resíduo de bastidor em inglês no estoque (CPF, 28–30/12/2026: rótulo
+  // "(Text excerpt)" ficou dias sem o radar ver, porque factCount contava
+  // 3 destaques). Sem ler o corpo (egress): destaque/meta/resumo bastam.
+  const comResiduo = published.filter((p) =>
+    /\b(?:text excerpt|placeholder|lorem ipsum)\b|(?:^|[\n.!?;]\s+)(?:checkpoint|warning|note)\s*:/iu.test(
+      [JSON.stringify(p.hero_facts ?? ""), p.meta_description ?? "", p.excerpt ?? ""].join("\n"),
+    ),
+  );
+  if (comResiduo.length)
+    items.push({
+      severity: "atencao",
+      title: "Resíduo de bastidor em inglês publicado",
+      detail: `Ex.: ${comResiduo[0]!.slug}. A manutenção limpa deterministicamente (incl. destaques); a leitura pública já esconde do leitor.`,
+      count: comResiduo.length,
+    });
+
   const metaFraca = published.filter((p) => {
     const meta = String(p.meta_description ?? "").trim();
     return meta.length > 0 && meta.length < 110;

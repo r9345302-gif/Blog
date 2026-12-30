@@ -361,6 +361,44 @@ export function corrigirAcentosConteudo(markdown: string): string {
     .join("");
 }
 
+/**
+ * Resíduo de bastidor em inglês (CPF, 28/12/2026: rótulo "Tempo necessário
+ * para realizar o processo (Text excerpt)" e "Checkpoint : Nunca utilize
+ * computadores públicos..." no meio do parágrafo). A correção de 29/12
+ * limpava título/meta/corpo/resumo na manutenção, mas NÃO hero_facts, e o
+ * regex de Checkpoint exigia início de linha sem espaço antes dos dois
+ * pontos — o resíduo real escapou dos dois. Limpeza determinística e
+ * inequívoca: placeholder entre parênteses/colchetes ou solto sai; rótulo
+ * Checkpoint/Warning/Note vira português em qualquer posição de frase.
+ * Compartilhada entre robô (saneamento/manutenção) e leitura pública,
+ * para o leitor nunca ver o resíduo mesmo se o banco ainda o tiver.
+ */
+export function limparResiduoIngles(texto: string): string {
+  return String(texto ?? "")
+    .replace(
+      /\s*[([]\s*(?:text excerpt|excerpt|placeholder|lorem ipsum|checkpoint|warning|note)\s*[)\]]/giu,
+      "",
+    )
+    .replace(/\b(?:text excerpt|placeholder|lorem ipsum)\b\s*:?\s*/giu, "")
+    .replace(/(^|[\n.!?;]\s+|>\s*|\*\*\s*)(?:checkpoint|warning)\s*:\s*/gimu, "$1Atenção: ")
+    .replace(/(^|[\n.!?;]\s+|>\s*|\*\*\s*)note\s*:\s*/gimu, "$1Nota: ")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([.,;:!?])/g, "$1");
+}
+
+/** Mesma limpeza nos destaques (value/label/source), sem inventar dado. */
+export function limparResiduoFatos<T>(heroFacts: T): T {
+  if (!Array.isArray(heroFacts)) return heroFacts;
+  return heroFacts.map((fato) => {
+    if (!fato || typeof fato !== "object") return fato;
+    const saida: Record<string, unknown> = { ...(fato as Record<string, unknown>) };
+    for (const campo of ["value", "label", "source"] as const)
+      if (typeof saida[campo] === "string")
+        saida[campo] = limparResiduoIngles(saida[campo] as string).trim();
+    return saida;
+  }) as T;
+}
+
 
 /**
  * Palavra provavelmente sem acento que o dicionário ainda não conhece

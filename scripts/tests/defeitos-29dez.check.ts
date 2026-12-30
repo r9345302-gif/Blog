@@ -14,10 +14,14 @@ import {
   corrigirAcentos,
   errosMecanicos,
   fraseDeCenaNarrativa,
+  limparResiduoFatos,
+  limparResiduoIngles,
   normalizeFacts,
   problemaDoFato,
   problemasDeAcentoMeta,
+  sanearConteudo,
 } from "../../src/lib/pipeline-core.ts";
+import { buildRadar } from "../../src/lib/operacao.ts";
 import { palavrasSuspeitasSemAcento } from "../../src/lib/seo-rules.ts";
 import { AJUSTES_DADOS_FRACOS, precisaAjusteDados } from "../completar-fatos.ts";
 
@@ -105,5 +109,57 @@ test("ajustes determinísticos dos dois artigos validam 3 dados no texto real", 
       AJUSTES_DADOS_FRACOS["como-consultar-o-cpf-de-graca-pelo-celular"]!.fatos,
     ),
     false,
+  );
+});
+
+test("30/12: limpeza genérica alcança hero_facts e Checkpoint no meio do parágrafo", () => {
+  // Redação real ao vivo em 30/12/2026 (a manutenção de 29/12 não limpou:
+  // o passe não tocava hero_facts e o regex exigia início de linha).
+  const rotulo = "Tempo necessário para realizar o processo (Text excerpt)";
+  assert.equal(limparResiduoIngles(rotulo), "Tempo necessário para realizar o processo");
+  const fatos = limparResiduoFatos([
+    { value: "0 a 1000", label: "Escala numérica utilizada para medir a pontuação de crédito" },
+    { value: "5 dias úteis", label: "Prazo legal para retirada do nome após a quitação do débito" },
+    { value: "menos de 5 minutos", label: rotulo },
+  ]);
+  assert.equal(normalizeFacts(fatos, CORPO_CPF).length, 3);
+  const corpo =
+    "Navegue até a aba de consultas de débitos para visualizar o relatório completo. Checkpoint : Nunca utilize computadores públicos ou redes de internet sem fio desconhecidas para consultar documentos pessoais.";
+  assert.ok(errosMecanicos("Título", "", corpo).some((e) => e.includes("Checkpoint")));
+  assert.equal(
+    limparResiduoIngles(corpo),
+    "Navegue até a aba de consultas de débitos para visualizar o relatório completo. Atenção: Nunca utilize computadores públicos ou redes de internet sem fio desconhecidas para consultar documentos pessoais.",
+  );
+  // Saneamento (geração/reprocesso) limpa na origem, incl. destaques.
+  const saneado = sanearConteudo({
+    title: "Como consultar o CPF de graça pelo celular",
+    excerpt: "Resumo limpo do artigo sobre consulta de CPF pelo celular.",
+    meta_description: "Meta limpa do artigo sobre consulta de CPF pelo celular hoje.",
+    content: `${CORPO_CPF}\n\n${corpo}`,
+    hero_facts: [{ value: "menos de 5 minutos", label: rotulo }],
+  });
+  assert.doesNotMatch(JSON.stringify(saneado.campos), /Text excerpt|Checkpoint/);
+  // Radar enxerga o resíduo mesmo com 3 destaques contados.
+  const radar = buildRadar({
+    now: new Date("2026-12-30T12:00:00Z"),
+    posts: [
+      {
+        slug: "como-consultar-o-cpf-de-graca-pelo-celular",
+        status: "published",
+        created_at: "2026-12-28T12:00:00Z",
+        cover_url: "https://pautablog.com.br/capas-local/cpf.webp",
+        hero_facts: fatos.map((f, i) => (i === 2 ? { ...f, label: rotulo } : f)),
+        meta_description: "Meta com tamanho suficiente para não cair no item de descrição curta do radar editorial.",
+      },
+    ],
+    jobs: [],
+    aiToday: [],
+    niches: [],
+  });
+  assert.ok(radar.some((i) => i.title.includes("Resíduo de bastidor")));
+  // Legítimo não é mutilado: inglês comum sem placeholder fica.
+  assert.equal(
+    limparResiduoIngles("O aplicativo de cashback devolve parte do valor da compra."),
+    "O aplicativo de cashback devolve parte do valor da compra.",
   );
 });

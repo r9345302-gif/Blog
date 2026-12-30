@@ -3,7 +3,7 @@ import { getSupabase } from "./supabase-lazy";
 import { edicao, nomeTema, normalizarBusca, temasDaEdicao } from "./edicao";
 import { ASSUNTOS } from "@/data/assuntos";
 import { corrigirLinksInternos, removerComentariosHtml } from "./internal-links";
-import { corrigirAcentos, corrigirAcentosConteudo, limparFormulaDescricao, metaExibicao, tituloExibicao } from "./seo-rules";
+import { corrigirAcentos, corrigirAcentosConteudo, limparFormulaDescricao, limparResiduoFatos, limparResiduoIngles, metaExibicao, tituloExibicao } from "./seo-rules";
 import { withBase } from "./utils";
 import { defaultSettings } from "./sample-defaults";
 import type { Author, Comment, Niche, Post, SiteSettings, Tag } from "./types";
@@ -92,7 +92,11 @@ function normalize(p: RawPost): Post {
       metaExibicao(p.slug, base.meta_description ?? "", base.excerpt ?? ""),
     ),
     cover_alt: corrigirAcentos(base.cover_alt ?? ""),
-    content: corrigirAcentosConteudo(base.content ?? ""),
+    // Resíduo de bastidor em inglês nunca chega ao leitor, mesmo se a
+    // manutenção ainda não limpou o banco (CPF, 28–30/12/2026: rótulo
+    // "(Text excerpt)" e "Checkpoint :" no corpo). O robô limpa na origem.
+    content: limparResiduoIngles(corrigirAcentosConteudo(base.content ?? "")),
+    hero_facts: limparResiduoFatos(base.hero_facts ?? []),
   };
 }
 
