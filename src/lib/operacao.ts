@@ -134,6 +134,85 @@ export const AI_DAILY_BUDGET: Record<AiTask, number> = {
   outra: 120,
 };
 
+/**
+ * Tarefas do caminho de publicação (31/12/2026): o orçamento diário é
+ * telemetria/alerta para elas, NUNCA trava — estourar o teto interno não
+ * pode fechar a janela das 9h/15h como se fosse cota real do provedor
+ * (429 continua subindo como QuotaError e respeitando a espera do nicho).
+ * Capa/conferência visual têm fallback (Pexels/foto atual), então o teto
+ * continua valendo para elas.
+ */
+export const AI_BUDGET_EXEMPT_TASKS: ReadonlySet<string> = new Set([
+  "gerar",
+  "reescrever",
+  "auditar",
+  "seo",
+  "ideias",
+  "dados",
+  "estrutura",
+]);
+
+export function aiBudgetBlocksTask(task: string): boolean {
+  return !AI_BUDGET_EXEMPT_TASKS.has(task);
+}
+
+/** Espera curta após descarte/reparo: o nicho volta ainda na mesma janela. */
+export const DISCARD_RETRY_MINUTES = 30;
+
+/**
+ * Próxima vez do nicho após uma tentativa (31/12/2026). Publicado segue a
+ * agenda normal (+interval_days). Descartado/em reparo NÃO consome o nicho
+ * nem a janela: reagenda curto para regerar ainda nesta janela — antes, o
+ * descarte empurrava o nicho para amanhã e, com 8 nichos, a janela das 15h
+ * esgotava candidatos e rodava vazia até meia-noite (29 e 30/12, 1/2).
+ */
+export function nextRunAfterAttempt(
+  status: string,
+  now: Date,
+  scheduledNextRunIso: string,
+): string {
+  if (status === "published") return scheduledNextRunIso;
+  return new Date(now.getTime() + DISCARD_RETRY_MINUTES * 60_000).toISOString();
+}
+
+export interface EmergencyNicheRow {
+  id: string;
+  active?: boolean | null;
+  paused_reason?: string | null;
+  next_run_at?: string | null;
+}
+
+/**
+ * Emergência da janela livre (31/12/2026): fila de vencidos vazia não pode
+ * significar janela vazia. Libera nichos cuja única espera é AGENDA longa
+ * (next_run_at a mais de 3 h — intervalo de publicação), do menos atrasado
+ * para o mais atrasado. Esperas curtas são reais e continuam respeitadas:
+ * reserva/lease (45 min), cota real (60 min), falha crescente, descarte
+ * (30 min) e modo fontes sem novidade (3 h). Pausado/inativo nunca entra;
+ * 1 publicação por nicho/dia continua checado na tentativa.
+ */
+export function emergencyNicheIds(
+  rows: EmergencyNicheRow[],
+  now: Date,
+  triedIds: ReadonlySet<string>,
+): string[] {
+  const limite = now.getTime() + 3 * 3_600_000;
+  return rows
+    .filter(
+      (n) =>
+        n.active &&
+        !n.paused_reason &&
+        !triedIds.has(n.id) &&
+        n.next_run_at &&
+        new Date(n.next_run_at).getTime() > limite,
+    )
+    .sort(
+      (a, b) =>
+        new Date(a.next_run_at ?? 0).getTime() - new Date(b.next_run_at ?? 0).getTime(),
+    )
+    .map((n) => n.id);
+}
+
 export function aiBudgetFor(task: string, env: Record<string, string | undefined> = {}): number {
   const fromEnv = Number(env[`AI_BUDGET_${task.toUpperCase()}`]);
   if (Number.isFinite(fromEnv) && fromEnv > 0) return Math.floor(fromEnv);

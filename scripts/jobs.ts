@@ -7,6 +7,7 @@
  * cluster ou o 100% automático.
  */
 import {
+  aiBudgetBlocksTask,
   aiBudgetFor,
   buildRadar,
   jobIdempotencyKey,
@@ -232,6 +233,10 @@ export async function aiBudgetAllows(
   timezone?: string | null,
   env: Record<string, string | undefined> = process.env,
 ): Promise<boolean> {
+  // 31/12/2026: tarefa do caminho de publicação nunca é bloqueada pelo
+  // orçamento interno (telemetria/alerta no painel) — e nem consulta o
+  // banco para isso, o que também corta egress/logs por chamada.
+  if (!aiBudgetBlocksTask(task)) return true;
   try {
     const since = startOfLocalDay(new Date(), timezone).toISOString();
     const { count, error } = await db

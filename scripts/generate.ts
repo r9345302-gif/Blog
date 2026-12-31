@@ -37,6 +37,7 @@ import {
   startOfLocalDay,
   type CadenceState,
 } from "../src/lib/cadencia.ts";
+import { emergencyNicheIds, nextRunAfterAttempt } from "../src/lib/operacao.ts";
 import { prepararClusterDividas, type ClusterEstado } from "./cluster-dividas.ts";
 import { prepararClusterVirada } from "./cluster-virada.ts";
 import { completarFatosAntigos } from "./completar-fatos.ts";
@@ -433,7 +434,13 @@ async function reprocessOldestPending(
     return {
       published: r.status === "published" ? 1 : 0,
       pending: r.status === "published" ? 0 : 1,
-      motivo: r.motivo || (r.status === "published" ? "" : `${r.slug} continua em reparo automático`),
+      // 31/12/2026: descarte no reprocesso precisa dizer "descartado" no
+      // motivo registrado — o destrave do cluster conta esse log e, sem a
+      // palavra, o item regenerava/descartava em ciclo entre janelas.
+      motivo:
+        r.status === "descartado"
+          ? `${r.slug} descartado após reparos automáticos no reprocessamento${r.motivo ? `: ${r.motivo}` : ""}`
+          : r.motivo || (r.status === "published" ? "" : `${r.slug} continua em reparo automático`),
     };
   }
   return { published: 0, pending: 0, motivo: motivoPulo || "nenhum pendente elegível" };
@@ -737,9 +744,19 @@ async function main() {
       try {
         console.log(`▶ ${niche.name}`);
         const r = await runNiche(ctx, opcoes.subtopicId);
+        // 31/12/2026: só publicar consome a agenda do nicho. Descarte/reparo
+        // reagenda curto (+30 min) para regerar ainda nesta janela — empurrar
+        // para +interval_days esgotava os 8 nichos e a janela das 15h rodava
+        // vazia até meia-noite (29 e 30/12 fecharam 1/2).
         await db
           .from("niches")
-          .update({ next_run_at: nextRun(niche, new Date(), settings?.timezone) })
+          .update({
+            next_run_at: nextRunAfterAttempt(
+              r.status,
+              new Date(),
+              nextRun(niche, new Date(), settings?.timezone),
+            ),
+          })
           .eq("id", niche.id);
         console.log(`  ✓ ${r.status}: ${r.slug}`);
         if (r.status === "published") {
@@ -791,7 +808,7 @@ async function main() {
         .lte("next_run_at", new Date().toISOString());
       const { data: overview } = await db
         .from("niches")
-        .select("name,active,paused_reason,next_run_at")
+        .select("id,name,active,paused_reason,next_run_at")
         .order("created_at");
       console.log("Nichos:");
       for (const n of overview ?? []) {
@@ -818,13 +835,38 @@ async function main() {
       // Nicho forçado pelo cluster (next_run_at em 2020) vai por último no
       // preenchimento: ele já teve a vez dele na reserva e, falhando de
       // novo aqui, queimava o orçamento da rodada antes dos temas livres.
-      const fila = ((niches ?? []) as PipelineNiche[])
+      let fila = ((niches ?? []) as PipelineNiche[])
         .filter((n) => !nichosTentados.has(n.id))
         .sort(
           (a, b) =>
             Number(new Date(a.next_run_at ?? 0).getFullYear() <= 2020) -
             Number(new Date(b.next_run_at ?? 0).getFullYear() <= 2020),
         );
+      if (!fila.length) {
+        // Emergência (31/12/2026): janela livre sem vencido libera agenda
+        // longa (intervalo de publicação), decidida pela consulta enxuta que
+        // a rodada já fez — só busca o nicho inteiro se houver candidato.
+        // Espera curta real (cota/reserva/falha/descarte) continua respeitada.
+        const emergenciaIds = emergencyNicheIds(
+          (overview ?? []) as never[],
+          new Date(),
+          nichosTentados,
+        );
+        if (emergenciaIds.length) {
+          const { data: emergencia } = await db
+            .from("niches")
+            .select("*")
+            .in("id", emergenciaIds.slice(0, 8));
+          const ordem = new Map(emergenciaIds.map((id, i) => [id, i]));
+          fila = ((emergencia ?? []) as PipelineNiche[]).sort(
+            (a, b) => (ordem.get(a.id) ?? 99) - (ordem.get(b.id) ?? 99),
+          );
+          if (fila.length)
+            console.log(
+              `🚨 Emergência da janela livre: nenhum vencido; liberando agenda longa de ${fila.map((n) => n.name).join(" → ")} (pausa/cota/1-por-dia continuam valendo).`,
+            );
+        }
+      }
       if (!fila.length) motivos.push("nenhum outro nicho vencido para preencher a janela");
       else console.log(`Fila de preenchimento da janela: ${fila.map((n) => n.name).join(" → ")}`);
       for (const niche of fila) {

@@ -187,11 +187,13 @@ function Editor({ post, onClose }: { post: Post; onClose: () => void }) {
     queryKey: ["post-review", post.id, post.slug],
     enabled: post.status === "pending",
     queryFn: async () => {
+      // Motivo atual do reparo automático (o log antigo "Aguardando revisão"
+      // não é mais gravado desde o 100% automático de 29/12/2026).
       const { data } = await db()
         .from("pipeline_runs")
         .select("message")
-        .eq("step", "publish")
-        .like("message", `Aguardando revisão: ${post.slug} —%`)
+        .in("step", ["reprocess", "publish"])
+        .like("message", `%${post.slug}%`)
         .order("created_at", { ascending: false })
         .limit(1);
       return data?.[0]?.message ?? null;

@@ -170,12 +170,13 @@ test("fila: sem patch 014, drenar devolve null (fallback direto) e nada quebra",
   await recordAiUsage(db as never, { provider: "gemini", model: "m", task: "gerar", status: "ok" });
 });
 
-test("orçamento: conta chamadas de hoje por tarefa e respeita env", async () => {
+test("orçamento: conta chamadas de hoje por tarefa e respeita env (capa tem fallback)", async () => {
   const db = fakeDb();
   for (let i = 0; i < 2; i++)
-    await recordAiUsage(db as never, { provider: "gemini", model: "m", task: "gerar", status: "ok" });
-  assert.equal(await aiBudgetAllows(db as never, "gerar", null, { AI_BUDGET_GERAR: "2" }), false);
-  assert.equal(await aiBudgetAllows(db as never, "auditar", null, { AI_BUDGET_GERAR: "2" }), true);
+    await recordAiUsage(db as never, { provider: "gemini", model: "m", task: "capa", status: "ok" });
+  assert.equal(await aiBudgetAllows(db as never, "capa", null, { AI_BUDGET_CAPA: "2" }), false);
+  // 31/12/2026: caminho de publicação não é bloqueado pelo orçamento interno.
+  assert.equal(await aiBudgetAllows(db as never, "gerar", null, { AI_BUDGET_GERAR: "2" }), true);
   assert.equal(aiBudgetFor("capa", {}), 40);
 });
 

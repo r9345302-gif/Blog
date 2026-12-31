@@ -569,3 +569,51 @@ trava `errosMecanicos` passou a detectar Checkpoint/Warning/Note também
 no meio do parágrafo, e o radar ganhou item "Resíduo de bastidor em
 inglês publicado" (destaque/meta/resumo, sem ler o corpo). Regressão com
 a redação real em `scripts/tests/defeitos-29dez.check.ts`.
+
+## Janela das 15h vazia — descarte não consome nicho (31/12/2026, preparado, aguardando cartão)
+
+29 e 30/12 fecharam 1/2 com o robô verde rodando vazio até meia-noite.
+Mecanismo provado (investigação de 31/12): cada tentativa sem publicar
+gravava `next_run_at = +interval_days`, o pool de 8 nichos esgotava em
+4–9 rodadas e nada reabria candidato com a janela livre — efeito do
+descarte automático de 29/12 (antes, o defeito virava pendente e ainda
+publicava tarde). Correção na raiz, sem tocar cadência (2/dia, minuto
+variável), reserva do cluster (90 min/4 tentativas), 3 dados reais nem
+100% automático: (1) só publicar consome a agenda; descarte/reparo
+reagenda +30 min para regerar ainda na janela; (2) janela livre sem
+nicho vencido libera emergência de agenda longa (>3 h, do menos
+atrasado), respeitando pausa, inativo, 1 publicação/nicho/dia e esperas
+curtas reais (reserva 45 min, cota real 60 min, falha, descarte, fontes
+sem novidade 3 h) — decidida pela consulta enxuta que a rodada já faz,
+sem leitura nova por heartbeat vazio; (3) orçamento interno de IA vira
+telemetria/alerta no caminho de publicação (gerar/reescrever/auditar/
+seo/ideias/dados/estrutura nunca bloqueiam nem consultam o banco para
+isso; capa/conferência visual mantêm o teto porque têm fallback; cota
+real 429 continua QuotaError com espera); (4) descarte no reprocesso
+registra "descartado" no motivo, contando no destrave do cluster.
+Regressão em `scripts/tests/janela-15h.check.ts` (incl. simulação do
+robô publicando por emergência e reagendando descarte) + expectativa de
+orçamento atualizada em `fase1.check.ts`.
+
+### Reparo automático termina em publicação (31/12/2026, mesmo pacote)
+
+Captura do Augusto no admin: `credito-com-garantia-sem-golpe` em
+"Aguardando revisão" com abertura de uma letra/capitular colada, âncora
+solta, autocorreção de trecho prático fechando os dados (1 · 4 etapas ·
+30 dias), texto curto (1076/1500), títulos genéricos e subtítulos
+demais — reparo não postava depois da revisão. Causas: reprocesso fazia
+1 reescrita parcial por janela nomeando só parte dos defeitos, não
+conferia proveniência dos dados do reforço, rebaixava defeito mecânico
+de pendente antigo a aviso e o admin buscava o log antigo "Aguardando
+revisão" que não é mais gravado. Correção: até 2 reescritas na mesma
+rodada nomeando TODOS os defeitos (`defeitosReparoPendente`: estrutura,
+mecânicos, promessa, proveniência, 3 dados, texto curto <80% do mínimo,
+títulos genéricos, subtítulos demais/molde), reauditoria completa a
+cada volta, publicação só limpo e mesma severidade para pendente antigo
+ou novo; persistindo, segue em reparo até a 4ª tentativa e descarta/
+regenera sem humano. Dado nascido do trecho prático da autocorreção não
+fecha o bloco de destaque (`problemaDoFato` + reforço rejeitado em
+`garantirTresDados`). Admin lê o motivo atual do reparo em
+`pipeline_runs` (reprocess/publish), sem o rótulo residual de revisão.
+Regressão com a redação da captura + simulação do pendente publicando
+na mesma janela em `scripts/tests/janela-15h.check.ts`.

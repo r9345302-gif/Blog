@@ -534,6 +534,11 @@ export function problemaDoFato(fact: HeroFact, content: string): string {
   // era reconhecido como hipotético.
   if (/\b(?:exemplo|imaginad\w*|fict[íi]ci\w*|simula[çc][ãa]o|recomendad\w*)\b/iu.test(label))
     return `dado "${value}" é de exemplo/simulação/recomendação e não pode ser destaque: "${label}"`;
+  // 31/12/2026: autocorreção inseria "trecho prático" e fechava o bloco com
+  // os números dele (1 vez · 4 etapas · 30 dias) — número nascido do reparo
+  // não é dado real do tema e não pode ser destaque.
+  if (/trecho pr[áa]tico|roteiro pr[áa]tico/iu.test(label) || frases.every((f) => /trecho pr[áa]tico/iu.test(f)))
+    return `dado "${value}" nasceu do trecho prático da autocorreção, não de dado real do tema: "${label}"`;
   // Resíduo de bastidor no rótulo (CPF, 28/12/2026: "Tempo necessário para
   // realizar o processo (Text excerpt)"): placeholder em inglês do modelo
   // não é rótulo, é vazamento — reprova como qualquer placeholder.
@@ -831,6 +836,7 @@ export function depthIssues(md: string): string[] {
   const vague = (md.match(VAGUE_HEADING) ?? []).length;
   const out: string[] = [];
   if (h2 < 4) out.push(`poucas seções (${h2} H2)`);
+  if (h2 > 6) out.push(`subtítulos demais (${h2} H2; o normal é 4 a 6)`);
   if (vague > 0) out.push(`títulos genéricos (${vague})`);
   if (!hasList && !hasTable) out.push("sem lista nem tabela");
   if (links < 3) out.push(`poucos links internos (${links})`);
@@ -3575,7 +3581,11 @@ async function garantirTresDados(
   const bloqueioNovo = seguramPublicacao(reavaliacao.problemas).some(
     (x) => !bloqueiosAntes.has(x.mensagem),
   );
-  if (heroFacts.length < 3 || bloqueioNovo) return { avaliacao, heroFacts: await completarHeroFacts(c.gemini, campos.title, campos.content, campos.hero_facts) };
+  // 31/12/2026 (credito-com-garantia-sem-golpe): trecho prático do reforço
+  // fechava os 3 com número do método/exemplo (1 · 4 etapas · 30 dias) e o
+  // reprocesso nem conferia proveniência. Dado assim não fecha o bloco.
+  const fatoSemProveniencia = problemasDeFatos(heroFacts, reavaliacao.campos.content);
+  if (heroFacts.length < 3 || bloqueioNovo || fatoSemProveniencia.length) return { avaliacao, heroFacts: await completarHeroFacts(c.gemini, campos.title, campos.content, campos.hero_facts) };
   reavaliacao.alteracoes.push(reforco.alteracao);
   return { avaliacao: reavaliacao, heroFacts };
 }
@@ -3823,7 +3833,7 @@ ${draftContent.slice(0, 3500)}`;
       try {
         const out = await callGemini<{ title: string; excerpt: string; blocks: Block[]; facts: unknown }>(
           c.gemini,
-          `REPARO AUTOMÁTICO ${reparos + 1}/2. Reescreva o artigo abaixo corrigindo TODOS estes bloqueios: ${motivoBloqueio}. Mantenha o tema e o título se ele não for o defeito. Não invente número, taxa, prazo ou regra: número só com evidência oficial nomeada ou exemplo fictício declarado com conta conferível; sem fonte, retire a afirmação. Português brasileiro, alfabeto latino, 4 a 6 subtítulos h2 declarativos, excerpt sem Descubra/Aprenda/Confira, facts com EXATAMENTE 3 dados reais literais do texto (nunca de exemplo fictício), sem frase de bastidor, sem resíduo em inglês, promessa contável igual aos itens listados.
+          `Escreva um artigo de blog completo e original em ${c.settings.language}. REPARO AUTOMÁTICO ${reparos + 1}/2: reescreva o artigo abaixo corrigindo TODOS estes bloqueios: ${motivoBloqueio}. Mantenha o tema e o título se ele não for o defeito. Não invente número, taxa, prazo ou regra: número só com evidência oficial nomeada ou exemplo fictício declarado com conta conferível; sem fonte, retire a afirmação. Português brasileiro, alfabeto latino, 4 a 6 subtítulos h2 declarativos, excerpt sem Descubra/Aprenda/Confira, facts com EXATAMENTE 3 dados reais literais do texto (nunca de exemplo fictício), sem frase de bastidor, sem resíduo em inglês, promessa contável igual aos itens listados.
 ${instrucoesFontes(pesquisa)}
 TÍTULO: ${campos.title}
 RESUMO: ${campos.excerpt}
@@ -3976,11 +3986,55 @@ export async function repararEstruturaPendente(
 }
 
 /**
- * Reprocessa um post preso em revisão: saneamento + reauditoria com as regras
- * atuais. Publica só se passar pelas mesmas barreiras de um post novo
- * (idioma, nicho sensível/revisão obrigatória, texto incompleto, regra
- * central sem fonte e corte excessivo continuam segurando). Cada tentativa
- * fica registrada em pipeline_runs (passo "reprocess").
+ * Defeitos determinísticos que o reparo do pendente precisa corrigir E que
+ * seguram a publicação no reprocesso (31/12/2026, captura do Augusto:
+ * credito-com-garantia-sem-golpe em "Aguardando revisão" com abertura de
+ * uma letra/capitular colada, âncora solta, dados do trecho prático
+ * (1 · 4 etapas · 30 dias), texto curto 1076/1500, títulos genéricos e
+ * subtítulos demais). Antes, a reescrita só nomeava parte disso, rodava
+ * uma vez por janela e o pendente voltava para a fila sem publicar —
+ * reparo que não termina em publicação (ou descarte) não é 100% automático.
+ * Mesma severidade para pendente antigo e novo.
+ */
+export function defeitosReparoPendente(
+  campos: CamposPendente,
+  minWords: number,
+  heroFacts?: HeroFact[],
+): string[] {
+  const facts = heroFacts ?? normalizeFacts(campos.hero_facts, campos.content);
+  const palavras = wordCount(campos.content);
+  const molde = problemasDeMolde(
+    campos.title,
+    campos.excerpt,
+    campos.content,
+    campos.meta_description,
+  ).filter((x) =>
+    /subtítulos demais|sem subtítulos|pergunta demais|molde completo|ciclo de exemplo/.test(x),
+  );
+  return [
+    ...new Set([
+      ...estruturaBloqueante(campos.content),
+      ...errosMecanicos(campos.title, campos.excerpt, campos.content),
+      ...promessaContavel(campos.title, campos.content),
+      ...problemasDeFatos(facts, campos.content),
+      ...(facts.length < 3
+        ? ['bloco "O tema em números" sem 3 dados reais sustentáveis no texto']
+        : []),
+      ...(palavras < minWords * 0.8
+        ? [`texto curto (${palavras} de ${minWords} palavras; reparo precisa entregar pelo menos ${Math.ceil(minWords * 0.8)})`]
+        : []),
+      ...depthIssues(campos.content).filter((x) => /títulos genéricos|subtítulos demais/.test(x)),
+      ...molde,
+    ]),
+  ];
+}
+
+/**
+ * Reprocessa um post em reparo automático: saneamento, até 2 reescritas
+ * nomeando todos os defeitos e reauditoria completa a cada volta, na mesma
+ * rodada. Publica só limpo pelas mesmas barreiras de um post novo; defeito
+ * persistente segue em reparo até a 4ª tentativa e então descarta/regenera
+ * — nunca fila de revisão humana. Cada tentativa fica em pipeline_runs.
  */
 export async function reprocessarPendente(
   c: Ctx,
@@ -4003,12 +4057,6 @@ export async function reprocessarPendente(
     ).texto,
     hero_facts: post.hero_facts,
   };
-  // Pendente gerado já sob o anti-molde 2.0 (2026-12-22) não publica com
-  // defeito de estrutura/mecânico rebaixado a aviso: esse rebaixamento foi
-  // o caminho de material escolar e body doubling sem subtítulos. Pendente
-  // anterior a isso mantém o aviso para não virar prisão perpétua.
-  const pendenteRecente =
-    !post.created_at || post.created_at >= "2026-12-22";
   // Abertura com palavra de uma letra tem conserto determinístico
   // (O/A -> Um/Uma, mesmo gênero do artigo definido).
   camposIniciais.content = camposIniciais.content.replace(
@@ -4059,30 +4107,39 @@ export async function reprocessarPendente(
   // bloqueio, o artigo é REESCRITO corrigindo o motivo e reauditado por
   // inteiro — caminho real de saída, sem publicar incompleto. Slug e
   // título ficam; só o corpo/resumo/dados são refeitos.
-  const bloqueiosReescrita = [
-    ...seguramPublicacao(avaliacao.problemas).map((x) => x.mensagem),
-    ...(pendenteRecente ? estruturaBloqueante(camposIniciais.content) : []),
-    ...(pendenteRecente
-      ? errosMecanicos(camposIniciais.title, camposIniciais.excerpt, camposIniciais.content)
-      : []),
-    ...(normalizeFacts(camposIniciais.hero_facts, camposIniciais.content).length < 3
-      ? ['bloco "O tema em números" sem 3 dados sustentáveis no texto']
-      : []),
-  ];
-  if (bloqueiosReescrita.length) {
+  // Reparo termina em publicação ou descarte (31/12/2026): até 2 reescritas
+  // NA MESMA rodada, cada uma nomeando TODOS os defeitos (auditoria +
+  // determinísticos da captura: abertura, âncora, dados, tamanho, títulos,
+  // subtítulos) e reauditoria completa a cada volta. Antes era 1 reescrita
+  // parcial por janela e o pendente voltava para "Aguardando revisão".
+  for (let reparo = 1; reparo <= 2; reparo++) {
+    const bloqueiosReescrita = [
+      ...new Set([
+        ...seguramPublicacao(avaliacao.problemas).map((x) => x.mensagem),
+        ...defeitosReparoPendente(avaliacao.campos, c.niche.min_words),
+      ]),
+    ];
+    if (!bloqueiosReescrita.length) break;
     const motivoReescrita = bloqueiosReescrita.join("; ");
     try {
       const out = await callGemini<{
         title: string; excerpt: string; blocks: Block[]; facts: unknown;
       }>(
         c.gemini,
-        `Escreva um artigo de blog completo e original em ${c.settings.language}.
-Tópico: "${camposIniciais.title}"
-Ângulo: reescrever o artigo que está em revisão corrigindo estes bloqueios: ${motivoReescrita}. Mantenha o título exatamente como está. Não invente número, taxa, prazo ou regra: número só com evidência oficial nomeada ou em exemplo fictício declarado com conta conferível. Se um dado não tiver fonte, retire a afirmação em vez de repetir.
-Regras: 4 a 6 subtítulos h2 declarativos; parágrafos curtos; "excerpt" de 1 a 2 frases sem Descubra/Aprenda/Confira/Veja como; "facts" com EXATAMENTE 3 dados literais do próprio texto, com unidade e label específico; blocos "h2"/"h3"/"p"/"ul"/"ol"/"quote"/"table", sem o título nos blocos e sem frase de bastidor.
+        `Escreva um artigo de blog completo e original em ${c.settings.language}. REPARO AUTOMÁTICO ${reparo}/2 de artigo em reparo: reescreva o artigo abaixo corrigindo TODOS estes defeitos: ${motivoReescrita}.
+Regras inegociáveis:
+- Entregue pelo menos ${c.niche.min_words} palavras de corpo útil (texto curto não publica); 4 a 6 subtítulos h2 declarativos e específicos deste tema (nada de "Introdução", "Conclusão", "Próximos passos" nem subtítulo em pergunta em maioria).
+- Abertura sem palavra de uma letra (nada de "O crédito..." / "A garantia..." na primeira frase: a capitular cola) e sem palavra colada.
+- Link interno só em frase completa que governa a âncora (ex.: "veja [título do artigo]"), nunca âncora solta fechando a frase.
+- "facts" com EXATAMENTE 3 dados reais literais do texto, com unidade e label específico — nunca número de exemplo fictício, simulação, recomendação ou do método do próprio artigo (etapas/passos do roteiro, prazo de revisão, "1 vez" não são dados de destaque). Sem 3 dados reais sustentáveis, retire afirmações sem fonte em vez de inventar.
+- Não invente número, taxa, prazo ou regra: número só com evidência oficial nomeada ou exemplo fictício declarado com conta conferível (e o número do exemplo não vira dado).
+- Título: mantenha o tema e o slug; só ajuste o título se ele for genérico/longo, sem mudar o assunto. Excerpt de 1 a 2 frases sem Descubra/Aprenda/Confira/Veja como. Blocos "h2"/"h3"/"p"/"ul"/"ol"/"quote"/"table", sem o título nos blocos, sem frase de bastidor, sem resíduo em inglês, promessa contável igual aos itens listados.
 ${instrucoesFontes(pesquisa)}
-TEXTO ATUAL EM REVISÃO:
-${camposIniciais.content.slice(0, 12000)}`,
+Tópico: "${avaliacao.campos.title}"
+TÍTULO: ${avaliacao.campos.title}
+RESUMO: ${avaliacao.campos.excerpt}
+TEXTO ATUAL EM REPARO:
+${avaliacao.campos.content.slice(0, 12000)}`,
         {
           type: "object",
           properties: {
@@ -4096,29 +4153,34 @@ ${camposIniciais.content.slice(0, 12000)}`,
         0.9, "reescrever",
       );
       const conteudoNovo = blocksToMarkdown(out.blocks ?? []);
-      if (conteudoNovo && wordCount(conteudoNovo) >= c.niche.min_words * 0.4) {
-        const camposNovos: CamposPendente = {
-          title: camposIniciais.title,
-          excerpt: metaSemFormula(corrigirAcentos(out.excerpt ?? ""), "").meta,
-          meta_description: camposIniciais.meta_description,
-          content: conteudoNovo,
-          hero_facts: normalizeFacts(out.facts, conteudoNovo),
-        };
-        const reavaliacao = await avaliarESanear(c, camposNovos, pesquisa, {
-          slug: post.slug,
-          facts: JSON.stringify(camposNovos.hero_facts ?? []),
-          problemasExtra,
-        });
-        reavaliacao.avisos.push(
-          `artigo reescrito no reprocessamento (tentativa ${tentativa}) corrigindo: ${motivoReescrita.slice(0, 300)}`,
+      if (!conteudoNovo || wordCount(conteudoNovo) < c.niche.min_words * 0.8) {
+        avaliacao.avisos.push(
+          `reparo ${reparo}/2 devolveu texto curto demais (${wordCount(conteudoNovo)} de ${c.niche.min_words} palavras); versão anterior mantida para o próximo reparo`,
         );
-        avaliacao = reavaliacao;
+        continue;
       }
+      const camposNovos: CamposPendente = {
+        title: corrigirAcentos((out.title || avaliacao.campos.title).trim()),
+        excerpt: metaSemFormula(corrigirAcentos(out.excerpt ?? ""), "").meta,
+        meta_description: avaliacao.campos.meta_description,
+        content: conteudoNovo,
+        hero_facts: normalizeFacts(out.facts, conteudoNovo),
+      };
+      const reavaliacao = await avaliarESanear(c, camposNovos, pesquisa, {
+        slug: post.slug,
+        facts: JSON.stringify(camposNovos.hero_facts ?? []),
+        problemasExtra,
+      });
+      reavaliacao.avisos.push(
+        `artigo reescrito no reparo ${reparo}/2 (tentativa ${tentativa}) corrigindo: ${motivoReescrita.slice(0, 300)}`,
+      );
+      avaliacao = reavaliacao;
     } catch (e) {
       if (e instanceof QuotaError) throw e;
       avaliacao.avisos.push(
-        `reescrita do pendente falhou: ${e instanceof Error ? e.message : e}`,
+        `reparo ${reparo}/2 do pendente falhou: ${e instanceof Error ? e.message : e}`,
       );
+      break;
     }
   }
   // Pendente por falta do 3º dado não fica preso: mesmo reforço do artigo
@@ -4164,17 +4226,16 @@ ${camposIniciais.content.slice(0, 12000)}`,
       severidade: "bloqueante",
       mensagem: defeito,
     });
-  for (const defeito of errosMecanicos(campos.title, campos.excerpt, campos.content))
-    if (pendenteRecente)
+  // Mesma severidade no reprocesso, pendente antigo ou novo (31/12/2026):
+  // defeito da captura que persistiu após os 2 reparos não publica — segue
+  // em reparo até a 4ª tentativa e então descarta/regenera, sem humano.
+  for (const defeito of defeitosReparoPendente(campos, c.niche.min_words, heroFacts))
+    if (!avaliacao.problemas.some((x) => x.mensagem === defeito))
       avaliacao.problemas.push({
-        tipo: "defeito-mecanico",
+        tipo: "defeito-reparo",
         severidade: "bloqueante",
         mensagem: defeito,
       });
-    else
-      avaliacao.avisos.push(`defeito mecânico antigo no reprocessamento: ${defeito}`);
-  for (const defeito of promessaContavel(campos.title, campos.content))
-    avaliacao.avisos.push(`defeito mecânico antigo no reprocessamento: ${defeito}`);
   for (const defeito of errosDePalavraTrocada(
     [campos.title, campos.excerpt, campos.meta_description, campos.content].join("\n"),
   ))
