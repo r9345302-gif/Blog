@@ -335,7 +335,7 @@ async function reprocessOldestPending(
   settings: Record<string, unknown>,
   onlyPostId?: string,
   excluirSlugs: ReadonlySet<string> = new Set(),
-): Promise<{ published: number; pending: number; motivo: string }> {
+): Promise<{ published: number; pending: number; motivo: string; slug?: string }> {
   const fila = (await pendingQueue()).filter(
     (p) => (!onlyPostId || p.id === onlyPostId) && !excluirSlugs.has(p.slug),
   );
@@ -434,6 +434,7 @@ async function reprocessOldestPending(
     return {
       published: r.status === "published" ? 1 : 0,
       pending: r.status === "published" ? 0 : 1,
+      slug: r.slug,
       // 31/12/2026: descarte no reprocesso precisa dizer "descartado" no
       // motivo registrado — o destrave do cluster conta esse log e, sem a
       // palavra, o item regenerava/descartava em ciclo entre janelas.
@@ -997,16 +998,23 @@ async function main() {
     //    a janela (o cluster já teve a vez dele nesta rodada) e, depois,
     //    os outros nichos vencidos, um a um, até alguém publicar.
     if (!published && !reservaCluster && Date.now() - startedAt <= budgetMs) {
-      try {
-        const r = await reprocessOldestPending(keysByNiche, settings ?? {}, undefined, pendentesTentados);
-        if (r.published) {
-          published += r.published;
-          summary += ` ${r.published} pendente(s) publicado(s) após reprocessamento.`;
-        } else if (r.motivo && r.motivo !== "nenhum pendente na fila") {
+      // Descarte/reparo de um pendente não consome a janela (31/12/2026):
+      // cai para o próximo pendente na MESMA rodada (máx. 3), depois nichos.
+      for (let t = 0; t < 3 && !published && Date.now() - startedAt <= budgetMs; t++) {
+        try {
+          const r = await reprocessOldestPending(keysByNiche, settings ?? {}, undefined, pendentesTentados);
+          if (r.published) {
+            published += r.published;
+            summary += ` ${r.published} pendente(s) publicado(s) após reprocessamento.`;
+            break;
+          }
+          if (!r.motivo || r.motivo === "nenhum pendente na fila") break;
           motivos.push(`pendente antigo: ${r.motivo}`);
+          if (r.slug) pendentesTentados.add(r.slug);
+        } catch (e) {
+          motivos.push(`reprocessamento de pendente antigo falhou: ${e instanceof Error ? e.message : e}`);
+          break;
         }
-      } catch (e) {
-        motivos.push(`reprocessamento de pendente antigo falhou: ${e instanceof Error ? e.message : e}`);
       }
     }
     await alertPendingQueue();

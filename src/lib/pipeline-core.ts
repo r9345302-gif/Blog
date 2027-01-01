@@ -2263,6 +2263,92 @@ function sanearHeroFacts(
   return valor;
 }
 
+/**
+ * Reparo mecânico determinístico (logs de 31/12/2026): defeito com conserto
+ * inequívoco não queima reescrita do Gemini nem descarta candidato —
+ * abertura de uma letra (capitular cola: "O boleto" -> "Um boleto", mesmo
+ * gênero; "E ..." perde a conjunção), subtítulo-pergunta em excesso vira
+ * declarativo sem o "?" (mantém as perguntas permitidas) e tabela só com
+ * cabeçalho sai inteira (com o "deslize a tabela" órfão). O que não tem
+ * conserto determinístico (texto curto, dado inventado) segue para a
+ * reescrita limitada e, persistindo, descarte com próximo candidato.
+ */
+export function repararMecanicoDeterministico(content: string): {
+  content: string;
+  alteracoes: string[];
+} {
+  const alteracoes: string[] = [];
+  let texto = String(content ?? "");
+  // Abertura: primeiro parágrafo de texto (pula título/citação/imagem).
+  const paragrafos = texto.split(/(\n{2,})/);
+  for (let i = 0; i < paragrafos.length; i++) {
+    const p = paragrafos[i]!.trim();
+    if (!p || p.startsWith("#") || p.startsWith(">") || p.startsWith("!") || p.startsWith("|"))
+      continue;
+    let novo = p
+      .replace(/^O\s+(?=[a-zà-ÿ])/u, "Um ")
+      .replace(/^A\s+(?=[a-zà-ÿ])/u, "Uma ");
+    if (novo === p && /^E\s+[a-zà-ÿ]/u.test(p))
+      novo = p.replace(/^E\s+([a-zà-ÿ])/u, (_m, l: string) => l.toUpperCase());
+    if (novo !== p) {
+      paragrafos[i] = paragrafos[i]!.replace(p, novo);
+      alteracoes.push("content: abertura de uma letra corrigida (capitular não cola)");
+    }
+    break;
+  }
+  texto = paragrafos.join("");
+  // Subtítulos em pergunta demais: excedente vira declarativo.
+  const h2 = [...texto.matchAll(/^##\s+(.+)$/gm)];
+  const perguntas = h2.filter((m) => m[1]!.trim().endsWith("?")).length;
+  const permitidas = Math.max(2, Math.floor(h2.length / 2));
+  if (h2.length >= 3 && perguntas > permitidas) {
+    let mantidas = 0;
+    texto = texto.replace(/^##\s+(.+?)\?\s*$/gm, (linha, titulo: string) => {
+      mantidas++;
+      return mantidas <= permitidas ? linha : `## ${titulo.trim()}`;
+    });
+    alteracoes.push(
+      `content: ${perguntas - permitidas} subtítulo(s)-pergunta excedente(s) viraram declarativos`,
+    );
+  }
+  // Tabela sem linhas de dados sai (não inventa linha); "deslize" órfão idem.
+  const linhas = texto.split("\n");
+  const saida: string[] = [];
+  let removeuTabela = false;
+  for (let i = 0; i < linhas.length; i++) {
+    const cab = linhas[i]!.trim();
+    const sep = (linhas[i + 1] ?? "").trim();
+    if (/^\|.*\|$/.test(cab) && /^\|[\s:|-]+\|$/.test(sep) && sep.includes("-")) {
+      let dados = 0;
+      let j = i + 2;
+      for (; j < linhas.length; j++) {
+        const l = linhas[j]!.trim();
+        if (!/^\|.*\|$/.test(l)) break;
+        if (l.replace(/[|\s-]/g, "")) dados++;
+      }
+      if (!dados) {
+        removeuTabela = true;
+        i = j - 1;
+        continue;
+      }
+    }
+    saida.push(linhas[i]!);
+  }
+  texto = saida.join("\n");
+  if (removeuTabela) {
+    alteracoes.push("content: tabela sem linhas de dados removida");
+    const restaTabelaComDados = texto
+      .split("\n")
+      .some((l, i, ls) => /^\|.*\|$/.test(l.trim()) && i >= 2 && !/^[\s:|-]+$/.test(ls[i - 1]!.replace(/\|/g, "")) && l.replace(/[|\s-]/g, ""));
+    if (!restaTabelaComDados)
+      texto = texto
+        .split("\n")
+        .filter((l) => !/deslize a tabela/iu.test(l))
+        .join("\n");
+  }
+  return { content: texto.replace(/\n{3,}/g, "\n\n"), alteracoes };
+}
+
 const normalizarFrase = (s: string) =>
   s
     .replace(/^\s*(?:#{1,6}|\d+\.|[-*>])\s+/, "")
@@ -2334,6 +2420,11 @@ export function sanearConteudo(entrada: CamposPendente, opcoes: OpcoesSaneamento
   }
   if (campos.hero_facts !== undefined)
     campos.hero_facts = sanearHeroFacts(campos.hero_facts, ops, alteracoes);
+  {
+    const mecanico = repararMecanicoDeterministico(campos.content);
+    campos.content = mecanico.content;
+    alteracoes.push(...mecanico.alteracoes);
+  }
   // Resumo/meta esvaziados pelo saneamento ganham fallback do próprio texto.
   if (!campos.excerpt.trim() && campos.content.trim()) {
     campos.excerpt = campos.content
@@ -3303,6 +3394,9 @@ ${recent.map((r) => `- ${r.title} → /post/${r.slug}/`).join("\n") || "(nenhum)
   // uma reescrita apontando o defeito. Persistindo, finishPost segura para
   // revisão — não publica sem subtítulo nem com erro semântico.
   let estruturaRefetch = false;
+  // Conserto determinístico antes de gastar reescrita (31/12/2026):
+  // abertura/pergunta-excesso/tabela vazia não são motivo de refetch.
+  draft.content = repararMecanicoDeterministico(draft.content).content;
   const defeitosEstrutura = (d: Draft) => [
     ...estruturaBloqueante(d.content),
     ...errosDePalavraTrocada(`${d.title}\n${d.excerpt}\n${d.content}`),
@@ -3323,6 +3417,7 @@ ${recent.map((r) => `- ${r.title} → /post/${r.slug}/`).join("\n") || "(nenhum)
       ),
     );
     foreign = foreignIn(draft);
+    draft.content = repararMecanicoDeterministico(draft.content).content;
     defeitos = defeitosEstrutura(draft);
   }
   await log(
@@ -4033,7 +4128,7 @@ export function defeitosReparoPendente(
  * Reprocessa um post em reparo automático: saneamento, até 2 reescritas
  * nomeando todos os defeitos e reauditoria completa a cada volta, na mesma
  * rodada. Publica só limpo pelas mesmas barreiras de um post novo; defeito
- * persistente segue em reparo até a 4ª tentativa e então descarta/regenera
+ * persistente descarta/regenera na 2ª tentativa (após 2 rodadas × 2 reescritas)
  * — nunca fila de revisão humana. Cada tentativa fica em pipeline_runs.
  */
 export async function reprocessarPendente(
@@ -4057,12 +4152,9 @@ export async function reprocessarPendente(
     ).texto,
     hero_facts: post.hero_facts,
   };
-  // Abertura com palavra de uma letra tem conserto determinístico
-  // (O/A -> Um/Uma, mesmo gênero do artigo definido).
-  camposIniciais.content = camposIniciais.content.replace(
-    /^O\s+(?=[a-zà-ÿ])/u,
-    "Um ",
-  ).replace(/^A\s+(?=[a-zà-ÿ])/u, "Uma ");
+  // Conserto determinístico completo (abertura/perguntas/tabela vazia)
+  // antes de gastar reescrita do reparo (31/12/2026).
+  camposIniciais.content = repararMecanicoDeterministico(camposIniciais.content).content;
   let estruturaReparada = false;
   if (estruturaBloqueante(camposIniciais.content).length) {
     const reparado = await repararEstruturaPendente(
@@ -4228,7 +4320,7 @@ ${avaliacao.campos.content.slice(0, 12000)}`,
     });
   // Mesma severidade no reprocesso, pendente antigo ou novo (31/12/2026):
   // defeito da captura que persistiu após os 2 reparos não publica — segue
-  // em reparo até a 4ª tentativa e então descarta/regenera, sem humano.
+  // descarta/regenera na 2ª tentativa, sem humano e sem consumir janela.
   for (const defeito of defeitosReparoPendente(campos, c.niche.min_words, heroFacts))
     if (!avaliacao.problemas.some((x) => x.mensagem === defeito))
       avaliacao.problemas.push({
@@ -4287,7 +4379,11 @@ ${avaliacao.campos.content.slice(0, 12000)}`,
       ]
         .filter(Boolean)
         .join("; ");
-  if (!publicar && tentativa >= 4) {
+  // 31/12/2026: cada tentativa já faz até 2 reescritas com reauditoria;
+  // esperar a 4ª consumia janelas inteiras (cluster parado). Na 2ª
+  // tentativa persistindo defeito conhecido, descarta e a rodada cai para
+  // o próximo candidato/cluster na mesma rodada.
+  if (!publicar && tentativa >= 2) {
     // Saída real do pendente antigo (100% automático): após reparos e
     // reescritas, defeito conhecido persistente descarta o post e libera
     // o subtema para regeração futura. Nada fica esperando humano e nada

@@ -138,6 +138,9 @@ const ACENTOS_INEQUIVOCOS: Record<string, string> = {
   proporcao: "proporção",
   protecao: "proteção",
   proximo: "próximo",
+  proxima: "próxima",
+  proximos: "próximos",
+  proximas: "próximas",
   publico: "público",
   referencia: "referência",
   relacao: "relação",
@@ -153,6 +156,9 @@ const ACENTOS_INEQUIVOCOS: Record<string, string> = {
   transacao: "transação",
   tributacao: "tributação",
   ultimo: "último",
+  ultima: "última",
+  ultimos: "últimos",
+  ultimas: "últimas",
   unico: "único",
   urgencia: "urgência",
   variavel: "variável",
@@ -416,6 +422,17 @@ const EXCECOES_SUSPEITAS = new Set([
   "indica", "explica", "aplica", "dedica", "complica", "publica",
   "indico", "explico", "aplico", "dedico", "complico",
   "estimo", "animo", "burrico", "macarico", "clima", "estima",
+  // Falsos positivos dos logs de 31/12/2026: descartes por palavra CORRETA
+  // tratada como proparoxítona ("acima" -ima, "significa" -ica, "calcula"
+  // -ula) queimaram reparos e janelas. Verbos/adverbios paroxítonos comuns
+  // das mesmas famílias ficam fora; forma ambígua verbo/substantivo
+  // ("pratica/prática", "formula/fórmula") NÃO entra: segue suspeita.
+  "acima", "aproxima", "confirma", "afirma", "legitima", "subestima",
+  "significa", "verifica", "identifica", "justifica", "classifica",
+  "modifica", "qualifica", "certifica", "notifica", "simplifica",
+  "unifica", "amplifica", "fica", "duplica", "replica", "implica",
+  "calcula", "simula", "regula", "acumula", "estimula", "manipula",
+  "circula", "articula", "anula", "vincula", "desvincula",
 ]);
 export function palavrasSuspeitasSemAcento(texto: string): string[] {
   const palavras = String(texto ?? "").toLowerCase().match(/[a-zà-ÿ]+/g) ?? [];
