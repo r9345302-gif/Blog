@@ -3,7 +3,7 @@ import { getSupabase } from "./supabase-lazy";
 import { edicao, nomeTema, normalizarBusca, temasDaEdicao } from "./edicao";
 import { ASSUNTOS } from "@/data/assuntos";
 import { corrigirLinksInternos, removerComentariosHtml } from "./internal-links";
-import { corrigirAcentos, corrigirAcentosConteudo, limparFormulaDescricao, limparResiduoFatos, limparResiduoIngles, metaExibicao, tituloExibicao } from "./seo-rules";
+import { corrigirAcentos, corrigirAcentosConteudo, corrigirAcentosFatos, limparFormulaDescricao, limparResiduoFatos, limparResiduoIngles, metaExibicao, tituloExibicao } from "./seo-rules";
 import { withBase } from "./utils";
 import { defaultSettings } from "./sample-defaults";
 import type { Author, Comment, Niche, Post, SiteSettings, Tag } from "./types";
@@ -96,7 +96,7 @@ function normalize(p: RawPost): Post {
     // manutenção ainda não limpou o banco (CPF, 28–30/12/2026: rótulo
     // "(Text excerpt)" e "Checkpoint :" no corpo). O robô limpa na origem.
     content: limparResiduoIngles(corrigirAcentosConteudo(base.content ?? "")),
-    hero_facts: limparResiduoFatos(base.hero_facts ?? []),
+    hero_facts: corrigirAcentosFatos(limparResiduoFatos(base.hero_facts ?? [])),
   };
 }
 

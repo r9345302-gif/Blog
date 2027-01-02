@@ -366,6 +366,14 @@ título de 18/12/2026; em 19/12, 16 dos 44 títulos publicados estavam sem
 acento. A correção é só de exibição para os artigos antigos — o banco não é
 reescrito — e nunca toca em URL/slug nem código.
 
+Desde 02/01/2027 a correção e a trava valem para todos os campos do artigo
+novo — título, resumo, meta, corpo, tags e destaques (`hero_facts`
+value/label/source): o saneamento acentua todos de uma vez e o que sobra
+detectável (dicionário ou família suspeita, incl. `-ável/-ível`)
+segura para reparo. Foi o buraco que deixou "ate trinta por cento da renda
+liquida" e "patrimonio" chegarem à meta; "liquida" só acentua como
+adjetivo financeiro ("renda líquida"), nunca como verbo.
+
 ## Preparação para o Google AdSense (dez/2026)
 
 - Páginas institucionais no ar e no rodapé: `/sobre/`, `/contato/`, `/privacidade/` (cookies,

@@ -288,6 +288,56 @@ const ACENTOS_INEQUIVOCOS: Record<string, string> = {
   sentenca: "sentença",
   licenca: "licença",
   crenca: "crença",
+  // 02/01/2027: meta nova saiu com "ate trinta por cento da renda liquida"
+  // e outra com "patrimonio" — palavras centrais do nicho fora do dicionário
+  // e fora das famílias do detector (-ida/-io não eram suspeitas).
+  ate: "até",
+  patrimonio: "patrimônio",
+  patrimonios: "patrimônios",
+  rapido: "rápido",
+  rapida: "rápida",
+  rapidos: "rápidos",
+  rapidas: "rápidas",
+  solido: "sólido",
+  solida: "sólida",
+  orgao: "órgão",
+  orgaos: "órgãos",
+  criterio: "critério",
+  criterios: "critérios",
+  exercicio: "exercício",
+  domicilio: "domicílio",
+  municipio: "município",
+  predio: "prédio",
+  remedio: "remédio",
+  remedios: "remédios",
+  subsidio: "subsídio",
+  convenio: "convênio",
+  inventario: "inventário",
+  calendario: "calendário",
+  horario: "horário",
+  horarios: "horários",
+  necessario: "necessário",
+  necessaria: "necessária",
+  necessarios: "necessários",
+  necessarias: "necessárias",
+  obrigatorio: "obrigatório",
+  obrigatoria: "obrigatória",
+  temporario: "temporário",
+  temporaria: "temporária",
+  bancario: "bancário",
+  bancaria: "bancária",
+  tributario: "tributário",
+  tributaria: "tributária",
+  timida: "tímida",
+  timido: "tímido",
+  rigida: "rígida",
+  rigido: "rígido",
+  lucida: "lúcida",
+  lucido: "lúcido",
+  umida: "úmida",
+  umido: "úmido",
+  arida: "árida",
+  arido: "árido",
 };
 
 /**
@@ -347,6 +397,19 @@ export function corrigirAcentos(texto: string): string {
     .replace(
       /(^|[\n.!?;:]\s+|\d+\.\s+)([Aa])nalise(?=\s+(?:esse|essa|esses|essas|este|esta|estes|estas|o|a|os|as)\s)/g,
       "$1$2\uE000nalise",
+    )
+    // "liquida/liquido" só acentua como adjetivo do substantivo financeiro
+    // ("renda liquida", "salario liquido", 02/01/2027); como verbo
+    // ("ele liquida a dívida") fica sem acento.
+    .replace(
+      /\b(renda|sobra|parcela|quantia|receita|margem)\s+liquida(s)?\b/giu,
+      (_m, nome: string, plural: string) =>
+        `${nome} líquida${plural ?? ""}`,
+    )
+    .replace(
+      /\b(salario|salário|valor|lucro|patrimonio|patrimônio|rendimento|resultado)\s+liquido(s)?\b/giu,
+      (_m, nome: string, plural: string) =>
+        `${nome} líquido${plural ?? ""}`,
     );
   return protegido
     .replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:-[A-Za-zÀ-ÖØ-öø-ÿ]+)*/g, corrigirPalavra)
@@ -408,6 +471,19 @@ export function limparResiduoFatos<T>(heroFacts: T): T {
 }
 
 
+/** Acentuação determinística nos destaques (value/label/source). */
+export function corrigirAcentosFatos<T>(heroFacts: T): T {
+  if (!Array.isArray(heroFacts)) return heroFacts;
+  return heroFacts.map((fato) => {
+    if (!fato || typeof fato !== "object") return fato;
+    const saida: Record<string, unknown> = { ...(fato as Record<string, unknown>) };
+    for (const campo of ["value", "label", "source"] as const)
+      if (typeof saida[campo] === "string")
+        saida[campo] = corrigirAcentos(saida[campo] as string).trim();
+    return saida;
+  }) as T;
+}
+
 /**
  * Palavra provavelmente sem acento que o dicionário ainda não conhece
  * (28/12/2026: "panico" escapou porque a trava só reconhecia palavra
@@ -433,6 +509,12 @@ const EXCECOES_SUSPEITAS = new Set([
   "unifica", "amplifica", "fica", "duplica", "replica", "implica",
   "calcula", "simula", "regula", "acumula", "estimula", "manipula",
   "circula", "articula", "anula", "vincula", "desvincula",
+  // -ida correta (paroxítona): a família entra por "liquida/rapida" sem
+  // acento (02/01/2027), mas substantivo/particípio comum fica fora.
+  "partida", "partidas", "medida", "medidas", "avenida", "avenidas",
+  "comida", "comidas", "bebida", "bebidas", "ferida", "feridas",
+  "subida", "subidas", "descida", "descidas", "corrida", "corridas",
+  "saida", "saidas", "vida", "vidas", "ainda", "liquida", "valida",
 ]);
 export function palavrasSuspeitasSemAcento(texto: string): string[] {
   const palavras = String(texto ?? "").toLowerCase().match(/[a-zà-ÿ]+/g) ?? [];
@@ -446,7 +528,7 @@ export function palavrasSuspeitasSemAcento(texto: string): string[] {
           corrigirAcentos(w) === w &&
           // -ença(s) idem: "diferenca/presenca/doenca" sem cedilha escaparam
           // em 28/12/2026 porque a família não existia no detector.
-          /(?:icos|icas|ico|ica|ices|ice|imos|imas|imo|ima|ulos|ulas|ulo|ula|encas|enca)$/.test(w),
+          /(?:icos|icas|ico|ica|ices|ice|imos|imas|imo|ima|ulos|ulas|ulo|ula|encas|enca|aveis|iveis|avel|ivel)$/.test(w),
       ),
     ),
   ];

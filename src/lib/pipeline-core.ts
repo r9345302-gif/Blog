@@ -8,12 +8,19 @@
 import {
   corrigirAcentos,
   corrigirAcentosConteudo,
+  corrigirAcentosFatos,
   limparResiduoFatos,
   limparResiduoIngles,
   palavrasSuspeitasSemAcento,
 } from "./seo-rules.ts";
 
-export { corrigirAcentos, corrigirAcentosConteudo, limparResiduoFatos, limparResiduoIngles };
+export {
+  corrigirAcentos,
+  corrigirAcentosConteudo,
+  corrigirAcentosFatos,
+  limparResiduoFatos,
+  limparResiduoIngles,
+};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DB = any;
@@ -1875,6 +1882,30 @@ export function problemasDeAcentoMeta(excerpt: string, meta: string): string[] {
 }
 
 /**
+ * Mesma trava nos campos que não tinham nenhuma (02/01/2027): tags e
+ * destaques (value/label/source) saíam sem conferência de acento, e a meta
+ * com "renda liquida" provou que campo sem trava é onde o defeito mora.
+ * Correção determinística já rodou; o que sobra detectável segura.
+ */
+export function problemasDeAcentoCampos(
+  campos: { campo: string; texto: string }[],
+): string[] {
+  const out: string[] = [];
+  for (const { campo, texto } of campos) {
+    const corrigiveis = [
+      ...new Set(
+        (String(texto ?? "").toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g) ?? []).filter(
+          (w) => corrigirAcentos(w) !== w,
+        ),
+      ),
+    ];
+    const todas = [...new Set([...corrigiveis, ...palavrasSuspeitasSemAcento(texto ?? "")])];
+    if (todas.length) out.push(`acentuação a conferir em ${campo}: ${todas.join(", ")}`);
+  }
+  return out;
+}
+
+/**
  * Saneamento editorial permanente (nasceu na manutenção de 2026-12-17, quando
  * oito posts ficaram presos em revisão por afirmações pontuais sem fonte).
  * A regra NÃO inventa dado novo: remove a frase com a afirmação sem prova ou
@@ -2369,15 +2400,24 @@ export function sanearConteudo(entrada: CamposPendente, opcoes: OpcoesSaneamento
     ...operacoesGenericasSaneamento(confirmados),
     ...(opcoes.slug ? (OPERACOES_POR_SLUG[opcoes.slug] ?? []) : []),
   ];
+  // Acentuação determinística em TODOS os campos (02/01/2027): só o título
+  // era corrigido aqui, e resumo/meta/corpo/destaques dependiam de cada
+  // chamador lembrar — foi assim que "renda liquida" e "patrimonio"
+  // chegaram à meta de artigo novo.
   const campos: CamposPendente = {
     title: limparResiduoIngles(corrigirAcentos(entrada.title ?? "")),
-    excerpt: limparResiduoIngles(entrada.excerpt ?? ""),
-    meta_description: limparResiduoIngles(entrada.meta_description ?? ""),
-    content: limparResiduoIngles(entrada.content ?? ""),
-    hero_facts: limparResiduoFatos(entrada.hero_facts),
+    excerpt: limparResiduoIngles(corrigirAcentos(entrada.excerpt ?? "")),
+    meta_description: limparResiduoIngles(corrigirAcentos(entrada.meta_description ?? "")),
+    content: limparResiduoIngles(corrigirAcentosConteudo(entrada.content ?? "")),
+    hero_facts: corrigirAcentosFatos(limparResiduoFatos(entrada.hero_facts)),
   };
-  if (campos.title !== (entrada.title ?? ""))
-    alteracoes.push("title: acentuação corrigida deterministicamente");
+  if (
+    campos.title !== (entrada.title ?? "") ||
+    campos.excerpt !== (entrada.excerpt ?? "") ||
+    campos.meta_description !== (entrada.meta_description ?? "") ||
+    campos.content !== (entrada.content ?? "")
+  )
+    alteracoes.push("acentuação corrigida deterministicamente em todos os campos");
   if (
     campos.excerpt !== (entrada.excerpt ?? "") ||
     campos.meta_description !== (entrada.meta_description ?? "") ||
@@ -3834,6 +3874,18 @@ ${draftContent.slice(0, 3500)}`;
   for (const defeito of problemasDeAcentoMeta(campos.excerpt, campos.meta_description))
     avaliacao.problemas.push({
       tipo: "meta-sem-acento",
+      severidade: "bloqueante",
+      mensagem: defeito,
+    });
+  for (const defeito of problemasDeAcentoCampos([
+    { campo: "tags", texto: tagNames.join(" ") },
+    {
+      campo: "destaques",
+      texto: heroFacts.map((f) => `${f.value} ${f.label} ${f.source ?? ""}`).join(" "),
+    },
+  ]))
+    avaliacao.problemas.push({
+      tipo: "campo-sem-acento",
       severidade: "bloqueante",
       mensagem: defeito,
     });
