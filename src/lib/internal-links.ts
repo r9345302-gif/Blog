@@ -34,3 +34,34 @@ export function removerComentariosHtml(md: string): string {
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/\n{3,}/g, "\n\n");
 }
+
+/**
+ * Links contextuais para as páginas que já têm impressão no Google
+ * (CTR etapa 4, 02/01/2027): primeiro salário e desconto no holerite
+ * concentram as consultas reais de salário/INSS. A âncora diz o que o
+ * leitor ganha ao abrir, sem isca. Idempotente: se o corpo já linka o
+ * destino, nada é acrescentado; leitura apenas, banco intacto.
+ */
+const LINKS_CONTEXTO: Record<string, { slug: string; frase: string }> = {
+  "primeiro-salario-como-organizar": {
+    slug: "desconto-no-holerite-salario-liquido",
+    frase:
+      "Antes de dividir o valor, entenda o [desconto no holerite: o que é e como funciona o INSS](/post/desconto-no-holerite-salario-liquido/) para saber quanto é o seu salário líquido de verdade.",
+  },
+  "segunda-parcela-13-salario-o-que-fazer": {
+    slug: "desconto-no-holerite-salario-liquido",
+    frase:
+      "A segunda parcela vem menor pelos mesmos descontos do mês: veja o [desconto no holerite: o que é e como funciona o INSS](/post/desconto-no-holerite-salario-liquido/) antes de comprometer o valor.",
+  },
+  "cartao-de-credito-primeiro-emprego": {
+    slug: "primeiro-salario-como-organizar",
+    frase:
+      "O limite do cartão cabe no que sobra depois das contas: organize o [primeiro salário: o que fazer e quanto guardar](/post/primeiro-salario-como-organizar/) antes de parcelar qualquer compra.",
+  },
+};
+
+export function linkContextual(slug: string, md: string): string {
+  const link = LINKS_CONTEXTO[slug];
+  if (!link || md.includes(`/post/${link.slug}/`)) return md;
+  return `${md.trimEnd()}\n\n${link.frase}\n`;
+}

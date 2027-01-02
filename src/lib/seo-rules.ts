@@ -619,10 +619,13 @@ export const TITULOS_DIFERENCIADOS: Record<string, string> = {
     "Organizar o dinheiro sem planilha em 15 minutos",
   "renda-variavel-e-cuidados-com-idosos":
     "Pais idosos e renda variável: o plano do mês fraco",
+  // CTR etapa 4 (02/01/2027): consultas reais do Search Console
+  // ("primeiro salário o que fazer", "desconto no holerite o que é",
+  // "como funciona o desconto do inss no salário") na frente do título.
   "primeiro-salario-como-organizar":
-    "Primeiro salário: como organizar e quanto guardar",
+    "Primeiro salário: o que fazer e quanto guardar",
   "desconto-no-holerite-salario-liquido":
-    "Desconto no holerite: o que sai do salário e por quê",
+    "Desconto no holerite: o que é e como funciona o INSS",
   "guardar-cem-reais-reserva-de-emergencia":
     "Guardar R$ 100 por mês: a primeira reserva de emergência",
   "como-abrir-primeira-conta-corrente-gratuita":
@@ -649,10 +652,12 @@ export const METAS_CORRIGIDAS: Record<string, string> = {
     "Conversar sobre dinheiro sem virar briga: roteiro para o casal falar de contas, medo e planos com calma e acordo claro.",
   // Metas das páginas com impressão/sem clique e das iscas de clique do
   // estoque (26/12/2026): resposta/dado concreto, sem inventar número.
+  // CTR etapa 4 (02/01/2027): meta responde a consulta real de cara,
+  // com número que o próprio artigo sustenta (2% a 10%), sem isca.
   "primeiro-salario-como-organizar":
-    "O primeiro salário rende mais com ordem: contas e transporte primeiro, uma parte guardada no dia do pagamento e o resto livre sem culpa.",
+    "Primeiro salário, o que fazer: pague contas e transporte, guarde de 2% a 10% no dia do pagamento e deixe o resto livre, sem gastar tudo no mês.",
   "desconto-no-holerite-salario-liquido":
-    "INSS, Imposto de Renda e benefícios explicam a diferença entre salário bruto e líquido. Confira cada desconto do holerite e o que pode ser questionado.",
+    "Desconto no holerite, o que é: INSS progressivo, Imposto de Renda e vale-transporte explicam a diferença entre salário bruto e líquido no contracheque.",
   "levantamento-de-dividas":
     "Liste cada dívida com credor, saldo, juros e vencimento, cruze com extratos e faturas e confira o valor atualizado antes de negociar.",
   "reserva-de-emergencia-pais-idosos":

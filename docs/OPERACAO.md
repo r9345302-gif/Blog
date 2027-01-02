@@ -666,3 +666,17 @@ e conta como mesmo esqueleto do anterior; fecho genérico vira aviso de
 molde. Procedimento legítimo sem FAQ e comparação sem passo passam.
 Regressão com headings reais teto/abono/aluguel em
 `scripts/tests/etapa3-esqueleto.check.ts`.
+
+**Etapa 4 — CTR nas páginas com impressão (02/01/2027, preparado,
+aguardando cartão).** Search Console até 31/12: 83 impressões, 0
+cliques, posição 16,3; consultas reais de salário/INSS. Só as duas
+páginas com mais impressão mudam de snippet (exibição, slugs intactos):
+"Primeiro salário: o que fazer e quanto guardar" e "Desconto no
+holerite: o que é e como funciona o INSS", metas 140–155 respondendo a
+consulta de cara, sem isca e sem número inventado (2% a 10% é do
+próprio artigo). Links contextuais idempotentes na leitura apontam
+primeiro salário, 13º e cartão do primeiro emprego para essas páginas,
+com âncora descritiva. PJ/INSS, que já abre com a consulta exata, fica
+intacto. Zero clique segue aritmética de posição/volume; julgar em
+janela de 7 dias de janeiro contra dezembro, sem prometer clique.
+Regressão em `scripts/tests/etapa4-ctr.check.ts`.
