@@ -691,3 +691,11 @@ sidebar só rola no final — libera e desce junto com a página revelando
 interna. "Leia também" segue em largura total, sem sidebar. Abaixo de
 1190px: uma coluna, texto primeiro e sumário recolhível depois dos
 dados de destaque. Regressão em `scripts/tests/sidebar-artigo.check.ts`.
+
+**Redes sociais no site (2027-01-02, preparado, aguardando cartão).**
+Ícones discretos no header (desktop, some abaixo de 1100px para não
+apertar o masthead) e no rodapé, somente contas prontas e confirmadas:
+Instagram @pautablogbr e Página facebook.com/pautablog. Pinterest, X e
+TikTok entram quando as contas existirem — nenhuma URL inventada.
+Alvo de toque de 44px, rótulo acessível, nova aba com noopener.
+Regressão em `scripts/tests/redes-sociais.check.ts`.

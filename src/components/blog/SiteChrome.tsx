@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bookmark, Menu, Search, X } from "lucide-react";
+import { Bookmark, Facebook, Instagram, Menu, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { settingsQuery } from "@/lib/api";
 import { blogConfig } from "@/data/blog.config";
@@ -19,6 +19,48 @@ import { ThemeToggle } from "./ThemeToggle";
  * · Salvos com contador). Sem botão de assinar e sem captura de e-mail — a
  * conversão aqui é o próximo artigo.
  */
+
+/** Somente contas prontas e confirmadas (02/01/2027). Pinterest, X e
+ * TikTok entram aqui quando as contas existirem — nunca URL inventada. */
+export const REDES_SOCIAIS = [
+  {
+    rotulo: "Instagram do Pauta (@pautablogbr)",
+    href: "https://www.instagram.com/pautablogbr/",
+    Icone: Instagram,
+  },
+  {
+    rotulo: "Facebook do Pauta",
+    href: "https://www.facebook.com/pautablog/",
+    Icone: Facebook,
+  },
+] as const;
+
+function RedesSociais({ variante }: { variante: "header" | "rodape" }) {
+  return (
+    <nav
+      aria-label="Redes sociais do Pauta"
+      className={variante === "header" ? "flex items-center gap-1 max-[1100px]:hidden" : "mt-5 flex items-center gap-2"}
+    >
+      {REDES_SOCIAIS.map(({ rotulo, href, Icone }) => (
+        <a
+          key={href}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={rotulo}
+          title={rotulo}
+          className={
+            variante === "header"
+              ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-surface-2 hover:text-orange-text"
+              : "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.18] text-dark-card-ink transition hover:border-orange-text hover:text-orange-text"
+          }
+        >
+          <Icone className="h-5 w-5" aria-hidden />
+        </a>
+      ))}
+    </nav>
+  );
+}
 
 function ContadorSalvos() {
   const salvos = useSalvos();
@@ -324,6 +366,7 @@ export function SiteHeader() {
         </div>
 
         <div className="z-[2] flex items-center justify-end gap-2.5">
+          <RedesSociais variante="header" />
           <span className="max-[760px]:hidden">
             <ThemeToggle />
           </span>
@@ -445,6 +488,7 @@ export function SiteFooter() {
             <p className="m-0 mt-3.5 max-w-[340px] text-[15.5px] leading-[1.6] text-dark-card-muted">
               {blogConfig.pitch}. Guias práticos para ler agora, sem jargão e sem cadastro.
             </p>
+            <RedesSociais variante="rodape" />
           </div>
 
           <nav aria-label="Navegue">
