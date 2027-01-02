@@ -651,3 +651,18 @@ com número real do tema; sem sustento, mantém e segue no radar).
 Regressão com redação real teto/aluguel/abono em
 `scripts/tests/dado-metodo-checkpoint.check.ts`; fixtures antigas que
 imitavam o defeito (fake "4 etapas") viraram dado real.
+
+**Etapa 3 — esqueleto repetido (02/01/2027, preparado, aguardando
+cartão).** Leitura dos 4 recentes mostrou a mesma assinatura sem
+sequência idêntica: subtítulos-pergunta, passo a passo, FAQ/dúvidas e
+fecho de retomada. Causa: prompt chamava a estrutura do nicho de
+"obrigatória" (default com FAQ/conclusão) contra o anti-molde, e
+`mesmoEsqueleto` só via sequência exata de blocos. Correção:
+`formatoEditorial` escolhe formato pelo tema (comparação, procedimento,
+erro/conserto, caso, decisão, conferência/resposta) nos modos pauta e
+fontes; estrutura do nicho vira cardápio no prompt; passo a passo +
+FAQ/dúvidas no mesmo artigo bloqueia para reescrita/reparo automático
+e conta como mesmo esqueleto do anterior; fecho genérico vira aviso de
+molde. Procedimento legítimo sem FAQ e comparação sem passo passam.
+Regressão com headings reais teto/abono/aluguel em
+`scripts/tests/etapa3-esqueleto.check.ts`.

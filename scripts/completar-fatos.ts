@@ -411,8 +411,8 @@ export function corrigirArtigos23e24Dez(post: {
     content = inserirH2(content, "A variação de preços em uma mesma cidade", "Por que o preço muda tanto de loja para loja", alteracoes);
     content = inserirH2(content, "A legislação brasileira proíbe expressamente", "O que a escola não pode pedir na lista", alteracoes);
     content = inserirH2(content, "Comprar tudo no mesmo pacote fechado", "Onde a economia aparece de verdade", alteracoes);
-    content = inserirH2(content, "1. Separe a lista oficial", "Roteiro para pagar o menor preço", alteracoes);
-    content = inserirH2(content, "### A escola pode obrigar", "Dúvidas frequentes sobre a lista", alteracoes);
+    content = inserirH2(content, "1. Separe a lista oficial", "A compra item a item", alteracoes);
+    content = inserirH2(content, "### A escola pode obrigar", "Marca específica na lista", alteracoes);
     if (!/fontes consultadas|referências oficiais/iu.test(content)) {
       content =
         content.trimEnd() +

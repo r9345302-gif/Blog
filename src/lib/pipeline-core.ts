@@ -1313,6 +1313,13 @@ export function problemasDeMolde(
     out.push("FAQ como (quase) único subtítulo do artigo");
   if (temFaq && temTabela && perguntas / Math.max(h2.length, 1) > 0.5)
     out.push("molde completo: FAQ + tabela + subtítulos em pergunta");
+  // Etapa 3 (02/01/2027): os 4 recentes repetiam passo a passo + FAQ/dúvidas
+  // + fecho de retomada, mesmo sem sequência de blocos idêntica.
+  const temPasso = h2.some((h) => /passo a passo|como aplicar|ordem correta|roteiro/i.test(h));
+  if (temPasso && temFaq)
+    out.push("molde repetido: passo a passo + FAQ/dúvidas no mesmo artigo");
+  if (h2.some((h) => /retomando o controle|planeje seu pr[óo]ximo passo|acerto que transforma|continue por aqui/i.test(h)))
+    out.push("fecho genérico de retomada/motivação");
   // Teto do ciclo mecanismo → exemplo fictício → consequência.
   const exemplos = (content.match(/exemplo fict[íi]cio|valores fict[íi]cios|simula[çc][ãa]o fict[íi]cia/giu) ?? []).length;
   if (exemplos > 3)
@@ -1359,6 +1366,10 @@ export function estruturaBloqueante(content: string): string[] {
   const perguntas = h2.filter((h) => h.endsWith("?")).length;
   if (h2.length >= 3 && perguntas > Math.max(2, Math.floor(h2.length / 2)))
     out.push(`subtítulos em pergunta demais (${perguntas}/${h2.length})`);
+  const temPasso = h2.some((h) => /passo a passo|como aplicar|ordem correta|roteiro/i.test(h));
+  const temFaq = h2.some((h) => /perguntas frequentes|d[úu]vidas frequentes|^faq\b/i.test(h));
+  if (temPasso && temFaq)
+    out.push("molde repetido: passo a passo + FAQ/dúvidas; escolha um formato só");
   return out;
 }
 
@@ -1750,6 +1761,34 @@ export function promessaContavel(title: string, content: string): string[] {
 }
 
 /**
+ * Etapa 3 (02/01/2027): formato nasce do tema, não de uma sequência fixa.
+ * A estrutura do nicho continua cardápio; este roteiro curto escolhe uma
+ * ordem por tipo de pergunta e limita a combinação passo+FAQ+fecho.
+ */
+export function formatoEditorial(titulo: string, angulo = ""): string {
+  const t = `${titulo} ${angulo}`.toLowerCase();
+  if (/versus|\bvs\b|diferen[çc]a|comparar|proporcional ou|conta conjunta/.test(t))
+    return "FORMATO COMPARAÇÃO: abra pela resposta curta, compare as saídas lado a lado (tabela só se os números pedirem), mostre para quem cada uma funciona e feche com critério de escolha. Sem passo a passo e sem FAQ.";
+  if (/como consultar|como solicitar|como pagar|como renegociar|como calcular|passo a passo|calend[áa]rio|quem tem direito/.test(t))
+    return "FORMATO PROCEDIMENTO: abra pelo resultado e pelo requisito decisivo, siga a ordem real de execução em seções declarativas, trate o erro que interrompe o processo e feche com a conferência final. Passo a passo só aqui; sem FAQ/dúvidas no fim.";
+  if (/erro|golpe|atrasad|d[íi]vida|fraude|armadilha/.test(t))
+    return "FORMATO ERRO E CONSERTO: abra pelo sinal do problema, explique a causa, mostre o conserto na ordem de urgência e feche com o que conferir para não repetir. Sem FAQ automática.";
+  if (/casal|fam[íi]lia|sozinho|tdah|neurodiverg/.test(t))
+    return "FORMATO CASO ACOMPANHADO: abra numa cena concreta deste público, acompanhe a decisão ao longo do mês, intercale exceções e feche com o acordo prático resultante. Sem passo a passo genérico e sem FAQ.";
+  if (/vale a pena|quando|compensa|melhor/.test(t))
+    return "FORMATO DECISÃO: abra pelo veredito condicionado, apresente custos e ganhos, o caso em que a resposta muda e feche com a regra de decisão. Sem passo a passo e sem FAQ.";
+  const formatos = [
+    "FORMATO RESPOSTA DIRETA: responda nos dois primeiros parágrafos, aprofunde por exceções e feche com a próxima conferência concreta. Sem FAQ.",
+    "FORMATO CONFERÊNCIA: organize por itens verificáveis, do mais decisivo ao detalhe, e feche com o documento ou número que confirma a decisão. Sem passo a passo genérico.",
+    "FORMATO CASO ACOMPANHADO: acompanhe uma situação concreta do início ao desfecho, com a conta onde ela ajuda. Sem FAQ.",
+    "FORMATO DECISÃO: veredito condicionado, custos, exceção e regra final de escolha. Sem passo a passo.",
+  ];
+  let h = 0;
+  for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return formatos[h % formatos.length]!;
+}
+
+/**
  * Esqueleto do artigo: sequência de blocos estruturais, sem o assunto.
  * Dois artigos seguidos com o mesmo esqueleto são a assinatura de IA em
  * massa mesmo com temas diferentes (foi o par de 2026-12-22: abertura em
@@ -1794,7 +1833,20 @@ export function mesmoEsqueleto(content: string, anterior: string): boolean {
   if (!anterior?.trim()) return false;
   const a = esqueletoArtigo(content);
   const b = esqueletoArtigo(anterior);
-  return a.length >= 5 && a.join(">") === b.join(">");
+  if (a.length >= 5 && a.join(">") === b.join(">")) return true;
+  // Assinatura semântica dos recentes: sequência não era idêntica, mas
+  // passo a passo + FAQ/dúvidas repetia artigo após artigo.
+  const assinatura = (x: string) => {
+    const h2 = [...x.matchAll(/^##\s+(.+)$/gm)].map((m) => m[1]!.trim());
+    return {
+      passo: h2.some((h) => /passo a passo|como aplicar|ordem correta|roteiro/i.test(h)),
+      faq: h2.some((h) => /perguntas frequentes|d[úu]vidas frequentes|^faq\b/i.test(h)),
+      perguntas: h2.filter((h) => h.endsWith("?") || /^(qual|quem|quando|como|quanto|o que)\b/i.test(h)).length,
+    };
+  };
+  const x = assinatura(content);
+  const y = assinatura(anterior);
+  return x.passo && x.faq && y.passo && y.faq;
 }
 
 /**
@@ -3376,8 +3428,9 @@ Escreva um artigo de blog completo e original em ${c.settings.language}.
 Tópico: "${sub.title}"
 Ângulo: ${sub.angle}
 Autor (assinatura): ${byline}
+${formatoEditorial(sub.title, sub.angle)}
 
-Estrutura obrigatória:
+Cardápio de estrutura do nicho (não é sequência obrigatória; ignore o que não servir ao formato):
 ${structure}
 
 ${NARRATIVE_RULES}
@@ -4727,8 +4780,9 @@ export function sourcePrompt(
 Você é jornalista de SEO e redator profissional sênior. Receberá de 1 a ${items.length} textos de referência coletados da web.
 O TEXTO [1] manda: o assunto, o ângulo, o título, o personagem e a imagem de capa vêm dele. Informe em "used_sources" o número do TEXTO [1] e, no máximo, de mais um texto — e só se ele responder à MESMA pergunta do TEXTO [1] (mesmo personagem, mesmo episódio/arco, mesmo golpe). Assunto vizinho não serve: "ordem dos filmes" e "segredos do Sharingan" são dois artigos diferentes. Na dúvida, use apenas o TEXTO [1] e escreva o artigo só com ele. Um artigo com dois assuntos no título é pior que um artigo de uma fonte só.
 Depois escreva um artigo NOVO, 100% original, em ${c.settings.language}, com no mínimo ${c.niche.min_words} palavras, assinado por ${byline}.
+${formatoEditorial(items[0]?.title ?? "")}
 
-Estrutura obrigatória:
+Cardápio de estrutura do nicho (não é sequência obrigatória; ignore o que não servir ao formato):
 ${structure}
 
 ${NARRATIVE_RULES}
