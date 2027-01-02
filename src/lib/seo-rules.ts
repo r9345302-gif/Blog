@@ -451,6 +451,15 @@ export function limparResiduoIngles(texto: string): string {
     .replace(/\b(?:text excerpt|placeholder|lorem ipsum)\b\s*:?\s*/giu, "")
     .replace(/\*\*\s*(?:checkpoint|warning)\s*\*\*\s*:\s*/gimu, "**Atenção:** ")
     .replace(/\*\*\s*note\s*\*\*\s*:\s*/gimu, "**Nota:** ")
+    // Formato real do abono (01/01/2027): callout "> Checkpoint O dinheiro
+    // do abono não cai..." — sem negrito e SEM dois pontos, porque o prompt
+    // sugeria "**Checkpoint**" como título. Rótulo solto no início de
+    // linha/callout/frase vira português do mesmo jeito.
+    .replace(
+      /(^|\n|>\s*|[.!?;]\s+)(?:\*\*\s*)?(checkpoint|warning|note)(?:\s*\*\*)?(?=\s+(?:[A-ZÀ-Ú0-9]|$))/gimu,
+      (_m, prefixo: string, rotulo: string) =>
+        `${prefixo}**${rotulo.toLowerCase() === "note" ? "Nota" : "Atenção"}:**`,
+    )
     .replace(/(^|[\n.!?;]\s+|>\s*|\*\*\s*)(?:checkpoint|warning)\s*:\s*/gimu, "$1Atenção: ")
     .replace(/(^|[\n.!?;]\s+|>\s*|\*\*\s*)note\s*:\s*/gimu, "$1Nota: ")
     .replace(/[ \t]{2,}/g, " ")

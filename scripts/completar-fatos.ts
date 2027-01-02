@@ -554,44 +554,15 @@ export function acrescentarLinksAlvo(post: {
  *   prefixo que a trava reconhecia), marcador visível, "ficticio"/"Alem"/
  *   "renda e de R$" sem acento, sem subtítulos nem fecho editorial e bloco
  *   de dados com números do exemplo fictício + "prazo de revisao
- *   recomendada" — refeito com números reais do método do próprio artigo.
+ *   recomendada" — deixado para o completador refazer só com número real do tema.
  */
 export const CORRECAO_BETS_SLUG = "para-onde-foi-o-dinheiro-das-bets";
 export const CORRECAO_DIVIDA_CASAL_SLUG =
   "divida-em-casal-como-juntar-as-contas-sem-virar-briga";
 
-const FATOS_DIVIDA_CASAL: HeroFact[] = [
-  {
-    value: "4 etapas",
-    label: "Etapas do método para mapear os gastos e retomar o controle em parceria",
-  },
-  {
-    value: "2 aplicativos",
-    label: "Aplicativos de banco abertos lado a lado para mapear as dívidas dos dois",
-  },
-  {
-    value: "1 vez por mês",
-    label: "Reunião de contas do casal, com dia e hora marcados com antecedência",
-  },
-];
 
-// Bets (28/12/2026): a correção de 27/12 só refez os dados da dívida em
-// casal; bets seguiu com "15 reais / 450 reais do exemplo fictício" no
-// bloco, contra a regra aprovada. Dados reais do método do próprio texto.
-const FATOS_BETS: HeroFact[] = [
-  {
-    value: "30 dias",
-    label: "Janela do extrato para mapear tarifas e gastos impulsivos do mês",
-  },
-  {
-    value: "4 etapas",
-    label: "Etapas do método de organização: planejamento, registro, agrupamento e avaliação",
-  },
-  {
-    value: "1 meta",
-    label: "Meta comportamental única por mês, sem cortar todos os lazeres de uma vez",
-  },
-];
+// Bets/casal: bloco de método não é mais refeito aqui (02/01/2027);
+// completador/radar tratam só com número real do tema.
 
 const FECHO_DIVIDA_CASAL =
   "Juntar as contas não exige juntar todos os gastos: exige enxergar o mesmo mapa. Com as dívidas listadas numa planilha só, a ordem de pagamento combinada e a reunião de contas 1 vez por mês, a conversa sai do campo da culpa e vira manutenção do plano — um mês de cada vez, com os dois olhando para os mesmos números.";
@@ -628,7 +599,6 @@ export function corrigirArtigos26Dez(post: {
   }
 
   let fatos: HeroFact[] | null = null;
-  if (post.slug === CORRECAO_BETS_SLUG) fatos = FATOS_BETS;
   if (post.slug === CORRECAO_DIVIDA_CASAL_SLUG) {
     // Aviso do DAS fora de tema, redação variante sem prefixo.
     trocar(
@@ -664,7 +634,6 @@ export function corrigirArtigos26Dez(post: {
           : `${content.trimEnd()}\n\n${FECHO_DIVIDA_CASAL}\n`;
       alteracoes.push("fecho editorial acrescentado");
     }
-    fatos = FATOS_DIVIDA_CASAL;
   }
 
   // Bloco de links sem título (os dois saíram só com a lista): ganha o
@@ -689,7 +658,7 @@ export function corrigirArtigos26Dez(post: {
   if (fatos && (fatosValidados?.length ?? 0) < 3) return null;
   if (fatosValidados && JSON.stringify(fatosValidados) !== fatosAtuais)
     alteracoes.push(
-      `bloco de dados refeito com dados reais do método (${fatosValidados.map((f) => f.value).join(" · ")})`,
+      `bloco de dados refeito com dados reais do tema (${fatosValidados.map((f) => f.value).join(" · ")})`,
     );
   if (!alteracoes.length) return null;
   // Reauditoria determinística completa: nenhum defeito pode restar.

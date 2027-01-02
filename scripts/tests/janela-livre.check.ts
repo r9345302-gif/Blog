@@ -250,9 +250,9 @@ test("FATOS idempotente: segunda rodada não re-completa o mesmo artigo nem pede
     title: "Reserva simples", slug: "reserva-simples", excerpt: "Resumo.",
     meta_description: "Descrição.", status: "published", word_count: 300,
     content:
-      "O método tem 4 etapas para organizar as contas sem aperto em casa. " +
-      "A revisão do plano acontece em 30 dias, com calma e constância. " +
-      "A meta inicial é juntar 6 meses de contas essenciais antes de pensar em investir. " +
+      "A reserva de emergência cobre 6 meses de despesas essenciais sem aperto em casa. " +
+      "O prazo para saque da reserva é de 7 dias, com calma e constância. " +
+      "A espera para uso do valor guardado é de 90 dias antes de pensar em investir. " +
       "palavra ".repeat(250),
     hero_facts: [], published_at: iso(D(-2, 9)), created_at: iso(D(-2, 9)),
   });

@@ -388,10 +388,25 @@ export function buildRadar(input: RadarInput): RadarItem[] {
   // "(Text excerpt)" ficou dias sem o radar ver, porque factCount contava
   // 3 destaques). Sem ler o corpo (egress): destaque/meta/resumo bastam.
   const comResiduo = published.filter((p) =>
-    /\b(?:text excerpt|placeholder|lorem ipsum)\b|(?:^|[\n.!?;]\s+)(?:checkpoint|warning|note)\s*:/iu.test(
+    /\b(?:text excerpt|placeholder|lorem ipsum|checkpoint|warning)\b/iu.test(
       [JSON.stringify(p.hero_facts ?? ""), p.meta_description ?? "", p.excerpt ?? ""].join("\n"),
     ),
   );
+  // Dado de destaque de método no estoque (01/01/2027: "4 etapas",
+  // "1 conversa", "revisão trimestral" com 3/3 no contador). Sem ler o
+  // corpo (egress): value/label do destaque bastam para enxergar.
+  const comDadoMetodo = published.filter((p) =>
+    /\d+\s*(?:etapas?|passos?|conversas?)\b|m[ée]todo pr[áa]tico|frequ[êe]ncia mensal|revis[ãa]o (?:trimestral|semestral|mensal)/iu.test(
+      JSON.stringify(p.hero_facts ?? ""),
+    ),
+  );
+  if (comDadoMetodo.length)
+    items.push({
+      severity: "atencao",
+      title: "Dado de destaque de método publicado",
+      detail: `Ex.: ${comDadoMetodo[0]!.slug}. O completador refaz o bloco só com número real do tema; sem sustento, mantém e segue no radar.`,
+      count: comDadoMetodo.length,
+    });
   if (comResiduo.length)
     items.push({
       severity: "atencao",

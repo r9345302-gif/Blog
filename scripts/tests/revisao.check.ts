@@ -364,7 +364,7 @@ test("robô reprocessa o pendente mais antigo, publica saneado e registra a tent
   const corpo = [
     "## Comece pelo básico",
     "Estudos mostram que 80% dos adultos relatam dificuldade com contas.",
-    "O método tem 4 etapas, com revisão em 30 dias e meta inicial de 6 meses de reserva, com calma e constância.",
+    "A reserva de emergência cobre 6 meses de despesas essenciais, com prazo de 7 dias para saque e espera de 90 dias para uso do valor guardado, com calma e constância.",
     "palavra ".repeat(300).trim(),
   ].join("\n\n");
   db.posts.push({

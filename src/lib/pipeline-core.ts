@@ -546,6 +546,28 @@ export function problemaDoFato(fact: HeroFact, content: string): string {
   // não é dado real do tema e não pode ser destaque.
   if (/trecho pr[áa]tico|roteiro pr[áa]tico/iu.test(label) || frases.every((f) => /trecho pr[áa]tico/iu.test(f)))
     return `dado "${value}" nasceu do trecho prático da autocorreção, não de dado real do tema: "${label}"`;
+  // Dado de método (teto da parcela e aluguel proporcional, 01/01/2027:
+  // "4 etapas", "1 conversa", "3 meses de revisão trimestral", "30 vezes"
+  // de proposta genérica). Contagem do roteiro do próprio artigo não é
+  // fato do tema, mesmo atribuída ("Segundo o Banco Central, o método em
+  // quatro etapas..."). O reforço de dados PEDIA número de método — a
+  // contradição com a regra dura de 27/12 morava no prompt.
+  if (/\d+\s*(?:etapas?|passos?|conversas?)\b/iu.test(value))
+    return `dado "${value}" é contagem do método/roteiro do artigo, não fato real do tema: "${label}"`;
+  const rotuloMetodo =
+    /\b(?:m[ée]todo|roteiro|frequ[êe]ncia|revis[ãa]o (?:trimestral|semestral|mensal)|confer[êe]ncia|recalcular|rotina)\b/iu;
+  const atribuido = frases.some((f) =>
+    /\b(?:segundo|de acordo com|lei|decreto|prazo legal|banco central|inss|receita|procon|ibge|c[óo]digo)\b/iu.test(f),
+  );
+  if (rotuloMetodo.test(label) && !atribuido)
+    return `dado "${value}" é frequência/revisão do método do artigo, não fato real do tema: "${label}"`;
+  if (
+    /\d+\s*vezes\b/iu.test(value) &&
+    !frases.some((f) =>
+      /\b(?:sal[áa]rio m[íi]nimo|teto|limite (?:legal|de)|lei|decreto|regra|segundo|banco central|inss|receita)\b/iu.test(f),
+    )
+  )
+    return `dado "${value}" é multiplicador genérico sem regra/fonte no texto, não fato real do tema: "${label}"`;
   // Resíduo de bastidor no rótulo (CPF, 28/12/2026: "Tempo necessário para
   // realizar o processo (Text excerpt)"): placeholder em inglês do modelo
   // não é rótulo, é vazamento — reprova como qualquer placeholder.
@@ -635,7 +657,7 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
     .replace(/^\|[\s:|-]+\|$/gm, " ")
     .replace(/\|/g, " ");
   const frases = limpo.split(/(?<=[.!?])\s+|\n+/).map((f) => f.replace(/\s+/g, " ").trim());
-  const padrao = /(R\$\s?[\d.]+(?:,\d+)?|\d+(?:[.,]\d+)?\s?%|\d+\s?(?:dias|meses|anos|semanas|horas|etapas|passos)\b)/g;
+  const padrao = /(R\$\s?[\d.]+(?:,\d+)?|\d+(?:[.,]\d+)?\s?%|\d+\s?(?:dias|meses|anos|semanas|horas)\b)/g;
   const candidatos: { value: string; label: string; peso: number }[] = [];
   for (const frase of frases) {
     if (frase.length < 35 || frase.length > 200) continue;
@@ -647,7 +669,9 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
       const chave = value.replace(/\s/g, "");
       if (usados.has(chave) || candidatos.some((c) => c.value.replace(/\s/g, "") === chave)) continue;
       const peso = value.includes("%") ? 3 : value.startsWith("R$") ? 2 : 1;
-      const rotulo = rotuloCompleto(frase); if (rotulo) candidatos.push({ value, label: rotulo, peso });
+      const rotulo = rotuloCompleto(frase);
+      if (rotulo && !problemaDoFato({ value, label: rotulo }, content))
+        candidatos.push({ value, label: rotulo, peso });
     }
   }
   // Números por extenso com unidade ("trinta dias", "cem reais", "três
@@ -660,7 +684,7 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
     quarenta: 40, cinquenta: 50, sessenta: 60, noventa: 90, cem: 100,
   };
   const padraoExtenso =
-    /\b(dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|anos|semanas|horas|minutos|contas|passos|vezes|reais|salários|etapas|aplicativos)\b/gi;
+    /\b(dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s+(dias|meses|anos|semanas|horas|minutos|reais|salários)\b/gi;
   for (const frase of frases) {
     if (frase.length < 35 || frase.length > 200) continue;
     if (/\b(?:imagine|exemplo|suponha|cen[áa]rio fict[íi]cio|simula[çc][ãa]o)\b/iu.test(frase) || fraseDeCenaNarrativa(frase)) continue;
@@ -670,7 +694,9 @@ export function extrairFatosDoTexto(content: string, existentes: HeroFact[] = []
       const value = m[2]!.toLowerCase() === "reais" ? `R$ ${n}` : `${n} ${m[2]!.toLowerCase()}`;
       const chave = value.replace(/\s/g, "");
       if (usados.has(chave) || candidatos.some((c) => c.value.replace(/\s/g, "") === chave)) continue;
-      const rotulo = rotuloCompleto(frase); if (rotulo) candidatos.push({ value, label: rotulo, peso: 1 });
+      const rotulo = rotuloCompleto(frase);
+      if (rotulo && !problemaDoFato({ value, label: rotulo }, content))
+        candidatos.push({ value, label: rotulo, peso: 1 });
     }
   }
   candidatos.sort((a, b) => b.peso - a.peso);
@@ -700,7 +726,7 @@ export async function completarHeroFacts(
     try {
       const out = await callGemini<{ facts: unknown }>(
         gemini,
-        `Extraia EXATAMENTE 3 dados para o bloco "O tema em números" do artigo "${titulo}".\nRegras: cada dado tem "value" (número curto com unidade: %, R$, dias, meses, vezes etc.) e "label" (o que o número significa, até 90 caracteres, em português). Os números precisam aparecer LITERALMENTE no texto abaixo — não invente, não calcule número novo, não use ano sozinho (ex.: "2026") como dado. Prefira os números mais úteis para a decisão do leitor; número de exemplo fictício, simulação ou recomendação NÃO entra no bloco, mesmo declarado no label. Dado genérico ou vazio não conta: cada label precisa ser específico deste artigo (o que o número mede, em que situação), nunca "ano de referência" ou frase de preenchimento. Se já houver dados aproveitados, mantenha-os e complete só o que falta.\nDados já aproveitados: ${JSON.stringify(fatos)}\nTEXTO:\n${content.slice(0, 14000)}`,
+        `Extraia EXATAMENTE 3 dados para o bloco "O tema em números" do artigo "${titulo}".\nRegras: cada dado tem "value" (número curto com unidade: %, R$, dias, meses, vezes etc.) e "label" (o que o número significa, até 90 caracteres, em português). Os números precisam aparecer LITERALMENTE no texto abaixo — não invente, não calcule número novo, não use ano sozinho (ex.: "2026") como dado. Prefira os números mais úteis para a decisão do leitor; número de exemplo fictício, simulação, recomendação ou MÉTODO do artigo (quantidade de etapas/passos/conversas, frequência de conferência, prazo de revisão da rotina) NÃO entra no bloco, mesmo declarado no label. Dado genérico ou vazio não conta: cada label precisa ser específico deste artigo (o que o número mede, em que situação), nunca "ano de referência" ou frase de preenchimento. Se já houver dados aproveitados, mantenha-os e complete só o que falta.\nDados já aproveitados: ${JSON.stringify(fatos)}\nTEXTO:\n${content.slice(0, 14000)}`,
         {
           type: "object",
           properties: { facts: factsSchema },
@@ -724,8 +750,10 @@ export async function completarHeroFacts(
  * artigo do cluster caiu em revisão só com 2 dados e pausou a sequência).
  * Em vez de desistir, pede ao modelo uma REVISÃO do próprio artigo: um
  * trecho curto e prático para inserir no texto, sustentando o dado que
- * falta com número real do método (etapas, frequência, prazo do método), prazo/regra
- * prática de decisão ou faixa do tema — nunca taxa/regra oficial sem fonte.
+ * falta só com número real do tema já afirmado no artigo — nunca
+ * contagem do método (etapas/passos/conversas/frequência/revisão da
+ * rotina, que era o que este prompt pedia e publicou em 01/01/2027),
+ * nunca taxa/regra oficial sem fonte. Sem dado real, não fecha.
  * O trecho entra no texto e os 3 dados passam a ser literais dele; quem
  * chama REAUDITA o artigo inteiro antes de aceitar. Sem trecho válido,
  * devolve o conteúdo original e o artigo segue para revisão.
@@ -744,7 +772,7 @@ export async function reforcarTresDados(
         gemini,
         `REFORÇO DE DADOS. O artigo "${titulo}" precisa fechar EXATAMENTE 3 dados reais no bloco "O tema em números" e só tem ${fatos.length} sustentado(s) pelo texto atual. Escreva um trecho curto para INSERIR no artigo (60 a 130 palavras, 1 ou 2 parágrafos, sem título, sem links) que sustente ${faltam === 1 ? "o dado que falta" : `os ${faltam} dados que faltam`}, e devolva em "facts" os 3 dados finais (value curto com unidade + label específico de até 90 caracteres; mantenha os já aproveitados).
 Regras do trecho:
-- Os dados que faltam precisam nascer de números reais do método do artigo (quantidade de etapas/passos do roteiro, frequência da conferência, prazo do próprio método, faixa ou regra prática sustentada no texto) — nunca de valores de exemplo fictício/simulação nem de recomendação solta ("prazo recomendado"): exemplo pode ilustrar a conta no trecho, mas o número do exemplo não vira dado de destaque.
+- Os dados que faltam precisam ser números reais do TEMA já sustentados no artigo (regra, prazo, faixa, percentual ou valor que o texto já afirma com contexto) — nunca contagem do método/roteiro (etapas, passos, conversas, frequência de conferência, prazo de revisão da rotina), nunca valores de exemplo fictício/simulação nem recomendação solta ("prazo recomendado"). Se o artigo não sustenta dado real novo, devolva o trecho explicando a regra existente sem inventar número: o bloco não fecha e o candidato cai para o próximo, em vez de publicar dado de método.
 - Proibido: taxa de juros/rendimento, regra legal, prazo oficial, estatística, instituição ou fonte — nada que exija comprovação externa. Não prometa resultado.
 - O trecho precisa ser útil para a decisão do leitor deste artigo específico, em português brasileiro, só alfabeto latino.
 - Os 3 values precisam aparecer LITERALMENTE no texto final (trecho + artigo), com unidade (%, R$, dias, meses, vezes). Ano sozinho não é dado.
@@ -1198,7 +1226,7 @@ const NARRATIVE_RULES = `Narrativa e copywriting:
 - Proibido clichê de IA: "é importante ressaltar", "vale destacar", "em suma", "cenário desafiador", "mergulhe", "desvende", "segredo". Sem exclamações em série.
 - O título promete algo específico e o texto entrega exatamente isso; o resumo repete a promessa com outras palavras.
 - Acentuação do português é obrigatória no título, nos subtítulos e no texto: "não", "benefícios", "você" — nunca "nao", "beneficios", "voce".
-- Recursos visuais: use "quote" (callout) no máximo 2 vezes, logo depois da seção que apresenta o conceito, com título curto em negrito (ex.: "**TL;DR**", "**Checkpoint**", "**Erro comum**"). Use "image" no máximo 1 vez, só quando a foto ambientar o tema melhor que uma frase (a casa, a mesa de contas, a mudança) — nunca no primeiro parágrafo; a legenda diz o que olhar e o robô acrescenta o crédito.`;
+- Recursos visuais: use "quote" (callout) no máximo 2 vezes, logo depois da seção que apresenta o conceito, com título curto em negrito (ex.: "**Atenção:**", "**Erro comum:**", "**Ponto central:**" — sempre em português, nunca "Checkpoint"/"TL;DR"). Use "image" no máximo 1 vez, só quando a foto ambientar o tema melhor que uma frase (a casa, a mesa de contas, a mudança) — nunca no primeiro parágrafo; a legenda diz o que olhar e o robô acrescenta o crédito.`;
 
 /**
  * Idioma — regra dura, sem exceção. Foi o defeito que publicou "set십 horas"
@@ -1640,7 +1668,7 @@ export function errosMecanicos(title: string, excerpt: string, content: string):
     out.push("resíduo de bastidor em inglês no texto (Text excerpt/placeholder)");
   // Posição real do escape: "Checkpoint : Nunca utilize..." no meio do
   // parágrafo, com espaço antes dos dois pontos — início de linha não basta.
-  if (/(?:^|[\n.!?;]\s+|>\s*|\*\*\s*)(?:checkpoint|warning|note)\s*:/imu.test(content))
+  if (/(?:^|[\n.!?;]\s+|>\s*|\*\*\s*)(?:\*\*\s*)?(?:checkpoint|warning|note)(?:\s*\*\*)?(?:\s*:|\s+(?=[A-ZÀ-Ú0-9]))/imu.test(content))
     out.push("rótulo em inglês no corpo (Checkpoint/Warning/Note): escreva em português");
   out.push(...exemploPendente(content));
   // Palavra conhecida sem acento no corpo (tabela do body doubling saiu com
@@ -3914,7 +3942,8 @@ ${draftContent.slice(0, 3500)}`;
     });
   if (referencias) content += referencias;
   // Bibliografia só das fontes realmente usadas/comprovadas no texto final.
-  const fontesUsadas = fontesRealmenteUsadas(content, pesquisa.fontes, avaliacao.auditoria.fontesUsadas);
+  const fontesUsadas = fontesRealmenteUsadas(content, pesquisa.fontes, avaliacao.auditoria.fontesUsadas)
+    .filter((f) => !referencias?.includes(f.url));
   if (fontesUsadas.length) {
     content += `\n\n**Referências oficiais consultadas em ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}:**\n\n${fontesUsadas.map((f) => `- [${f.nome}](${f.url})`).join("\n")}`;
   }
@@ -4935,6 +4964,12 @@ export async function runFromSources(c: Ctx) {
       return "fonte consultada";
     }
   };
+  // Fonte usada é evidência da auditoria: número que está no texto-fonte
+  // não é afirmação sem prova (antes só o número de método escapava pela
+  // isenção de orientação, e dado de método não fecha mais o bloco).
+  for (const u of out.used)
+    if (!pesquisa.fontes.some((f) => f.url === u.url))
+      pesquisa.fontes.push({ nome: nomeFonte(u), url: u.url, trecho: u.text.slice(0, 12000) });
   const referencias =
     c.niche.cite_sources === false
       ? ""

@@ -123,11 +123,12 @@ test("dado de exemplo fictício/recomendação não vira destaque, com ou sem ac
 test("acentos: ficticio/Alem corrigem; rótulo de destaque também", () => {
   assert.equal(corrigirAcentos("exemplo ficticio"), "exemplo fictício");
   assert.equal(corrigirAcentos("Alem disso"), "Além disso");
+  assert.equal(corrigirAcentos("metodo"), "método");
   const fatos = normalizeFacts(
-    [{ value: "4 etapas", label: "Etapas do metodo para mapear os gastos do casal" }],
-    DIVIDA_CASAL,
+    [{ value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergencia" }],
+    "A reserva de emergência cobre 6 meses de despesas essenciais da família.",
   );
-  assert.equal(fatos[0]?.label, "Etapas do método para mapear os gastos do casal");
+  assert.equal(fatos[0]?.label, "Cobertura de despesas essenciais da reserva de emergência");
 });
 
 test("palavra trocada: vência vira vencia; renda e de R$ ganha o é", () => {
@@ -163,7 +164,7 @@ test("marcador HTML no corpo é defeito mecânico e o passe de links não insere
   assert.equal(acrescentarLinksAlvo({ slug: "x", content: out }), null);
 });
 
-test("correção dívida em casal: limpa aviso/marcador/acentos, ganha h2, fecho e 3 dados reais", () => {
+test("correção dívida em casal: limpa aviso/marcador/acentos, ganha h2 e fecho, sem dado de método", () => {
   const correcao = corrigirArtigos26Dez({
     slug: "divida-em-casal-como-juntar-as-contas-sem-virar-briga",
     title: "Dívida em casal: como juntar as contas sem brigar",
@@ -184,9 +185,10 @@ test("correção dívida em casal: limpa aviso/marcador/acentos, ganha h2, fecho
   assert.ok((correcao.content.match(/^## /gm) ?? []).length >= 5);
   assert.match(correcao.content, /exige enxergar o mesmo mapa/);
   assert.match(correcao.content, /## Continue por aqui/);
+  // Bloco não é refeito com método (02/01/2027): completador/radar tratam.
   assert.deepEqual(
     correcao.hero_facts.map((f) => f.value),
-    ["4 etapas", "2 aplicativos", "1 vez por mês"],
+    ["R$ 3000", "R$ 2000", "30 dias"],
   );
   // Idempotente: corrigido, nunca mais toca.
   assert.equal(

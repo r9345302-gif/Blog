@@ -7,18 +7,18 @@ import {
 } from "../../src/lib/pipeline-core.ts";
 
 const TEXTO =
-  "O método tem 4 etapas para organizar as contas sem aperto em casa. " +
-  "A revisão do plano acontece em 30 dias, com calma e constância. " +
-  "A meta inicial é juntar 6 meses de contas essenciais antes de investir.";
+  "A reserva de emergência cobre 6 meses de despesas essenciais sem aperto em casa. " +
+  "O prazo para saque da reserva é de 7 dias, com calma e constância. " +
+  "A espera para uso do valor guardado é de 90 dias antes de investir.";
 
 test("normalizeFacts: ano sozinho não é dado; número fora do texto não passa; teto de 3", () => {
   const fatos = normalizeFacts(
     [
       { value: "2026", label: "Ano de referência para planejamento" },
       { value: "99%", label: "número inventado" },
-      { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-      { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
-      { value: "6 meses", label: "de contas essenciais na reserva inicial" },
+      { value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergência" },
+      { value: "7 dias", label: "Prazo para saque da reserva de emergência" },
+      { value: "90 dias", label: "Espera para uso do valor guardado na reserva" },
       { value: "30%", label: "duplicado" },
       { value: "trinta", label: "Minutos de reunião evitados com o roteiro" },
       { value: "2026", label: "Ano de referência para planejamento financeiro e taxas" },
@@ -28,12 +28,12 @@ test("normalizeFacts: ano sozinho não é dado; número fora do texto não passa
   );
   assert.deepEqual(
     fatos.map((f) => f.value),
-    ["4 etapas", "30 dias", "6 meses"],
+    ["6 meses", "7 dias", "90 dias"],
   );
 });
 
 test("extrairFatosDoTexto: completa do próprio texto sem inventar", () => {
-  const fatos = extrairFatosDoTexto(TEXTO, [{ value: "4 etapas", label: "Etapas do método" }]);
+  const fatos = extrairFatosDoTexto(TEXTO, [{ value: "6 meses", label: "Cobertura de despesas essenciais da reserva" }]);
   assert.equal(fatos.length, 3);
   assert.ok(fatos.every((f) => TEXTO.includes(f.value)));
   assert.equal(extrairFatosDoTexto("Texto sem número nenhum, só orientação prática e calma.").length, 0);
@@ -55,9 +55,9 @@ test("completarHeroFacts: extração do modelo validada fecha os 3; sem sustento
                     text: JSON.stringify({
                       facts: [
                         { value: "2026", label: "ano sozinho" },
-                        { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-                        { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
-                        { value: "6 meses", label: "de reserva montada pelo método do artigo" },
+                        { value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergência" },
+                        { value: "7 dias", label: "Prazo para saque da reserva de emergência" },
+                        { value: "90 dias", label: "Espera para uso do valor guardado na reserva" },
                       ],
                     }),
                   },
@@ -91,7 +91,7 @@ import { D, Sim, freshDb, iso, niche } from "./support/sim.ts";
 test("reforcarTresDados: insere trecho prático e fecha os 3; trecho inválido não altera", async () => {
   const original = globalThis.fetch;
   const dois =
-    "O método tem 4 etapas, com revisão em 30 dias, com calma.\n\n## Fechamento\nRevise o plano.";
+    "A reserva de emergência cobre 6 meses de despesas, com prazo de 7 dias para saque.\n\n## Fechamento\nRevise o plano.";
   const responder = (obj: unknown) =>
     (async () =>
       ({
@@ -105,25 +105,25 @@ test("reforcarTresDados: insere trecho prático e fecha os 3; trecho inválido n
   try {
     globalThis.fetch = responder({
       trecho:
-        "O método tem 4 etapas, com revisão em 30 dias, sem deixar a casa descoberta e usando o restante na dívida mais cara para reduzir o saldo. Repetindo por 6 meses, a mini-reserva cresce e a revisão mensal mostra se a dívida está caindo de verdade.",
+        "A reserva de emergência cobre 6 meses de despesas essenciais, com prazo de 7 dias para saque e espera de 90 dias para uso do valor guardado, sem deixar a casa descoberta e usando o restante na dívida mais cara para reduzir o saldo com calma.",
       facts: [
-        { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-        { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
-        { value: "6 meses", label: "de mini-reserva montada pelo método inserido" },
+        { value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergência" },
+        { value: "7 dias", label: "Prazo para saque da reserva de emergência" },
+        { value: "90 dias", label: "Espera para uso do valor guardado na reserva" },
       ],
     });
     const r = await reforcarTresDados({ apiKey: "x", model: "m" }, "Título", dois, [
-      { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-      { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
+      { value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergência" },
+      { value: "7 dias", label: "Prazo para saque da reserva de emergência" },
     ]);
     assert.equal(r.heroFacts.length, 3);
-    assert.match(r.content, /mini-reserva cresce/);
-    assert.ok(r.content.indexOf("mini-reserva") < r.content.indexOf("## Fechamento"));
+    assert.match(r.content, /reserva de emergência cobre/);
+    assert.ok(r.content.indexOf("reserva de emergência cobre") < r.content.indexOf("## Fechamento"));
 
     globalThis.fetch = responder({ trecho: "Curto demais.", facts: [] });
     const sem = await reforcarTresDados({ apiKey: "x", model: "m" }, "Título", dois, [
-      { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-      { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
+      { value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergência" },
+      { value: "7 dias", label: "Prazo para saque da reserva de emergência" },
     ]);
     assert.equal(sem.content, dois);
     assert.equal(sem.heroFacts.length, 2);
@@ -143,7 +143,7 @@ test("artigo novo com só 2 dados: reforço completa e publica com 3", () => {
     const post = sim.state.db.posts[0];
     assert.equal(post.status, "published");
     assert.equal(post.hero_facts.length, 3);
-    assert.match(post.content, /mini-reserva/);
+    assert.match(post.content, /reserva de emergência/);
   } finally {
     sim.close();
   }
@@ -166,14 +166,14 @@ test("pendente só por falta do 3º dado: reprocessa, completa e publica na jane
     word_count: 320,
     content: [
       "## Comece pelo básico",
-      "O método tem 4 etapas, com revisão em 30 dias, com calma e constância.",
+      "A reserva de emergência cobre 6 meses de despesas essenciais, com prazo de 7 dias para saque, com calma e constância.",
       "palavra ".repeat(300).trim(),
       "## Fechamento",
       "Revise o plano com calma.",
     ].join("\n\n"),
     hero_facts: [
-      { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-      { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
+      { value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergência" },
+      { value: "7 dias", label: "Prazo para saque da reserva de emergência" },
     ],
     published_at: null,
     created_at: iso(D(0, 9)),
@@ -184,7 +184,7 @@ test("pendente só por falta do 3º dado: reprocessa, completa e publica na jane
     const post = sim.state.db.posts.find((p: any) => p.id === "pDoisDados");
     assert.equal(post.status, "published");
     assert.equal(post.hero_facts.length, 3);
-    assert.match(post.content, /mini-reserva/);
+    assert.match(post.content, /reserva de emergência/);
     assert.equal(sim.state.db.posts.length, 1, "sem duplicar artigo na janela");
   } finally {
     sim.close();

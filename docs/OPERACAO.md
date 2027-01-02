@@ -627,3 +627,27 @@ Regressão com a redação da captura + simulação do pendente publicando
 na mesma janela em `scripts/tests/janela-15h.check.ts`.
 
 **Falso defeito não queima janela (logs de 31/12/2026, preparado 01/01/2027, aguardando cartão).** Causa exata do 3º dia 1/2: candidatos dos itens 5/8 (IR) e 6/8 (INSS) descartados após reparos por travas de falso defeito — "acima/significa/calcula" tratadas como proparoxítonas sem acento, abertura de uma letra, subtítulos-pergunta demais, texto curto 1164/1500 e tabela sem dados; 1 cota Gemini 429 de manhã. Correção: detector de acento com exceções de verbos/adverbios paroxítonos corretos das famílias -ima/-ica/-ula (ambígua "formula/fórmula" segue suspeita; "próxima/última" no dicionário); reparo mecânico determinístico (`repararMecanicoDeterministico`) no saneamento, na geração e no reprocesso — abertura O/A→Um/Uma (E sai), pergunta-excesso vira declarativo, tabela vazia + "deslize" órfão saem — sem gastar reescrita. Defeito real (texto curto, dado sem fonte) segue para até 2 reescritas/rodada com reauditoria; pendente persistindo descarta/regenera na 2ª tentativa (antes 4ª) e a rodada cai para o próximo pendente (máx. 3) e depois nichos/cluster na mesma rodada, sem consumir a janela. Regressão com a redação real dos logs em `scripts/tests/defeitos-31dez.check.ts`.
+
+**Etapa 2 — dado de método e Checkpoint sem dois pontos (02/01/2027,
+preparado, aguardando cartão).** Auditoria de 02/01 leu nos artigos novos
+destaque de método ("4 etapas", "1 conversa", "3 meses de revisão
+trimestral", "30 vezes" genérico) e callout "> Checkpoint O dinheiro do
+abono..." visível. Causas: o reforço de dados pedia número de método no
+prompt, `problemaDoFato` só reprovava trecho prático/exemplo, a extração
+determinística aceitava etapas/passos sem passar pela trava, e o prompt
+sugeria "**Checkpoint**" sem dois pontos — formato que limpeza e detector
+não viam. Correção: `problemaDoFato` reprova contagem de
+etapas/passos/conversas, frequência/revisão da rotina sem atribuição e
+"vezes" sem regra/fonte; extração passa pela trava; prompts de
+extração/reforço proibem método (sem dado real, não fecha e cai para o
+próximo candidato — pode baixar a taxa, regra dura de 27/12); callout só
+em português ("**Atenção:**"); `limparResiduoIngles`/`errosMecanicos`
+cobrem Checkpoint/Warning/Note sem negrito e sem dois pontos; radar ganha
+"Dado de destaque de método publicado" e resíduo sem dois pontos; fonte
+usada no modo fontes entra como evidência da auditoria (número da fonte
+não é afirmação sem prova) sem duplicar referência; ajustes pontuais
+bets/casal não refezem mais bloco com método (completador/radar tratam só
+com número real do tema; sem sustento, mantém e segue no radar).
+Regressão com redação real teto/aluguel/abono em
+`scripts/tests/dado-metodo-checkpoint.check.ts`; fixtures antigas que
+imitavam o defeito (fake "4 etapas") viraram dado real.

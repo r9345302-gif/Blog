@@ -166,11 +166,11 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
           ? { trecho: "Texto curto sem exemplo declarado e sem número útil para o leitor decidir.", facts: [] }
           : {
               trecho:
-                "O método tem 4 etapas, com revisão em 30 dias, sem deixar a casa descoberta e usando o restante na dívida mais cara para reduzir o saldo. Repetindo por 6 meses, a mini-reserva cresce e a revisão mensal mostra se a dívida está caindo de verdade.",
+                "A reserva de emergência cobre 6 meses de despesas essenciais, com prazo de 7 dias para saque e espera de 90 dias para uso do valor guardado, sem deixar a casa descoberta e usando o restante na dívida mais cara para reduzir o saldo com calma.",
               facts: [
-                { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-                { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
-                { value: "6 meses", label: "de mini-reserva montada pelo método inserido" },
+                { value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergência" },
+                { value: "7 dias", label: "Prazo para saque da reserva de emergência" },
+                { value: "90 dias", label: "Espera para uso do valor guardado na reserva" },
               ],
             };
       return reply(
@@ -185,13 +185,13 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
         facts:
           b === "dois-dados"
             ? [
-                { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-                { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
+                { value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergência" },
+                { value: "7 dias", label: "Prazo para saque da reserva de emergência" },
               ]
             : [
-                { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-                { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
-                { value: "6 meses", label: "de reserva montada pelo método do artigo" },
+                { value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergência" },
+                { value: "7 dias", label: "Prazo para saque da reserva de emergência" },
+                { value: "90 dias", label: "Espera para uso do valor guardado na reserva" },
               ],
       };
       return reply(
@@ -204,15 +204,25 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
     const goodSlug = (st.db.posts.find((x) => x.status === "published") || {}).slug;
     if (step === "audit") {
       if (b === "auditoria429") return reply(429, '{"error":"quota"}');
-      const { unidades } = JSON.parse(prompt.split("Dados:\n")[1]);
-      const orientacoes = unidades.map((u) => u.id);
+      const { unidades, evidencias } = JSON.parse(prompt.split("Dados:\n")[1]);
+      const orientacoes = [];
+      const comprovacoes = [];
+      for (const u of unidades) {
+        const nums = u.texto.match(/\d+(?:[.,]\d+)?\s*(?:meses|dias|horas|anos|%|reais)/gi) ?? [];
+        const ev = nums.length && (u.campo === 3 || u.campo === 5)
+          ? (evidencias ?? []).filter((e) => !/gov\.br|bcb|planalto|ibge|caixa/i.test(e.url)).find((e) => nums.every((n) => e.trecho.includes(n)))
+          : null;
+        const frase = ev?.trecho.split(/(?<=[.!?])\s+/).find((f) => nums.every((n) => f.includes(n)));
+        if (ev && frase) comprovacoes.push({ id: u.id, url: ev.url, trecho: frase });
+        else orientacoes.push(u.id);
+      }
       if (b === "incompleta") orientacoes.pop();
       if (b === "duplicada") orientacoes[0] = orientacoes[1];
       obj = {
         aprovado: b !== "reprovar",
         pendencias: b === "reprovar" ? ["sem evidência"] : [],
         orientacoes,
-        comprovacoes: [],
+        comprovacoes,
       };
     } else if (
       step === "brainstorm" &&
@@ -242,7 +252,7 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
       });
       blocks.push({
         type: "p",
-        text: "O método tem 4 etapas, com revisão em 30 dias e meta inicial de 6 meses de reserva, com calma e constância.",
+        text: "A loja prevê garantia de 24 meses, bateria de 18 horas e espera de 6 meses no caminho de compra planejada, com calma e constância.",
       });
       obj = {
         used_sources: [1],
@@ -253,9 +263,9 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
         cover_description: "a desk with a laptop",
         related_topics: ["tema"],
         facts: [
-          { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-          { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
-          { value: "6 meses", label: "de reserva montada pelo método do artigo" },
+          { value: "24 meses", label: "Garantia prevista pela loja para o aparelho analisado" },
+          { value: "18 horas", label: "Bateria prevista pela loja para o aparelho analisado" },
+          { value: "6 meses", label: "Espera no caminho de compra planejada da loja" },
         ],
       };
     } else if (step === "brainstorm") {
@@ -310,8 +320,8 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
         type: "p",
         text:
           b === "dois-dados"
-            ? "O método tem 4 etapas, com revisão em 30 dias, com calma e constância."
-            : "O método tem 4 etapas, com revisão em 30 dias e meta inicial de 6 meses de reserva, com calma e constância.",
+            ? "A reserva de emergência cobre 6 meses de despesas essenciais, com prazo de 7 dias para saque, com calma e constância."
+            : "A reserva de emergência cobre 6 meses de despesas essenciais, com prazo de 7 dias para saque e espera de 90 dias para uso do valor guardado, com calma e constância.",
       });
       obj = {
         title: `${niche} :: ${topic}`.replace(/\b\d+/g, (n) => "item" + n),
@@ -320,13 +330,13 @@ export function createFakeGemini({ st, behaviors = {}, advance = () => {} }) {
         facts:
           b === "dois-dados"
             ? [
-                { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-                { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
+                { value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergência" },
+                { value: "7 dias", label: "Prazo para saque da reserva de emergência" },
               ]
             : [
-                { value: "4 etapas", label: "Etapas do método para organizar as contas do artigo" },
-                { value: "30 dias", label: "Prazo para revisar o plano e ajustar as contas" },
-                { value: "6 meses", label: "de reserva montada pelo método do artigo" },
+                { value: "6 meses", label: "Cobertura de despesas essenciais da reserva de emergência" },
+                { value: "7 dias", label: "Prazo para saque da reserva de emergência" },
+                { value: "90 dias", label: "Espera para uso do valor guardado na reserva" },
               ],
       };
       if (b === "perda-inss")

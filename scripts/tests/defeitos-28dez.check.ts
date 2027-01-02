@@ -119,7 +119,10 @@ Aquele boleto que antes vencia na mesa da cozinha sem perspectiva de pagamento a
 
 - [todos os guias de Dinheiro do zero](/nicho/primeiros-passos/)`;
 
-test("correção bets: bloco refeito com dados reais do método, sem exemplo", () => {
+test("correção bets: bloco não é refeito com dado de método", () => {
+  // Artigo já limpo + bloco sem dado real do tema: correção é no-op e o
+  // bloco fica para completador/radar — nunca "30 dias · 4 etapas · 1
+  // meta" de método (02/01/2027).
   const correcao = corrigirArtigos26Dez({
     slug: "para-onde-foi-o-dinheiro-das-bets",
     title: "Para onde foi o dinheiro das bets e como usar o seu",
@@ -132,25 +135,7 @@ test("correção bets: bloco refeito com dados reais do método, sem exemplo", (
       { value: "450 reais", label: "Total economizado no mês no exemplo fictício" },
     ],
   });
-  assert.ok(correcao);
-  assert.equal(correcao.hero_facts.length, 3);
-  assert.deepEqual(
-    correcao.hero_facts.map((f) => f.value),
-    ["30 dias", "4 etapas", "1 meta"],
-  );
-  assert.equal(normalizeFacts(correcao.hero_facts, correcao.content).length, 3);
-  // Idempotente: segunda passada não muda mais nada.
-  assert.equal(
-    corrigirArtigos26Dez({
-      slug: "para-onde-foi-o-dinheiro-das-bets",
-      title: "Para onde foi o dinheiro das bets e como usar o seu",
-      excerpt: "Para onde foi o dinheiro das apostas online.",
-      meta_description: "Para onde foi o dinheiro das apostas online e como redirecionar.",
-      content: correcao.content,
-      hero_facts: correcao.hero_facts,
-    }),
-    null,
-  );
+  assert.equal(correcao, null);
 });
 
 test("correção consignado: Analise, meta e referência sem relação", () => {
