@@ -26,6 +26,7 @@ import {
   CorpoDoArtigo,
   montarSumario,
   SumarioLateral,
+  SumarioRecolhivel,
 } from "@/components/blog/ArticleBody";
 import { revisaoPorSlug } from "@/lib/edicao";
 import { useTrackView } from "@/components/blog/useTrackView";
@@ -228,7 +229,7 @@ function ShareRow({
     ? "inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-black/40 px-[18px] py-2.5 text-[15px] font-bold text-white backdrop-blur-sm transition hover:border-white hover:bg-black/60"
     : "inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-foreground bg-transparent px-[18px] py-2.5 text-[15px] font-bold text-foreground transition hover:border-primary hover:text-orange-text";
   return (
-    <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+    <div className="flex flex-wrap items-center justify-center gap-2">
       <button
         type="button"
         onClick={salvar}
@@ -387,6 +388,9 @@ function PostPage() {
     .filter(Boolean)
     .join(" — ");
   const proximoGuia = navigation.next ?? moreToRead[0];
+  const trilha = [post, ...(proximoGuia ? [proximoGuia] : []), ...moreToRead]
+    .filter((item, i, lista) => lista.findIndex((x) => x.id === item.id) === i)
+    .slice(0, 4);
   const nomeAutor = post.author?.name ?? post.author_name;
   const sobreCapa = !!post.cover_url;
   const aviso =
@@ -400,7 +404,7 @@ function PostPage() {
           link, entre filetes) vai dentro do hero, sobre a imagem. */}
       <PostHero post={post}>
         <div
-          className={`mt-7 flex flex-wrap items-center gap-x-3.5 gap-y-3 border-y py-4 ${
+          className={`mt-7 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-3 border-y py-4 text-center ${
             sobreCapa ? "border-white/35" : "border-border"
           }`}
         >
@@ -442,15 +446,19 @@ function PostPage() {
       </div>
 
       <div className="site-gutter mx-auto max-w-7xl">
-        <div className="mx-auto mt-11 grid max-w-[680px] gap-10 lg:max-w-none lg:grid-cols-[220px_minmax(0,680px)] lg:justify-center lg:gap-14">
-          {/* No celular a coluna lateral saía ANTES do texto (sumário + cartão
-              empurrando a leitura para baixo da dobra): agora ela só existe
-              no desktop; no celular o texto vem logo depois do hero e a
-              continuação fica no meio/fim do artigo. */}
-          {/* max-lg:hidden em vez de hidden + lg:flex: nenhuma regra base
-              pode vencer a variante responsiva e sumir com a lateral no
-              desktop (foi o defeito de 29/12, artigo na coluna de 220px). */}
-          <aside className="flex min-w-0 flex-col gap-5 max-lg:hidden lg:order-1 lg:sticky lg:top-7 lg:max-h-[calc(100dvh-3.5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pb-1 lg:pr-1 [scrollbar-width:thin]">
+        {/* Colunas da referência aprovada (02/01/2027): texto de 680px à
+            esquerda, lateral larga de 340px à direita, vão de 56px. Abaixo
+            de 1190px a lateral não cabe sem apertar o texto: uma coluna. */}
+        <div className="mx-auto mt-11 grid max-w-[680px] gap-10 min-[1190px]:max-w-none min-[1190px]:grid-cols-[minmax(0,680px)_340px] min-[1190px]:justify-center min-[1190px]:gap-14">
+          {/* Lateral à direita, sem rolagem interna: durante o artigo o
+              sumário de tópicos acompanha a leitura (sticky no topo, pilha
+              mais alta que a tela); só no trecho final o sticky libera e a
+              sidebar desce junto com a página, revelando os cartões de
+              baixo, e para no fim do artigo — antes do "Leia também", que
+              fica em largura total, sem sidebar. max-[1189px]:hidden em vez
+              de hidden + variante: nenhuma regra base pode vencer a
+              responsiva e sumir com a lateral (defeito de 29/12). */}
+          <aside className="flex min-w-0 flex-col gap-[18px] max-[1189px]:hidden min-[1190px]:order-2 min-[1190px]:sticky min-[1190px]:top-7 min-[1190px]:self-start">
             <SumarioLateral itens={sumario} />
             <div className="rounded-[18px] bg-dark-card p-[24px] text-dark-card-ink">
               <h2 className="m-0 mb-2 text-[20px] font-extrabold">Depois deste guia</h2>
@@ -489,10 +497,50 @@ function PostPage() {
                 </Link>
               )}
             </div>
+            {post.niche && trilha.length > 1 && (
+              <div className="rounded-[18px] border border-border bg-card p-[22px]">
+                <h2 className="m-0 mb-3 border-b-2 border-primary pb-3 text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text">
+                  Trilha {nomeCurto(post.niche.slug, post.niche.name)}
+                </h2>
+                <ul className="m-0 list-none p-0">
+                  {trilha.map((item) => (
+                    <li key={item.id} className="border-t border-border first:border-t-0">
+                      {item.id === post.id ? (
+                        <span
+                          aria-current="page"
+                          className="flex min-h-[44px] items-center gap-1.5 px-0.5 py-2 text-[15px] font-bold leading-[1.4] text-foreground"
+                        >
+                          <span aria-hidden className="font-black text-orange-text">
+                            ✓
+                          </span>
+                          {item.title}
+                        </span>
+                      ) : (
+                        <Link
+                          to="/post/$slug"
+                          params={{ slug: item.slug }}
+                          className="flex min-h-[44px] items-center px-0.5 py-2 text-[15px] font-semibold leading-[1.4] text-muted-foreground no-underline transition hover:text-orange-text"
+                        >
+                          {item.title}
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  to="/comecar"
+                  hash="salvos"
+                  className="mt-3 flex min-h-[48px] items-center justify-center rounded-[14px] border border-border px-4 py-2.5 text-center text-[15px] font-extrabold text-foreground no-underline transition hover:border-primary hover:text-orange-text"
+                >
+                  Meus salvos
+                </Link>
+              </div>
+            )}
           </aside>
 
-          <article className="min-w-0 [overflow-wrap:anywhere] lg:order-2">
+          <article className="min-w-0 [overflow-wrap:anywhere] min-[1190px]:order-1">
             <PostFacts facts={post.hero_facts} />
+            <SumarioRecolhivel itens={sumario} />
             <CorpoDoArtigo
               markdown={post.content}
               sumario={sumario}

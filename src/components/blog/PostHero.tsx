@@ -7,7 +7,7 @@ import { nomeCurto } from "@/lib/taxonomy";
  * Cabeçalho do artigo: a capa é o fundo do bloco inicial, de canto a canto
  * da tela (sem margem lateral e sem cantos arredondados), com migalhas,
  * selo, manchete, resumo e a linha de autoria (children) por cima, dentro
- * da coluna de 820px. O véu escuro é forte o bastante para o texto claro
+ * da coluna de 820px, tudo centralizado (sidebar/colunas, 02/01/2027). O véu escuro é forte o bastante para o texto claro
  * passar contraste AA sobre qualquer capa — foto clara do Pexels ou
  * ilustração laranja: no ponto mais claro do véu (canto direito, meio da
  * altura) a opacidade combinada ainda é ~69%, então mesmo sobre imagem
@@ -51,7 +51,7 @@ export function PostHero({ post, children }: { post: Post; children?: ReactNode 
         <div className={`mx-auto max-w-[820px] ${sobreCapa ? "pb-10 pt-16" : "pt-11"}`}>
           <nav
             aria-label="Migalhas"
-            className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[14.5px] font-semibold ${
+            className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[14.5px] font-semibold ${
               sobreCapa ? "text-[#f3e7d7]" : "text-muted-foreground"
             }`}
           >
@@ -91,6 +91,7 @@ export function PostHero({ post, children }: { post: Post; children?: ReactNode 
           </nav>
 
           {post.niche && (
+            <div className="text-center">
             <Link
               to="/nicho/$slug"
               params={{ slug: post.niche.slug }}
@@ -98,16 +99,17 @@ export function PostHero({ post, children }: { post: Post; children?: ReactNode 
             >
               {nomeCurto(post.niche.slug, post.niche.name)}
             </Link>
+            </div>
           )}
           <h1
             id="post-hero"
-            className="m-0 mb-4 mt-3 text-[36px] font-extrabold leading-[1.18] tracking-[-0.015em] [overflow-wrap:anywhere] [text-wrap:balance] max-[760px]:text-[30px]"
+            className="mx-auto mb-4 mt-3 max-w-[820px] text-center text-[36px] font-extrabold leading-[1.18] tracking-[-0.015em] [overflow-wrap:anywhere] [text-wrap:balance] max-[760px]:text-[30px]"
           >
             {post.title}
           </h1>
           {post.excerpt && (
             <p
-              className={`m-0 font-serif text-[21px] leading-[1.55] ${
+              className={`mx-auto max-w-[760px] text-center font-serif text-[21px] leading-[1.55] ${
                 sobreCapa ? "text-[#f7ead9]" : "text-muted-foreground"
               }`}
             >

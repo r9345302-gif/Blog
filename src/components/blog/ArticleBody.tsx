@@ -367,11 +367,11 @@ export function SumarioLateral({ itens }: { itens: ItemSumario[] }) {
   return (
     <nav
       aria-labelledby="sumario-titulo"
-      className="rounded-[18px] border border-border bg-card p-[20px_22px] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
+      className="rounded-[18px] border border-border bg-card p-[22px]"
     >
       <h2
         id="sumario-titulo"
-        className="m-0 mb-3 text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text"
+        className="m-0 mb-3 border-b-2 border-primary pb-3 text-[13px] font-extrabold uppercase tracking-[0.14em] text-orange-text"
       >
         Neste artigo
       </h2>
@@ -393,5 +393,32 @@ export function SumarioLateral({ itens }: { itens: ItemSumario[] }) {
         ))}
       </ol>
     </nav>
+  );
+}
+
+/**
+ * Sumário recolhível abaixo dos dados de destaque, só onde a coluna
+ * lateral não cabe (<1190px): texto primeiro, tópicos a um toque.
+ */
+export function SumarioRecolhivel({ itens }: { itens: ItemSumario[] }) {
+  if (itens.length < 2) return null;
+  return (
+    <details className="mb-8 rounded-[18px] border border-border bg-card px-5 py-1.5 min-[1190px]:hidden">
+      <summary className="flex min-h-[52px] cursor-pointer items-center text-[15px] font-extrabold text-orange-text">
+        Neste artigo
+      </summary>
+      <ol className="m-0 list-none p-0 pb-3">
+        {itens.map((i) => (
+          <li key={i.id}>
+            <a
+              href={`#${i.id}`}
+              className="flex min-h-[44px] items-center border-l-[3px] border-border px-3 py-2.5 text-[15px] font-semibold leading-[1.4] text-muted-foreground no-underline transition hover:text-orange-text"
+            >
+              {i.texto}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }

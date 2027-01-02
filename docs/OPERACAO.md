@@ -680,3 +680,14 @@ com âncora descritiva. PJ/INSS, que já abre com a consulta exata, fica
 intacto. Zero clique segue aritmética de posição/volume; julgar em
 janela de 7 dias de janeiro contra dezembro, sem prometer clique.
 Regressão em `scripts/tests/etapa4-ctr.check.ts`.
+
+**Sidebar/colunas do artigo (2027-01-02, prévia aprovada, aguardando
+cartão).** Divisão da referência adaptada ao Pauta: título, resumo e
+linha de autoria centralizados; texto de 680px à esquerda e lateral
+larga de 340px à direita (vão de 56px) a partir de 1190px. Durante o
+artigo o sumário de tópicos acompanha a leitura fixo na lateral; a
+sidebar só rola no final — libera e desce junto com a página revelando
+"Depois deste guia" e a trilha, parando no fim do artigo, sem rolagem
+interna. "Leia também" segue em largura total, sem sidebar. Abaixo de
+1190px: uma coluna, texto primeiro e sumário recolhível depois dos
+dados de destaque. Regressão em `scripts/tests/sidebar-artigo.check.ts`.
